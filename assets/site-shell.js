@@ -197,5 +197,19 @@
     }, { passive: true });
   }
 
+  /* ---- tawk.to live chat (shared by the site's standard pages) ---- */
+  (function () {
+    if (window.__eadTawkBootstrapRequested) return;
+    window.__eadTawkBootstrapRequested = true;
+
+    var shellScript = document.currentScript || document.querySelector('script[src*="site-shell.js"]');
+    var chatScript = document.createElement("script");
+    chatScript.async = true;
+    chatScript.src = shellScript && shellScript.src
+      ? new URL("tawk-chat.js", shellScript.src).href
+      : "/ead/assets/tawk-chat.js";
+    (document.head || document.documentElement).appendChild(chatScript);
+  })();
+
   document.addEventListener("DOMContentLoaded", function () { shell(); revealObs(); tilt(); });
 })();
