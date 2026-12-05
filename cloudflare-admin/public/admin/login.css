@@ -194,3 +194,19 @@
   .login-orbit-one, .login-orbit-two, .login-lock-orbit, .login-lock-orbit-alt, .login-card { animation: none !important; }
   .login-submit, .login-show-password { transition: none !important; }
 }
+
+/* Match the studio's clearer typography and comfortable controls. */
+.login-card { width: min(100%, 448px); padding: 29px 32px 26px; border-radius: 24px; }
+.login-brand strong { font-size: 12px; }
+.login-brand small { font-size: 9px; }
+.login-description { font-size: 12px; line-height: 1.75; }
+.login-form > label { font-size: 11px; }
+.login-input-wrap { min-height: 52px; border-radius: 12px; }
+.login-input-wrap input { min-height: 48px; font-size: 14px; }
+.login-input-wrap input::placeholder { font-size: 12px; }
+.login-submit { min-height: 51px; border-radius: 12px; font-size: 12px; }
+.login-status { min-height: 21px; font-size: 11px; }
+.login-foot { font-size: 10px; line-height: 1.75; }
+@media (max-width: 420px) {
+  .login-card { padding: 24px 21px 21px; }
+}

@@ -24,7 +24,7 @@ function ok(value, message) {
 async function call(path, { method = 'GET', token = password, requestOrigin = origin, headers = {} } = {}, runtimeEnv = env) {
   const requestHeaders = new Headers({ Origin: requestOrigin, ...headers });
   if (token !== null) requestHeaders.set('X-Ead-Admin-Token', encodeURIComponent(token));
-  return worker.fetch(new Request(`https://ead-content-admin.workers.dev${path}`, { method, headers: requestHeaders }), runtimeEnv);
+  return worker.fetch(new Request(`https://ead-content-admin.www-mdrazu55555.workers.dev${path}`, { method, headers: requestHeaders }), runtimeEnv);
 }
 
 const authorized = await call('/api/auth');
@@ -53,10 +53,10 @@ ok(preflight.headers.get('Access-Control-Allow-Methods').includes('POST'), 'Work
 const missingSecret = await call('/api/auth', {}, { ...env, ADMIN_PASSWORD: '' });
 ok(missingSecret.status === 503, 'Worker API fails closed when the password secret is missing');
 
-const assetResponse = await worker.fetch(new Request('https://ead-content-admin.workers.dev/admin/'), env);
+const assetResponse = await worker.fetch(new Request('https://ead-content-admin.www-mdrazu55555.workers.dev/admin/'), env);
 ok(assetResponse.status === 200, 'Worker forwards non-API requests to static assets');
 ok(assetRequests.includes('/admin/'), 'Worker preserves the requested asset path');
-const rootResponse = await worker.fetch(new Request('https://ead-content-admin.workers.dev/'), env);
+const rootResponse = await worker.fetch(new Request('https://ead-content-admin.www-mdrazu55555.workers.dev/'), env);
 ok(rootResponse.status === 302 && new URL(rootResponse.headers.get('Location')).pathname === '/admin/', 'Worker root redirects to the hosted admin UI');
 
 const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');

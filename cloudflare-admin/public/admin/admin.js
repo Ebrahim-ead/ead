@@ -77,9 +77,11 @@
     });
     const type = response.headers.get("Content-Type") || "";
     if (!type.includes("application/json")) {
-      const error = new Error(!response.ok
-        ? `সার্ভার অনুরোধটি গ্রহণ করেনি (${response.status})।`
-        : "সার্ভার থেকে JSON উত্তর পাওয়া যায়নি।");
+      const error = new Error(response.status === 404
+        ? "API endpoint পাওয়া যায়নি (404)। ead-content-admin-এ Worker runtime deploy আছে কি না দেখুন—শুধু static assets থাকলে লগইন চলবে না।"
+        : response.ok
+          ? "Worker থেকে API JSON উত্তর আসেনি। Worker runtime ও API URL পরীক্ষা করুন।"
+          : `সার্ভার অনুরোধটি গ্রহণ করেনি (${response.status})।`);
       error.status = response.status;
       throw error;
     }
@@ -153,7 +155,9 @@
           ? "এই ওয়েবসাইট থেকে অ্যাডমিন সংযোগ অনুমোদিত নয়।"
           : error.status === 503
             ? "অ্যাডমিন সার্ভারের secret/configuration এখনো সেট করা হয়নি।"
-            : "সার্ভারে সংযোগ করা যায়নি—ইন্টারনেট দেখে আবার চেষ্টা করুন।";
+            : error.status === 404 || (error.status >= 200 && error.status < 300)
+              ? error.message
+              : "Worker-এ সংযোগ করা যায়নি—ইন্টারনেট, Worker URL ও Access restriction পরীক্ষা করুন।";
       setLoginStatus(message, "error");
       loginPassword.focus();
     } finally {

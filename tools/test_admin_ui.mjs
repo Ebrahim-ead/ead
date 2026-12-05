@@ -58,7 +58,7 @@ await new Promise((resolve) => setTimeout(resolve, 0));
 assert.equal(calls.length, 0, 'The panel does not make API requests before a password is entered');
 assert.equal(window.document.querySelector('#login-screen').hidden, false);
 assert.equal(window.document.querySelector('#admin-app').hidden, true);
-assert.equal(window.document.documentElement.dataset.apiOrigin, 'https://ead-content-admin.pages.dev');
+assert.equal(window.document.documentElement.dataset.apiOrigin, 'https://ead-content-admin.www-mdrazu55555.workers.dev');
 assert.match(html, /name="robots" content="noindex,nofollow,noarchive"/);
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.js/);
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.css/);
@@ -78,7 +78,7 @@ loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: 
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.match(window.document.querySelector('#login-status').textContent, /পাসওয়ার্ড সঠিক নয়/);
 assert.equal(window.document.querySelector('#admin-app').hidden, true, 'An invalid password never unlocks the panel');
-assert.equal(calls[0].url, 'https://ead-content-admin.pages.dev/api/auth');
+assert.equal(calls[0].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/auth');
 assert.equal(calls[0].options.credentials, 'omit');
 assert.equal(calls[0].options.mode, 'cors');
 
@@ -93,7 +93,7 @@ assert.equal(calls[1].headers.get('X-Ead-Admin-Token'), encodedPassword, 'The pa
 assert.equal(calls[1].options.body, undefined, 'The authentication password is not copied into a request body');
 assert.equal(window.sessionStorage.length, 0, 'The password is not persisted in sessionStorage');
 assert.equal(window.localStorage.length, 0, 'The password is not persisted in localStorage');
-assert.equal(calls[2].url, 'https://ead-content-admin.pages.dev/api/content/records');
+assert.equal(calls[2].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/records');
 assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
 
 window.document.querySelector('[data-view="records"]').click();
@@ -132,7 +132,7 @@ reference.querySelector('[data-field="url"]').value = 'https://example.org/sourc
 form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 10));
 
-const submitCall = calls.find((call) => call.url === 'https://ead-content-admin.pages.dev/api/content/submit');
+const submitCall = calls.find((call) => call.url === 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/submit');
 assert.ok(submitCall, 'the editor posts to the Cloudflare API');
 assert.equal(submitCall.options.method, 'POST');
 assert.equal(JSON.parse(submitCall.options.body).slug, 'ui-smoke-test');
@@ -150,14 +150,14 @@ loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: 
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.equal(calls.at(-1).headers.get('X-Ead-Admin-Token'), encodeURIComponent('wrong-password-entered-after-logout-123'), 'Logout forgets the prior password and requires a fresh login');
 
-const pagesHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
-const pagesDom = new JSDOM(pagesHtml, { url: 'https://ead-content-admin.pages.dev/admin/', runScripts: 'outside-only' });
-const pagesWindow = pagesDom.window;
-pagesWindow.matchMedia = () => ({ matches: true });
-pagesWindow.scrollTo = () => {};
-const pagesCalls = [];
-pagesWindow.fetch = async (url, options = {}) => {
-  pagesCalls.push({ url: String(url), options });
+const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
+const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
+const workerWindow = workerDom.window;
+workerWindow.matchMedia = () => ({ matches: true });
+workerWindow.scrollTo = () => {};
+const workerCalls = [];
+workerWindow.fetch = async (url, options = {}) => {
+  workerCalls.push({ url: String(url), options });
   const result = String(url).endsWith('/api/auth') ? { email: 'অ্যাডমিন' } : { records: [] };
   return {
     ok: true,
@@ -166,11 +166,34 @@ pagesWindow.fetch = async (url, options = {}) => {
     json: async () => result,
   };
 };
-pagesWindow.eval(script);
-pagesWindow.document.querySelector('#login-password').value = adminPassword;
-pagesWindow.document.querySelector('#login-form').dispatchEvent(new pagesWindow.Event('submit', { bubbles: true, cancelable: true }));
+workerWindow.eval(script);
+workerWindow.document.querySelector('#login-password').value = adminPassword;
+workerWindow.document.querySelector('#login-form').dispatchEvent(new workerWindow.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 10));
-assert.equal(pagesWindow.document.querySelector('#admin-app').hidden, false, 'The Pages-hosted entry uses the same password gate');
-assert.equal(pagesCalls[0].url, 'https://ead-content-admin.pages.dev/api/auth');
-assert.equal(pagesCalls[0].options.mode, 'same-origin', 'The Pages-hosted entry calls its API same-origin');
+assert.equal(workerWindow.document.querySelector('#admin-app').hidden, false, 'The Worker-hosted admin asset uses the same password gate');
+assert.equal(workerCalls[0].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/auth');
+assert.equal(workerCalls[0].options.mode, 'same-origin', 'The Worker-hosted admin asset calls its API same-origin');
+
+const staticDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
+const staticWindow = staticDom.window;
+staticWindow.matchMedia = () => ({ matches: true });
+staticWindow.scrollTo = () => {};
+staticWindow.fetch = async () => ({
+  ok: false,
+  status: 404,
+  headers: { get: (name) => name.toLowerCase() === 'content-type' ? 'text/html' : null },
+});
+staticWindow.eval(script);
+staticWindow.document.querySelector('#login-password').value = adminPassword;
+staticWindow.document.querySelector('#login-form').dispatchEvent(new staticWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.match(staticWindow.document.querySelector('#login-status').textContent, /Worker runtime deploy.*static assets/s, 'A static-only Worker response explains why the API login cannot work');
+
+const adminCss = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
+for (const weight of ['400', '600', '700', '800']) {
+  const fontFile = `../cloudflare-admin/public/admin/fonts/noto-sans-bengali-${weight}.woff2`;
+  assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
+  assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
+}
+assert.match(html, /admin\.css\?v=2/, 'Admin UI assets use a cache-busting version after the redesign');
 console.log('Admin UI smoke checks passed.');
