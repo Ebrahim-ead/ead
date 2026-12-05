@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { verifyAdminPasswordRequest, isAllowedAdminOrigin, assertAllowedAdminOrigin } from '../cloudflare-admin/functions/_shared/admin-auth.mjs';
+import { verifyAdminPasswordRequest, isAllowedAdminOrigin, assertAllowedAdminOrigin, ADMIN_PASSWORD_MIN_LENGTH, ADMIN_PASSWORD_MAX_LENGTH } from '../cloudflare-admin/functions/_shared/admin-auth.mjs';
 import { onRequest } from '../cloudflare-admin/functions/_middleware.js';
 
-const password = 'a-random-admin-password-longer-than-twenty-four-characters';
+const password = 'Auth-Test-1234567890';
 const api = 'https://ead-content-admin.www-mdrazu55555.workers.dev';
 const siteOrigin = 'https://ebrahim-ead.github.io';
 const env = {
@@ -28,12 +28,15 @@ async function rejects(fn, predicate, message) {
 }
 
 const identity = await verifyAdminPasswordRequest(request(), env);
-ok(identity.email === 'অ্যাডমিন', 'A correct password is verified server-side');
-const unicodePassword = 'বাংলা-নিরাপদ-পাসওয়ার্ড-পরীক্ষা-২৪-অক্ষরের-উর্ধ্বে';
+ok(identity.email === 'অ্যাডমিন', 'A correct 20-character password is verified server-side');
+ok(ADMIN_PASSWORD_MIN_LENGTH === 10 && ADMIN_PASSWORD_MAX_LENGTH === 20, 'The server enforces the agreed 10–20 character range');
+const minimumPassword = 'R8!xq-4Vn2';
+ok((await verifyAdminPasswordRequest(request(minimumPassword), { ...env, ADMIN_PASSWORD: minimumPassword })).email === 'অ্যাডমিন', 'A 10-character password is accepted at the minimum boundary');
+const unicodePassword = 'বাংলা-নিরাপদ-12';
 const unicodeRequest = new Request(`${api}/api/auth`, {
   headers: { Origin: siteOrigin, 'X-Ead-Admin-Token': encodeURIComponent(unicodePassword) },
 });
-ok((await verifyAdminPasswordRequest(unicodeRequest, { ...env, ADMIN_PASSWORD: unicodePassword })).email === 'অ্যাডমিন', 'URL-encoded Bengali passwords authenticate correctly');
+ok((await verifyAdminPasswordRequest(unicodeRequest, { ...env, ADMIN_PASSWORD: unicodePassword })).email === 'অ্যাডমিন', 'URL-encoded Bengali passwords within the length limit authenticate correctly');
 ok(isAllowedAdminOrigin(request(), env), 'The configured GitHub Pages origin is allowed');
 const wranglerConfig = readFileSync(new URL('../cloudflare-admin/wrangler.toml', import.meta.url), 'utf8');
 ok(wranglerConfig.includes('ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"'), 'The Wrangler-managed production variable allows GitHub Pages');
@@ -60,6 +63,21 @@ await rejects(
   () => verifyAdminPasswordRequest(request('short'), { ...env, ADMIN_PASSWORD: 'short' }),
   (error) => error.status === 503,
   'A short configured secret fails closed',
+);
+await rejects(
+  () => verifyAdminPasswordRequest(request(password), { ...env, ADMIN_PASSWORD: 'ABCDEFGHIJKLMNOPQRSTU' }),
+  (error) => error.status === 503,
+  'A 21-character configured secret fails closed',
+);
+await rejects(
+  () => verifyAdminPasswordRequest(request('short'), env),
+  (error) => error.status === 401,
+  'A supplied password below 10 characters is rejected',
+);
+await rejects(
+  () => verifyAdminPasswordRequest(request('ABCDEFGHIJKLMNOPQRSTU'), env),
+  (error) => error.status === 401,
+  'A supplied password above 20 characters is rejected',
 );
 await rejects(
   async () => assertAllowedAdminOrigin(request(password, 'https://attacker.example'), env),

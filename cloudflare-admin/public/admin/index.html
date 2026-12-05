@@ -9,7 +9,7 @@
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
   <link rel="stylesheet" href="admin.css?v=2">
   <link rel="stylesheet" href="login.css?v=2">
-  <script src="admin.js?v=2" defer></script>
+  <script src="admin.js?v=4" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -30,10 +30,10 @@
       <h1 id="login-title">কনটেন্ট স্টুডিও</h1>
       <p class="login-description">আপনার অ্যাডমিন পাসওয়ার্ড দিয়ে প্রবেশ করুন।</p>
       <form id="login-form" class="login-form" novalidate>
-        <label for="login-password">অ্যাডমিন পাসওয়ার্ড</label>
+        <label for="login-password">অ্যাডমিন পাসওয়ার্ড (১০–২০ অক্ষর)</label>
         <div class="login-input-wrap">
           <svg class="login-field-lock" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/><path d="M12 16v2"/></svg>
-          <input id="login-password" type="password" autocomplete="current-password" maxlength="512" required placeholder="পাসওয়ার্ড লিখুন">
+          <input id="login-password" type="password" autocomplete="current-password" minlength="10" maxlength="20" required placeholder="পাসওয়ার্ড লিখুন">
           <button id="toggle-login-password" class="login-show-password" type="button" aria-label="পাসওয়ার্ড দেখান" aria-pressed="false">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>
           </button>

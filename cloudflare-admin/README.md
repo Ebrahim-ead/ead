@@ -36,7 +36,7 @@ Worker project → **Settings → Variables and secrets → Production**-এ ন
 
 | নাম | ধরন | মান |
 |---|---|---|
-| `ADMIN_PASSWORD` | Secret | নতুন, অনন্য ও randomly generated অন্তত ২৪ অক্ষরের পাসওয়ার্ড; ৩২+ অক্ষর সুপারিশ |
+| `ADMIN_PASSWORD` | Secret | নতুন, অনন্য ও randomly generated ১০–২০ অক্ষরের পাসওয়ার্ড; ২০ অক্ষর সুপারিশ |
 | `GITHUB_TOKEN` | Secret | শুধু `Ebrahim-ead/ead`-এ সীমিত fine-grained token |
 
 `ADMIN_ALLOWED_ORIGINS` secret নয়। এটি repository root-এর `wrangler.toml`-এ রাখা আছে:
@@ -57,7 +57,7 @@ GitHub Settings → Developer settings → Personal access tokens → Fine-grain
 
 ### Admin password
 
-নতুন random password/password-manager entry তৈরি করুন; অন্য কোথাও ব্যবহৃত password পুনর্ব্যবহার করবেন না। এটি Worker-এর `ADMIN_PASSWORD` Secret হিসেবে রাখুন। প্যানেল password-টি শুধু বর্তমান browser tab-এর memory-তে রাখে, request body/URL-এ রাখে না, এবং sign out করলে মুছে দেয়। Secret না থাকলে বা ২৪ অক্ষরের কম হলে API fail-closed হয়ে 503 দেয়; ভুল password-এ 401 দেয়। Production secrets Preview environment-এ দেবেন না।
+নতুন random password/password-manager entry তৈরি করুন; অন্য কোথাও ব্যবহৃত password পুনর্ব্যবহার করবেন না। এটি Worker-এর `ADMIN_PASSWORD` Secret হিসেবে রাখুন। প্যানেল password-টি শুধু বর্তমান browser tab-এর memory-তে রাখে, request body/URL-এ রাখে না, এবং sign out করলে মুছে দেয়। Secret না থাকলে বা ১০–২০ অক্ষরের সীমার বাইরে হলে API fail-closed হয়ে 503 দেয়; ভুল password-এ 401 দেয়। আগের secret ২০ অক্ষরের বেশি হলে এই policy deploy করার পর সেটিকে নতুন ১০–২০ অক্ষরের Secret দিয়ে প্রতিস্থাপন করতে হবে। Production secrets Preview environment-এ দেবেন না।
 
 Variables/secrets যোগ বা বদলানোর পর Worker-এর production deployment সফল হয়েছে কি না দেখুন। GitHub Pages repo-তে `admin.html`-এর পরিবর্তন `main`-এ merge হলে public site-এর GitHub Pages deployment-ও স্বাভাবিকভাবে চলবে।
 

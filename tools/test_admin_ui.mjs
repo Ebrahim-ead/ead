@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 
 const html = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
 const script = readFileSync(new URL('../cloudflare-admin/public/admin/admin.js', import.meta.url), 'utf8');
-const adminPassword = 'বাংলা-পরীক্ষা-লগইন-password';
+const adminPassword = 'বাংলা-পরীক্ষা-12';
 const encodedPassword = encodeURIComponent(adminPassword);
 const record = {
   slug: 'saved-editorial-note',
@@ -71,9 +71,16 @@ const loginInput = window.document.querySelector('#login-password');
 loginInput.value = 'ছোট';
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 0));
-assert.match(window.document.querySelector('#login-status').textContent, /অন্তত ২৪ অক্ষরের/);
+assert.match(window.document.querySelector('#login-status').textContent, /১০–২০ অক্ষরের/);
+assert.equal(loginInput.minLength, 10);
+assert.equal(loginInput.maxLength, 20);
 assert.equal(calls.length, 0, 'A too-short password is rejected before reaching the API');
-loginInput.value = 'wrong-admin-password-that-is-long-enough';
+loginInput.value = '123456789012345678901';
+loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.match(window.document.querySelector('#login-status').textContent, /১০–২০ অক্ষরের/);
+assert.equal(calls.length, 0, 'A password longer than 20 characters is rejected before reaching the API');
+loginInput.value = 'wrong-password';
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.match(window.document.querySelector('#login-status').textContent, /পাসওয়ার্ড সঠিক নয়/);
@@ -145,10 +152,10 @@ assert.equal(window.document.querySelector('#submit-button').disabled, false);
 window.document.querySelector('#logout-button').click();
 assert.equal(window.document.querySelector('#admin-app').hidden, true);
 assert.equal(window.document.querySelector('#login-screen').hidden, false);
-loginInput.value = 'wrong-password-entered-after-logout-123';
+loginInput.value = 'wrong-after-logout';
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 0));
-assert.equal(calls.at(-1).headers.get('X-Ead-Admin-Token'), encodeURIComponent('wrong-password-entered-after-logout-123'), 'Logout forgets the prior password and requires a fresh login');
+assert.equal(calls.at(-1).headers.get('X-Ead-Admin-Token'), encodeURIComponent('wrong-after-logout'), 'Logout forgets the prior password and requires a fresh login');
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
@@ -195,5 +202,6 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=2/, 'Admin UI assets use a cache-busting version after the redesign');
+assert.match(html, /admin\.css\?v=2/, 'Admin UI styles use a cache-busting version after the redesign');
+assert.match(html, /admin\.js\?v=4/, 'The login policy update uses a fresh script cache version');
 console.log('Admin UI smoke checks passed.');
