@@ -8,6 +8,7 @@ export class FakeD1 {
     this.comments = new Map();
     this.questions = new Map();
     this.submissions = new Map();
+    this.suggestions = new Map();
   }
 
   prepare(sql) {
@@ -31,6 +32,7 @@ class FakeStatement {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected first() query: ${this.sql}`);
     if (this.sql.includes('FROM article_comments')) return clone(this.database.comments.get(this.values.at(-1)) || null);
     if (this.sql.includes('FROM reader_questions')) return clone(this.database.questions.get(this.values.at(-1)) || null);
+    if (this.sql.includes('FROM site_suggestions')) return clone(this.database.suggestions.get(this.values.at(-1)) || null);
     if (this.sql.includes('FROM reader_submissions')) {
       if (this.sql.includes('WHERE slug = ?')) {
         const row = [...this.database.submissions.values()].find((item) => item.slug === this.values[0]);
@@ -65,6 +67,7 @@ class FakeStatement {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected all() query: ${this.sql}`);
     if (this.sql.includes('FROM article_comments')) return this.allFeedback(this.database.comments, 'article_comments');
     if (this.sql.includes('FROM reader_questions')) return this.allFeedback(this.database.questions, 'reader_questions');
+    if (this.sql.includes('FROM site_suggestions')) return this.allSuggestions();
     if (this.sql.includes('FROM reader_submissions')) return this.allSubmissions();
 
     const limit = Number(this.values[0]) || 200;
@@ -106,6 +109,18 @@ class FakeStatement {
         const compared = a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
         return ascending ? compared : -compared;
       })
+      .slice(0, limit)
+      .map(clone);
+    return { results: rows };
+  }
+
+  allSuggestions() {
+    const hasStatusFilter = this.sql.includes('WHERE status = ?');
+    const status = hasStatusFilter ? this.values[0] : 'all';
+    const limit = Number(this.values[hasStatusFilter ? 1 : 0]) || 500;
+    const rows = [...this.database.suggestions.values()]
+      .filter((row) => status === 'all' || row.status === status)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
       .slice(0, limit)
       .map(clone);
     return { results: rows };
@@ -174,6 +189,19 @@ class FakeStatement {
       const row = this.database.comments.get(id);
       if (!row) return { success: true, meta: { changes: 0 } };
       this.database.comments.set(id, { ...row, status, moderated_at });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith('INSERT INTO site_suggestions')) {
+      const [id, kind, name, contact, body, created_at] = this.values;
+      if (this.database.suggestions.has(id)) throw new Error('UNIQUE constraint failed: site_suggestions.id');
+      this.database.suggestions.set(id, { id, kind, name, contact, body, status: 'pending', created_at, dismissed_at: null });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith("UPDATE site_suggestions SET status = 'dismissed'")) {
+      const [dismissed_at, id] = this.values;
+      const row = this.database.suggestions.get(id);
+      if (!row) return { success: true, meta: { changes: 0 } };
+      this.database.suggestions.set(id, { ...row, status: 'dismissed', dismissed_at });
       return { success: true, meta: { changes: 1 } };
     }
     if (this.sql.startsWith('INSERT INTO reader_submissions')) {

@@ -47,6 +47,11 @@ const feedbackSubmission = {
   body: 'একটি দীর্ঘ পাঠক-লেখার preview এখানে দেখা যাবে।', sources: 'একটি ব্যক্তিগত উৎস-নোট।',
   publicationConsent: true, status: 'pending', reviewerFeedback: '', createdAt: '2026-10-30T12:00:00.000Z',
 };
+let feedbackSuggestion = {
+  id: '12345678-90ab-cdef-1234-567890abcdef', kind: 'problem', name: 'পরীক্ষার পাঠক', contact: 'private@example.org',
+  body: 'সার্চ খুলতে একটি সমস্যা হচ্ছে <img src=x onerror=alert(1)>',
+  status: 'pending', createdAt: '2026-10-30T13:00:00.000Z', dismissedAt: null,
+};
 const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const { window } = dom;
 window.matchMedia = () => ({ matches: true });
@@ -89,10 +94,21 @@ window.fetch = async (url, options = {}) => {
     result = { questions: [{ ...feedbackQuestion }] };
   } else if (fullUrl.pathname === '/api/feedback/submissions') {
     result = { submissions: [{ ...feedbackSubmission }] };
+  } else if (fullUrl.pathname === '/api/feedback/suggestions') {
+    result = { suggestions: [{ ...feedbackSuggestion }] };
   } else if (fullUrl.pathname === '/api/feedback/comments/moderate') {
     result = { ok: true, comment: JSON.parse(options.body) };
   } else if (fullUrl.pathname === '/api/feedback/questions/moderate') {
     result = { ok: true, question: { ...JSON.parse(options.body), updatedAt: '2026-10-31T00:00:00.000Z' } };
+  } else if (fullUrl.pathname === '/api/feedback/suggestions/moderate') {
+    const submitted = JSON.parse(options.body);
+    feedbackSuggestion = {
+      ...feedbackSuggestion,
+      ...submitted,
+      status: 'dismissed',
+      dismissedAt: '2026-10-31T00:00:00.000Z',
+    };
+    result = { ok: true, suggestion: { ...feedbackSuggestion } };
   } else if (fullUrl.pathname === '/api/feedback/submissions/moderate') {
     const submitted = JSON.parse(options.body);
     result = { ok: true, submission: {
@@ -134,8 +150,12 @@ assert.match(html, /name="color-scheme" content="dark"/, 'The Admin document for
 assert.match(html, /data-theme="dark"/, 'The Admin document does not read a browser theme preference');
 const adminStyles = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
 assert.match(adminStyles, /Permanent Night theme/);
+assert.match(adminStyles, /\.suggestion-review-card\s*\{/, 'Private suggestions have a distinct, reusable inbox-card style');
 assert.match(adminStyles, /\.review-queue-grid[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/, 'The moderation queue uses a responsive three-card dashboard layout');
 assert.match(html, /id="review-queue-title"/);
+assert.match(html, /data-view="suggestions"/, 'The Admin sidebar links to the private suggestion inbox');
+assert.match(html, /id="suggestions-view"/, 'Admin includes a dedicated private suggestion view');
+assert.match(html, /id="suggestion-pending-count"/, 'The sidebar shows the pending private-suggestion count');
 assert.match(html, /data-review-view="comments"/);
 assert.match(html, /data-review-view="questions"/);
 assert.match(html, /data-review-view="submissions"/);
@@ -195,7 +215,8 @@ assert.equal(window.document.querySelector('#overview-drafts .overview-draft-ite
 assert.equal(window.document.querySelector('#overview-pending-comments').textContent, '১', 'The review queue shows pending comments');
 assert.equal(window.document.querySelector('#overview-pending-questions').textContent, '১', 'The review queue shows pending questions');
 assert.equal(window.document.querySelector('#overview-pending-submissions').textContent, '১', 'The review queue shows pending reader writing');
-assert.equal(window.document.querySelector('#review-queue-total').textContent, '৩টি অপেক্ষমাণ', 'The dashboard summarizes all pending review work');
+assert.equal(window.document.querySelector('#suggestion-pending-count').textContent, '১', 'The Admin sidebar counts new private suggestions');
+assert.equal(window.document.querySelector('#review-queue-total').textContent, '৩টি অপেক্ষমাণ', 'The dashboard summarizes its comment, question, and reader-writing review queue');
 assert.match(window.document.querySelector('#review-queue-status').textContent, /৩টি পাঠক-প্রতিক্রিয়া/);
 const feedbackCallsBeforeRefresh = calls.filter((call) => /\/api\/feedback\/(comments|questions|submissions)\?status=all$/.test(new URL(call.url).pathname + new URL(call.url).search)).length;
 window.document.querySelector('#overview-refresh-feedback').click();
@@ -311,6 +332,37 @@ window.document.querySelector('#submission-search').value = 'no-match';
 window.document.querySelector('#submission-search').dispatchEvent(new window.Event('input', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Reader-writing moderation supports searching');
 
+window.document.querySelector('[data-view="suggestions"]').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#suggestions-view').hidden, false, 'Admin can open the private suggestion inbox');
+assert.equal(window.document.querySelector('#suggestion-filter').value, 'pending', 'The suggestion inbox opens on new submissions');
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 1, 'New private suggestions appear only in Admin');
+let suggestionCard = window.document.querySelector('.suggestion-review-card');
+assert.match(suggestionCard.querySelector('.feedback-private-meta').textContent, /private@example\.org/);
+assert.match(suggestionCard.querySelector('.feedback-privacy-note').textContent, /public পাতা, সার্চ বা public API/);
+assert.equal(suggestionCard.querySelector('.feedback-message').textContent, feedbackSuggestion.body, 'Admin sees the complete suggestion as literal text');
+assert.equal(suggestionCard.querySelector('img'), null, 'Suggestion text cannot inject Admin markup');
+const dismissButton = suggestionCard.querySelector('.feedback-actions button');
+const suggestionCallsBeforeDismiss = calls.filter((call) => call.url.endsWith('/api/feedback/suggestions/moderate')).length;
+dismissButton.click();
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.equal(calls.filter((call) => call.url.endsWith('/api/feedback/suggestions/moderate')).length, suggestionCallsBeforeDismiss, 'Cancelling the confirmation leaves the private suggestion pending');
+confirmChoice = true;
+dismissButton.click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+confirmChoice = false;
+const suggestionDismissCall = calls.find((call) => call.url.endsWith('/api/feedback/suggestions/moderate'));
+assert.equal(suggestionDismissCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'Suggestion dismissal remains authenticated');
+assert.deepEqual(JSON.parse(suggestionDismissCall.options.body), { id: feedbackSuggestion.id });
+assert.match(confirmPrompts.at(-1), /বাতিল করে আর্কাইভ/);
+assert.match(window.document.querySelector('#suggestions-status').textContent, /আর্কাইভ হয়েছে/);
+assert.equal(window.document.querySelector('#suggestion-pending-count').textContent, '০', 'Archiving a suggestion clears the new-message badge');
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 0, 'Archived suggestions leave the default pending filter');
+window.document.querySelector('#suggestion-filter').value = 'dismissed';
+window.document.querySelector('#suggestion-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 1, 'Dismissed suggestions remain available in the archive filter');
+assert.match(window.document.querySelector('.suggestion-review-card .record-badge').textContent, /বাতিল \/ আর্কাইভ/);
+
 window.document.querySelector('[data-view="records"]').click();
 assert.equal(window.document.querySelectorAll('.record-card').length, 2);
 assert.equal(window.document.querySelector('.record-card h2').textContent, record.title);
@@ -425,7 +477,9 @@ assert.equal(window.document.querySelector('#login-screen').hidden, false);
 assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 0, 'Logout clears private record details from the in-memory dashboard');
 assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-item').length, 0, 'Logout clears private drafts from the in-memory dashboard');
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Logout clears private reader-submission details from memory');
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 0, 'Logout clears private site suggestions from memory');
 assert.equal(window.document.querySelector('#submission-pending-count').textContent, '০', 'Logout clears the private submission badge');
+assert.equal(window.document.querySelector('#suggestion-pending-count').textContent, '০', 'Logout clears the private suggestion badge');
 loginInput.value = 'wrong-after-logout';
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 0));
@@ -465,8 +519,9 @@ assert.equal(window.document.querySelector('#review-queue-status').textContent, 
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=9/, 'Worker-hosted Admin uses the current review-queue styles');
-assert.match(workerHtml, /admin\.js\?v=12/, 'Worker-hosted Admin uses the current review-queue interactions');
+assert.match(workerHtml, /admin\.css\?v=10/, 'Worker-hosted Admin uses the current suggestion-inbox styles');
+assert.match(workerHtml, /admin\.js\?v=13/, 'Worker-hosted Admin uses the current suggestion-inbox interactions');
+assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /id="overview-pending-comments"/, 'Worker-hosted Admin includes the live moderation queue');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
 const workerWindow = workerDom.window;
@@ -558,6 +613,6 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=9/, 'Admin UI styles use a fresh cache-busting version for the review queue');
-assert.match(html, /admin\.js\?v=12/, 'The review-queue interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.css\?v=10/, 'Admin styles use a fresh cache-busting version for the suggestion inbox');
+assert.match(html, /admin\.js\?v=13/, 'Suggestion-inbox interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

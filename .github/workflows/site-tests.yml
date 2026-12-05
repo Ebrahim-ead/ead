@@ -76,6 +76,8 @@ jobs:
           node tools/test_admin_ui.mjs
           node tools/test_feedback.mjs
           node tools/test_feedback_ui.mjs
+          node tools/test_suggestions.mjs
+          node tools/test_suggestions_ui.mjs
           node tools/test_own_writing.mjs
 
       # রিডার চালিয়ে দেখা: পাতার নিজের data-base থেকে ডেটা লোড করে অধ্যায়-তালিকা,

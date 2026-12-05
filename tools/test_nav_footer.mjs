@@ -93,7 +93,7 @@ for (const file of files) {
   const currentElements = [...nav.querySelectorAll('[aria-current]')];
   check(currentElements.every((element) => element.matches('a[href]')), `${page}: current-page state is applied to a navigation link, not its wrapper`);
   const currentLinks = currentElements.filter((element) => ['page', 'location'].includes(element.getAttribute('aria-current')));
-  const noCurrentPage = new Set(['404.html', 'offline.html', 'policy.html', 'topics.html']);
+  const noCurrentPage = new Set(['404.html', 'offline.html', 'policy.html', 'topics.html', 'suggestions.html']);
   check(currentLinks.length === (noCurrentPage.has(page) ? 0 : 1), `${page}: current-page indication is present exactly when this header has a matching section`);
   if (page === 'submit-writing.html') {
     check(currentLinks[0]?.getAttribute('aria-current') === 'location' && new URL(currentLinks[0].href, url).pathname === '/ead/own-writing.html', `${page}: submission page indicates its own-writing section without linking to the form`);
@@ -154,6 +154,7 @@ for (const file of files) {
     ['/ead/answers.html', 'প্রশ্নোত্তর'],
     ['/ead/topics.html', 'বিষয়সমূহ'],
     ['/ead/submit-writing.html', 'নিজের লেখা যুক্তকরণ'],
+    ['/ead/suggestions.html', 'পরামর্শ'],
   ]) {
     const matches = footerLinks.filter((anchor) => new URL(anchor.href, url).pathname === target);
     check(matches.length === 1, `${page}: footer contains exactly one working link to ${target}`);

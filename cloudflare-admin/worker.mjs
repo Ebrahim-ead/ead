@@ -9,6 +9,9 @@ import { onRequestGet as publicCommentsGet, onRequestPost as publicCommentsPost,
 import { onRequestPost as publicQuestionPost, onRequest as publicQuestionFallback } from "./functions/api/public/questions.js";
 import { onRequestGet as publicAnswersGet, onRequest as publicAnswersFallback } from "./functions/api/public/answers.js";
 import { onRequestGet as publicSubmissionsGet, onRequestPost as publicSubmissionsPost, onRequest as publicSubmissionsFallback } from "./functions/api/public/submissions.js";
+import { onRequestPost as publicSuggestionsPost, onRequest as publicSuggestionsFallback } from "./functions/api/public/suggestions.js";
+import { onRequestGet as feedbackSuggestionsGet, onRequest as feedbackSuggestionsFallback } from "./functions/api/feedback/suggestions.js";
+import { onRequestPost as feedbackSuggestionsModerate, onRequest as feedbackSuggestionsModerateFallback } from "./functions/api/feedback/suggestions/moderate.js";
 import { onRequestGet as feedbackSubmissionsGet, onRequest as feedbackSubmissionsFallback } from "./functions/api/feedback/submissions.js";
 import { onRequestPost as feedbackSubmissionsModerate, onRequest as feedbackSubmissionsModerateFallback } from "./functions/api/feedback/submissions/moderate.js";
 import { onRequestGet as feedbackCommentsGet, onRequest as feedbackCommentsFallback } from "./functions/api/feedback/comments.js";
@@ -28,6 +31,8 @@ const ROUTES = new Map([
   ["/api/feedback/questions/moderate", { POST: feedbackQuestionsModerate, fallback: feedbackQuestionsModerateFallback }],
   ["/api/feedback/submissions", { GET: feedbackSubmissionsGet, fallback: feedbackSubmissionsFallback }],
   ["/api/feedback/submissions/moderate", { POST: feedbackSubmissionsModerate, fallback: feedbackSubmissionsModerateFallback }],
+  ["/api/feedback/suggestions", { GET: feedbackSuggestionsGet, fallback: feedbackSuggestionsFallback }],
+  ["/api/feedback/suggestions/moderate", { POST: feedbackSuggestionsModerate, fallback: feedbackSuggestionsModerateFallback }],
 ]);
 
 const PUBLIC_ROUTES = new Map([
@@ -36,6 +41,7 @@ const PUBLIC_ROUTES = new Map([
   ["/api/public/questions", { POST: publicQuestionPost, fallback: publicQuestionFallback }],
   ["/api/public/answers", { GET: publicAnswersGet, fallback: publicAnswersFallback }],
   ["/api/public/submissions", { GET: publicSubmissionsGet, POST: publicSubmissionsPost, fallback: publicSubmissionsFallback }],
+  ["/api/public/suggestions", { POST: publicSuggestionsPost, fallback: publicSuggestionsFallback }],
 ]);
 
 function canonicalPath(pathname) {

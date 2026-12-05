@@ -50,6 +50,7 @@ PAGE_NAMES = {
     "ask.html": "প্রশ্ন করুন",
     "answers.html": "প্রশ্নোত্তর",
     "submit-writing.html": "নিজের লেখা যুক্তকরণ",
+    "suggestions.html": "পরামর্শ",
     "about.html": "পরিচিতি",
     "contact.html": "যোগাযোগ",
     "policy.html": "উৎস ও সংশোধন নীতি",

@@ -62,6 +62,8 @@ for (const u of shell) {
 if (!missing && shell.length) ok('সব pre-cache ফাইল আছে');
 shell.includes('/ead/answers.html') ? ok('প্রশ্নোত্তর পাতা pre-cache তালিকায় আছে') : bad('answers.html pre-cache করা হয়নি');
 shell.includes('/ead/submit-writing.html') ? ok('নিজের লেখা জমার পাতা pre-cache তালিকায় আছে') : bad('submit-writing.html pre-cache করা হয়নি');
+shell.includes('/ead/suggestions.html') ? ok('পরামর্শ পাঠানোর পাতা pre-cache তালিকায় আছে') : bad('suggestions.html pre-cache করা হয়নি');
+shell.includes('/ead/assets/suggestions.js?v=1') ? ok('পরামর্শ জমার renderer pre-cache তালিকায় আছে') : bad('suggestions.js pre-cache করা হয়নি');
 shell.includes('/ead/assets/submit-writing.js?v=1') ? ok('পাঠকের লেখা জমার renderer pre-cache তালিকায় আছে') : bad('submit-writing.js pre-cache করা হয়নি');
 shell.includes('/ead/assets/own-writing.js?v=4') ? ok('পাঠক-লেখাসহ রিডার renderer pre-cache করা হয়েছে') : bad('own-writing.js নতুন সংস্করণ pre-cache করা হয়নি');
 shell.includes('/ead/assets/answers.js?v=1') ? ok('প্রশ্নোত্তর renderer pre-cache তালিকায় আছে') : bad('answers.js pre-cache করা হয়নি');

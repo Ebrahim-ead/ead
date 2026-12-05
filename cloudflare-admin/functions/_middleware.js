@@ -66,6 +66,7 @@ function allowedPublicMethods(pathname) {
   if (path === "/api/public/comments") return ["GET", "POST"];
   if (path === "/api/public/questions") return ["POST"];
   if (path === "/api/public/submissions") return ["GET", "POST"];
+  if (path === "/api/public/suggestions") return ["POST"];
   return [];
 }
 
