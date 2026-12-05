@@ -66,7 +66,7 @@ def main() -> int:
     check = "--check" in sys.argv
     ok = skipped = already = 0
     for p in sorted(ROOT.glob("*.html")):
-        if p.name in {"atheism-2.html"} or re.fullmatch(r"google[0-9a-f]+\.html", p.name, re.I):  # রিডাইরেক্ট/ভেরিফিকেশন পাতা
+        if p.name in {"atheism-2.html", "admin.html"} or re.fullmatch(r"google[0-9a-f]+\.html", p.name, re.I):  # রিডাইরেক্ট/ভেরিফিকেশন/ব্যক্তিগত অ্যাডমিন পাতা
             continue
         res = wire(p)
         if check:

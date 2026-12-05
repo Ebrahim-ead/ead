@@ -19,7 +19,7 @@ import { join, relative, dirname } from 'node:path';
 import { JSDOM } from 'jsdom';
 
 const ROOT = process.cwd();
-// cloudflare-admin/ আলাদা admin host-এর UI; public GitHub Pages নয়।
+// cloudflare-admin/ backend ও admin.html password-gated console; public pages নয়।
 const SKIP = new Set(['node_modules', '.git', '.github', 'cloudflare-admin']);
 
 function walk(dir, out = []) {
@@ -28,7 +28,7 @@ function walk(dir, out = []) {
     const p = join(dir, name);
     const st = statSync(p);
     if (st.isDirectory()) walk(p, out);
-    else if (name.endsWith('.html') && !/^google[0-9a-f]+\.html$/i.test(name)) out.push(p);
+    else if (name.endsWith('.html') && name !== 'admin.html' && !/^google[0-9a-f]+\.html$/i.test(name)) out.push(p);
   }
   return out;
 }

@@ -1,18 +1,53 @@
 <!doctype html>
-<html lang="bn">
+<html lang="bn" data-api-origin="https://ead-content-admin.pages.dev">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="/admin/admin.css">
-  <script src="/admin/admin.js" defer></script>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="login.css">
+  <script src="admin.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <main class="admin-login" id="login-screen" aria-labelledby="login-title">
+    <div class="login-orbit login-orbit-one" aria-hidden="true"></div>
+    <div class="login-orbit login-orbit-two" aria-hidden="true"></div>
+    <div class="login-grid" aria-hidden="true"></div>
+    <section class="login-card">
+      <div class="login-brand">
+        <span class="login-brand-mark" aria-hidden="true">E</span>
+        <span><strong>EBRAHIM EAD</strong><small>CONTENT STUDIO</small></span>
+      </div>
+      <div class="login-lock-scene" aria-hidden="true">
+        <span class="login-lock-orbit"></span>
+        <span class="login-lock-orbit login-lock-orbit-alt"></span>
+        <span class="login-lock-core"><svg viewBox="0 0 48 48" fill="none"><path d="M15 21v-5a9 9 0 0 1 18 0v5"/><rect x="11" y="21" width="26" height="20" rx="5"/><circle cx="24" cy="30" r="2.3"/><path d="M24 32v4"/></svg></span>
+      </div>
+      <p class="login-kicker"><span></span> সুরক্ষিত অ্যাডমিন এলাকা</p>
+      <h1 id="login-title">কনটেন্ট স্টুডিও</h1>
+      <p class="login-description">আপনার অ্যাডমিন পাসওয়ার্ড দিয়ে প্রবেশ করুন।</p>
+      <form id="login-form" class="login-form" novalidate>
+        <label for="login-password">অ্যাডমিন পাসওয়ার্ড</label>
+        <div class="login-input-wrap">
+          <svg class="login-field-lock" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/><path d="M12 16v2"/></svg>
+          <input id="login-password" type="password" autocomplete="current-password" maxlength="512" required placeholder="পাসওয়ার্ড লিখুন">
+          <button id="toggle-login-password" class="login-show-password" type="button" aria-label="পাসওয়ার্ড দেখান" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>
+          </button>
+        </div>
+        <button id="login-submit" class="login-submit" type="submit"><span>প্যানেল খুলুন</span><span aria-hidden="true">→</span></button>
+        <p id="login-status" class="login-status" role="status" aria-live="polite"></p>
+      </form>
+      <p class="login-foot">পাসওয়ার্ডটি Cloudflare-এ যাচাই হয়; এটি এই সাইটের ফাইলে সংরক্ষিত হয় না।</p>
+    </section>
+  </main>
+
+  <div class="app-shell" id="admin-app" hidden>
     <aside class="sidebar" aria-label="অ্যাডমিন নেভিগেশন">
-      <a class="brand" href="/admin/" aria-label="Ebrahim Ead অ্যাডমিন হোম">
+      <a class="brand" href="https://ebrahim-ead.github.io/ead/admin.html" aria-label="Ebrahim Ead অ্যাডমিন হোম">
         <span class="brand-mark" aria-hidden="true">E</span>
         <span class="brand-copy"><strong>Ebrahim Ead</strong><small>কনটেন্ট স্টুডিও</small></span>
       </a>
@@ -41,7 +76,7 @@
           <span class="secure-indicator"><i aria-hidden="true"></i> নিরাপদ সংযোগ</span>
           <span class="account-avatar" id="account-avatar" aria-hidden="true">E</span>
           <span class="account-email" id="account-email">যাচাই হচ্ছে…</span>
-          <a class="logout-link" href="/cdn-cgi/access/logout" aria-label="অ্যাডমিন থেকে লগ আউট">লগ আউট</a>
+          <button class="logout-link" id="logout-button" type="button" aria-label="অ্যাডমিন থেকে লগ আউট">লগ আউট</button>
         </div>
       </header>
 

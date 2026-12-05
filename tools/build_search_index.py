@@ -52,7 +52,7 @@ PAGE_NAMES = {
     "policy.html": "উৎস ও সংশোধন নীতি",
 }
 
-SKIP_PAGES = {"404.html", "atheism-2.html"}  # রিডাইরেক্ট/noindex
+SKIP_PAGES = {"404.html", "atheism-2.html", "admin.html"}  # রিডাইরেক্ট/noindex ও ব্যক্তিগত অ্যাডমিন
 
 
 def clean_html(fragment: str) -> str:
