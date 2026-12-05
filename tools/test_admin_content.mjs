@@ -81,6 +81,7 @@ const publishedResponse = await submit({ article: fixture, status: 'published', 
 equal(publishedResponse.status, 200, 'Publishing an existing draft updates its D1 record');
 const publishedResult = await publishedResponse.json();
 equal(publishedResult.record.status, 'published', 'The publish action sets published status');
+equal(publishedResult.message, 'প্রকাশিত হয়েছে—প্রবন্ধটি প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হয়েছে।', 'Admin articles announce their regular article-collection placement');
 equal(publishedResult.contentUrl, `${origin}/ead/own-writing.html?slug=${fixture.slug}`, 'The returned public URL points to the GitHub Pages reader route');
 const publicSummary = (await (await publicRead('')).json()).records[0];
 equal((await listPublishedContent(env)).length, 1, 'Published records are queryable without authentication');

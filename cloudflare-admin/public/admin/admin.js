@@ -8,6 +8,8 @@
     moderateComment: `${API_ORIGIN}/api/feedback/comments/moderate`,
     questions: `${API_ORIGIN}/api/feedback/questions`,
     moderateQuestion: `${API_ORIGIN}/api/feedback/questions/moderate`,
+    submissions: `${API_ORIGIN}/api/feedback/submissions`,
+    moderateSubmission: `${API_ORIGIN}/api/feedback/submissions/moderate`,
   };
   const loginScreen = document.querySelector("#login-screen");
   const loginForm = document.querySelector("#login-form");
@@ -27,6 +29,8 @@
   const recordsEmpty = document.querySelector("#records-empty");
   const searchInput = document.querySelector("#record-search");
   const recordFilter = document.querySelector("#record-filter");
+  const submissionSearch = document.querySelector("#submission-search");
+  const submissionFilter = document.querySelector("#submission-filter");
   let activeKind = "article";
   let records = [];
   let editingSlug = null;
@@ -37,6 +41,7 @@
   let feedbackLoaded = false;
   let comments = [];
   let questions = [];
+  let submissions = [];
   let busy = false;
 
   const bn = new Intl.NumberFormat("bn-BD");
@@ -193,6 +198,7 @@
       } catch (error) {
         setFeedbackStatus("comments", friendlyBackendError(error), "error");
         setFeedbackStatus("questions", friendlyBackendError(error), "error");
+        setFeedbackStatus("submissions", friendlyBackendError(error), "error");
       }
     } catch (error) {
       adminPassword = "";
@@ -219,6 +225,7 @@
     records = [];
     comments = [];
     questions = [];
+    submissions = [];
     feedbackLoaded = false;
     feedbackLoadPromise = null;
     editingSlug = null;
@@ -226,10 +233,14 @@
     recordsList.replaceChildren();
     document.querySelector("#comments-list").replaceChildren();
     document.querySelector("#questions-list").replaceChildren();
+    document.querySelector("#submissions-list").replaceChildren();
     document.querySelector("#comment-pending-count").textContent = "০";
     document.querySelector("#question-pending-count").textContent = "০";
+    document.querySelector("#submission-pending-count").textContent = "০";
+    document.querySelector("#overview-submission-count").textContent = "০";
     document.querySelector("#comments-status").textContent = "";
     document.querySelector("#questions-status").textContent = "";
+    document.querySelector("#submissions-status").textContent = "";
     document.querySelector("#overview-records").replaceChildren();
     document.querySelector("#overview-drafts").replaceChildren();
     document.querySelector("#overview-total").textContent = "০";
@@ -261,7 +272,7 @@
       button.setAttribute("aria-pressed", String(selected));
     });
     document.querySelector("#kind-hint").textContent = activeKind === "article"
-      ? "প্রবন্ধটি প্রবন্ধ তালিকায় যুক্ত হবে।"
+      ? "প্রবন্ধটি প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে।"
       : "সাধারণ পৃষ্ঠা তৈরি হবে; সাইটের প্রধান নেভিগেশনে স্বয়ংক্রিয়ভাবে যোগ হবে না।";
     document.querySelector("#preview-type").textContent = activeKind === "article" ? "প্রবন্ধ" : "সাধারণ পৃষ্ঠা";
     document.querySelector("#submit-button span:last-child").textContent = activeKind === "article"
@@ -379,12 +390,13 @@
   }
 
   function setView(view, filter = "all") {
-    activeView = ["overview", "records", "comments", "questions"].includes(view) ? view : "editor";
+    activeView = ["overview", "records", "comments", "questions", "submissions"].includes(view) ? view : "editor";
     document.querySelector("#overview-view").hidden = activeView !== "overview";
     document.querySelector("#editor-view").hidden = activeView !== "editor";
     document.querySelector("#records-view").hidden = activeView !== "records";
     document.querySelector("#comments-view").hidden = activeView !== "comments";
     document.querySelector("#questions-view").hidden = activeView !== "questions";
+    document.querySelector("#submissions-view").hidden = activeView !== "submissions";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const selected = button.dataset.view === activeView;
       button.classList.toggle("is-active", selected);
@@ -404,6 +416,11 @@
       document.querySelector("#question-filter").value = ["pending", "approved", "rejected", "all"].includes(filter) ? filter : "pending";
       if (feedbackLoaded) renderQuestions();
       else loadFeedback().catch((error) => setFeedbackStatus("questions", friendlyBackendError(error), "error"));
+    }
+    if (activeView === "submissions") {
+      submissionFilter.value = ["pending", "approved", "rejected", "all"].includes(filter) ? filter : "pending";
+      if (feedbackLoaded) renderSubmissions();
+      else loadFeedback().catch((error) => setFeedbackStatus("submissions", friendlyBackendError(error), "error"));
     }
     if (activeView === "overview") renderOverview();
     scrollToTop();
@@ -592,7 +609,7 @@
   }
 
   function setFeedbackStatus(kind, message, tone = "") {
-    const target = document.querySelector(kind === "questions" ? "#questions-status" : "#comments-status");
+    const target = document.querySelector(kind === "submissions" ? "#submissions-status" : kind === "questions" ? "#questions-status" : "#comments-status");
     if (!target) return;
     target.textContent = message || "";
     if (tone) target.dataset.tone = tone;
@@ -730,28 +747,142 @@
     document.querySelector("#question-pending-count").textContent = bn.format(questions.filter((question) => question.status === "pending").length);
   }
 
+  function makeSubmissionCard(submission) {
+    const card = document.createElement("article");
+    card.className = "feedback-card submission-review-card";
+    const heading = document.createElement("div");
+    heading.className = "feedback-card-heading";
+    const identity = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = submission.title || "শিরোনাম নেই";
+    const meta = document.createElement("p");
+    meta.className = "feedback-meta";
+    meta.textContent = `${submission.authorName || "নামহীন লেখক"} · ${submission.category || "বিষয় উল্লেখ নেই"} · জমা: ${feedbackDate(submission.createdAt)}`;
+    identity.append(title, meta);
+    const statusClass = submission.status === "approved" ? "badge-live" : submission.status === "rejected" ? "badge-draft" : "badge-type";
+    heading.append(identity, makeBadge(feedbackStatusLabel(submission.status), statusClass));
+
+    const excerpt = document.createElement("p");
+    excerpt.className = "feedback-message submission-excerpt";
+    excerpt.textContent = submission.excerpt || "";
+
+    const preview = document.createElement("details");
+    preview.className = "submission-preview";
+    const summary = document.createElement("summary");
+    summary.textContent = "সম্পূর্ণ লেখা preview";
+    const body = document.createElement("p");
+    body.className = "submission-body";
+    body.textContent = submission.body || "";
+    preview.append(summary, body);
+    if (submission.sources) {
+      const sourceLabel = document.createElement("strong");
+      sourceLabel.className = "submission-source-label";
+      sourceLabel.textContent = "লেখকের দেওয়া তথ্যসূত্র";
+      const sources = document.createElement("p");
+      sources.className = "submission-body submission-sources";
+      sources.textContent = submission.sources;
+      preview.append(sourceLabel, sources);
+    }
+
+    const privacy = document.createElement("p");
+    privacy.className = "feedback-private-meta";
+    privacy.textContent = submission.contact
+      ? `ব্যক্তিগত যোগাযোগ (শুধু Admin): ${submission.contact}`
+      : "ব্যক্তিগত যোগাযোগ দেওয়া হয়নি।";
+    const privacyNote = document.createElement("p");
+    privacyNote.className = "feedback-privacy-note";
+    privacyNote.textContent = "যোগাযোগের তথ্য কখনো public API বা প্রকাশিত লেখায় পাঠানো হয় না। অনুমোদনের সময় শুধু লেখকের দেওয়া নাম প্রকাশ হবে।";
+
+    const reviewerFeedbackLabel = document.createElement("label");
+    reviewerFeedbackLabel.className = "feedback-answer-label";
+    reviewerFeedbackLabel.textContent = "লেখকের জন্য ব্যক্তিগত মতামত";
+    const reviewerFeedbackInput = document.createElement("textarea");
+    reviewerFeedbackInput.className = "feedback-answer submission-reviewer-feedback";
+    reviewerFeedbackInput.value = submission.reviewerFeedback || "";
+    reviewerFeedbackInput.maxLength = 2000;
+    reviewerFeedbackInput.rows = 4;
+    reviewerFeedbackInput.setAttribute("aria-label", `লেখকের জন্য ব্যক্তিগত মতামত: ${submission.title || "পাঠকের লেখা"}`);
+    reviewerFeedbackLabel.appendChild(reviewerFeedbackInput);
+    const reviewerFeedbackNote = document.createElement("p");
+    reviewerFeedbackNote.className = "feedback-privacy-note";
+    reviewerFeedbackNote.textContent = "মতামত Admin-এ private নোট হিসেবে থাকবে; এটি স্বয়ংক্রিয়ভাবে পাঠানো বা public করা হবে না।";
+
+    const actions = document.createElement("div");
+    actions.className = "feedback-actions";
+    actions.append(makeFeedbackAction("মতামত সংরক্ষণ", "button-outline", (button) => saveSubmissionFeedback(submission.id, reviewerFeedbackInput, button)));
+    const feedbackEmail = String(submission.contact || "").trim();
+    const emailParts = feedbackEmail.split("@");
+    if (submission.reviewerFeedback && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(feedbackEmail) && emailParts.length === 2) {
+      const emailLink = document.createElement("a");
+      emailLink.className = "text-link";
+      emailLink.href = `mailto:${emailParts.map(encodeURIComponent).join("@")}?subject=${encodeURIComponent("আপনার জমা লেখার বিষয়ে")}&body=${encodeURIComponent(submission.reviewerFeedback)}`;
+      emailLink.textContent = "ইমেইলে মতামত পাঠান ↗";
+      actions.append(emailLink);
+    }
+    if (submission.status === "approved") {
+      const publicLink = document.createElement("a");
+      publicLink.className = "text-link submission-public-link";
+      publicLink.href = feedbackArticleUrl(submission.slug);
+      publicLink.target = "_blank";
+      publicLink.rel = "noopener noreferrer";
+      publicLink.textContent = "প্রকাশিত লেখা দেখুন ↗";
+      actions.append(publicLink);
+    } else {
+      actions.append(makeFeedbackAction("অনুমোদন করে প্রকাশ", "button-primary", (button) => moderateSubmission(submission.id, "approved", button, reviewerFeedbackInput.value)));
+    }
+    if (submission.status !== "rejected") {
+      actions.append(makeFeedbackAction(submission.status === "approved" ? "প্রকাশ থেকে সরান" : "প্রত্যাখ্যান", "button-danger", (button) => moderateSubmission(submission.id, "rejected", button, reviewerFeedbackInput.value)));
+    }
+    card.append(heading, excerpt, preview, privacy, privacyNote, reviewerFeedbackLabel, reviewerFeedbackNote, actions);
+    return card;
+  }
+
+  function renderSubmissions() {
+    const list = document.querySelector("#submissions-list");
+    const selectedStatus = submissionFilter.value;
+    const query = (submissionSearch.value || "").trim().toLocaleLowerCase("bn-BD");
+    const filtered = submissions.filter((submission) => {
+      const matchesStatus = selectedStatus === "all" || submission.status === selectedStatus;
+      const searchable = `${submission.title || ""} ${submission.authorName || ""} ${submission.category || ""} ${submission.excerpt || ""} ${submission.body || ""} ${submission.slug || ""}`.toLocaleLowerCase("bn-BD");
+      return matchesStatus && searchable.includes(query);
+    });
+    list.replaceChildren(...filtered.map(makeSubmissionCard));
+    list.hidden = filtered.length === 0;
+    document.querySelector("#submissions-empty").hidden = filtered.length !== 0;
+    document.querySelector("#submissions-total").textContent = `${bn.format(filtered.length)}টি লেখা`;
+    const pending = submissions.filter((submission) => submission.status === "pending").length;
+    document.querySelector("#submission-pending-count").textContent = bn.format(pending);
+    document.querySelector("#overview-submission-count").textContent = bn.format(pending);
+  }
+
   async function loadFeedback() {
-    if (feedbackLoaded) return { comments, questions };
+    if (feedbackLoaded) return { comments, questions, submissions };
     if (feedbackLoadPromise) return feedbackLoadPromise;
     feedbackLoadPromise = (async () => {
-      setFeedbackStatus("comments", "মন্তব্য ও প্রশ্নের তালিকা লোড হচ্ছে…", "info");
-      setFeedbackStatus("questions", "মন্তব্য ও প্রশ্নের তালিকা লোড হচ্ছে…", "info");
+      setFeedbackStatus("comments", "পাঠক-প্রতিক্রিয়ার তালিকা লোড হচ্ছে…", "info");
+      setFeedbackStatus("questions", "পাঠক-প্রতিক্রিয়ার তালিকা লোড হচ্ছে…", "info");
+      setFeedbackStatus("submissions", "পাঠক-প্রতিক্রিয়ার তালিকা লোড হচ্ছে…", "info");
       try {
-        const [commentResult, questionResult] = await Promise.all([
+        const [commentResult, questionResult, submissionResult] = await Promise.all([
           requestJson(`${API.comments}?status=all`),
           requestJson(`${API.questions}?status=all`),
+          requestJson(`${API.submissions}?status=all`),
         ]);
         comments = Array.isArray(commentResult.comments) ? commentResult.comments : [];
         questions = Array.isArray(questionResult.questions) ? questionResult.questions : [];
+        submissions = Array.isArray(submissionResult.submissions) ? submissionResult.submissions : [];
         feedbackLoaded = true;
         setFeedbackStatus("comments", "");
         setFeedbackStatus("questions", "");
+        setFeedbackStatus("submissions", "");
         renderComments();
         renderQuestions();
-        return { comments, questions };
+        renderSubmissions();
+        return { comments, questions, submissions };
       } catch (error) {
         setFeedbackStatus("comments", friendlyBackendError(error), "error");
         setFeedbackStatus("questions", friendlyBackendError(error), "error");
+        setFeedbackStatus("submissions", friendlyBackendError(error), "error");
         throw error;
       }
     })();
@@ -785,7 +916,7 @@
       return;
     }
     button.disabled = true;
-    setFeedbackStatus("questions", "প্রশ্ন ও উত্তর সংরক্ষণ হচ্ছে…", "info");
+    setFeedbackStatus("questions", "প্রশ্নোত্তর সংরক্ষণ হচ্ছে…", "info");
     try {
       const result = await requestJson(API.moderateQuestion, {
         method: "POST",
@@ -801,11 +932,64 @@
         }
         : question);
       setFeedbackStatus("questions", status === "approved"
-        ? "উত্তরটি প্রকাশিত হয়েছে; public উত্তর পাতায় শুধু প্রশ্ন ও উত্তর দেখাবে।"
+        ? "উত্তরটি প্রকাশিত হয়েছে; public প্রশ্নোত্তর পাতায় শুধু প্রশ্ন ও উত্তর দেখাবে।"
         : status === "rejected" ? "প্রশ্নটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।" : "উত্তরটি pending খসড়া হিসেবে সংরক্ষিত হয়েছে।", "success");
       renderQuestions();
     } catch (error) {
       setFeedbackStatus("questions", friendlyBackendError(error), "error");
+      button.disabled = false;
+    }
+  }
+
+  async function saveSubmissionFeedback(id, input, button) {
+    const feedback = String(input.value || "").trim();
+    button.disabled = true;
+    setFeedbackStatus("submissions", "লেখকের জন্য মতামত সংরক্ষণ হচ্ছে…", "info");
+    try {
+      const result = await requestJson(API.moderateSubmission, {
+        method: "POST",
+        body: JSON.stringify({ id, feedback }),
+      });
+      const update = result.submission || {};
+      submissions = submissions.map((submission) => submission.id === id
+        ? { ...submission, reviewerFeedback: update.reviewerFeedback ?? feedback, updatedAt: update.updatedAt || submission.updatedAt }
+        : submission);
+      setFeedbackStatus("submissions", feedback
+        ? "মতামত Admin-এ private নোট হিসেবে সংরক্ষিত হয়েছে। চাইলে যোগাযোগের তথ্য ব্যবহার করে আলাদাভাবে পাঠান।"
+        : "সংরক্ষিত মতামত মুছে ফেলা হয়েছে।", "success");
+      renderSubmissions();
+    } catch (error) {
+      setFeedbackStatus("submissions", friendlyBackendError(error), "error");
+      button.disabled = false;
+    }
+  }
+
+  async function moderateSubmission(id, status, button, rawFeedback = "") {
+    const feedback = String(rawFeedback || "").trim();
+    button.disabled = true;
+    setFeedbackStatus("submissions", status === "approved" ? "লেখাটি অনুমোদন করে প্রকাশ করা হচ্ছে…" : "লেখাটি public তালিকা থেকে সরানো হচ্ছে…", "info");
+    try {
+      const result = await requestJson(API.moderateSubmission, {
+        method: "POST",
+        body: JSON.stringify({ id, status, feedback }),
+      });
+      const update = result.submission || {};
+      submissions = submissions.map((submission) => submission.id === id
+        ? {
+          ...submission,
+          status: update.status || status,
+          reviewerFeedback: update.reviewerFeedback ?? feedback,
+          updatedAt: update.updatedAt || submission.updatedAt,
+          moderatedAt: update.moderatedAt || submission.moderatedAt,
+          publishedAt: update.publishedAt ?? (status === "approved" ? submission.publishedAt : null),
+        }
+        : submission);
+      setFeedbackStatus("submissions", status === "approved"
+        ? "লেখাটি অনুমোদিত হয়েছে এবং লেখকের দেওয়া নামসহ public পাতায় প্রকাশিত হয়েছে।"
+        : "লেখাটি প্রত্যাখ্যাত/প্রকাশ থেকে সরানো হয়েছে; public API-তে আর দেখাবে না।", "success");
+      renderSubmissions();
+    } catch (error) {
+      setFeedbackStatus("submissions", friendlyBackendError(error), "error");
       button.disabled = false;
     }
   }
@@ -912,6 +1096,7 @@
     searchInput.value = "";
     setView("records", "draft");
   });
+  document.querySelector("#overview-submissions").addEventListener("click", () => setView("submissions", "pending"));
   document.querySelectorAll("[data-dashboard-filter]").forEach((button) => button.addEventListener("click", () => {
     searchInput.value = "";
     setView("records", button.dataset.dashboardFilter);
@@ -921,8 +1106,11 @@
   recordFilter.addEventListener("change", renderRecords);
   document.querySelector("#comment-filter").addEventListener("change", renderComments);
   document.querySelector("#question-filter").addEventListener("change", renderQuestions);
+  submissionFilter.addEventListener("change", renderSubmissions);
+  submissionSearch.addEventListener("input", renderSubmissions);
   document.querySelector("#comments-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#questions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
+  document.querySelector("#submissions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   form.addEventListener("input", updatePreview);
   form.addEventListener("submit", (event) => submitForm(event, "published"));
   draftButton.addEventListener("click", () => submitForm(null, "draft"));

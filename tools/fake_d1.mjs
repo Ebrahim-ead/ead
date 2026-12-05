@@ -7,6 +7,7 @@ export class FakeD1 {
     this.rows = new Map();
     this.comments = new Map();
     this.questions = new Map();
+    this.submissions = new Map();
   }
 
   prepare(sql) {
@@ -30,6 +31,18 @@ class FakeStatement {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected first() query: ${this.sql}`);
     if (this.sql.includes('FROM article_comments')) return clone(this.database.comments.get(this.values.at(-1)) || null);
     if (this.sql.includes('FROM reader_questions')) return clone(this.database.questions.get(this.values.at(-1)) || null);
+    if (this.sql.includes('FROM reader_submissions')) {
+      if (this.sql.includes('WHERE slug = ?')) {
+        const row = [...this.database.submissions.values()].find((item) => item.slug === this.values[0]);
+        if (!row || row.status !== 'approved') return null;
+        if (this.sql.includes('body, sources')) return clone({
+          slug: row.slug, author_name: row.author_name, title: row.title, category: row.category,
+          excerpt: row.excerpt, body: row.body, sources: row.sources, published_at: row.published_at,
+        });
+        return clone(row);
+      }
+      return clone(this.database.submissions.get(this.values.at(-1)) || null);
+    }
     const slug = this.values[0];
     const row = this.database.rows.get(slug);
     if (!row || (this.sql.includes("status = 'published'") && row.status !== 'published')) return null;
@@ -47,6 +60,7 @@ class FakeStatement {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected all() query: ${this.sql}`);
     if (this.sql.includes('FROM article_comments')) return this.allFeedback(this.database.comments, 'article_comments');
     if (this.sql.includes('FROM reader_questions')) return this.allFeedback(this.database.questions, 'reader_questions');
+    if (this.sql.includes('FROM reader_submissions')) return this.allSubmissions();
 
     const limit = Number(this.values[0]) || 200;
     const byPublishedDate = this.sql.includes('ORDER BY published_at DESC');
@@ -92,6 +106,31 @@ class FakeStatement {
     return { results: rows };
   }
 
+  allSubmissions() {
+    const hasStatusFilter = this.sql.includes('WHERE status = ?');
+    const approvedOnly = this.sql.includes("status = 'approved'");
+    const status = approvedOnly ? 'approved' : hasStatusFilter ? this.values[0] : 'all';
+    const limit = Number(this.values[hasStatusFilter ? 1 : 0]) || 500;
+    const byPublishedDate = this.sql.includes('ORDER BY published_at DESC');
+    const rows = [...this.database.submissions.values()]
+      .filter((row) => status === 'all' || row.status === status)
+      .sort((a, b) => {
+        const left = byPublishedDate ? (a.published_at || '') : a.created_at;
+        const right = byPublishedDate ? (b.published_at || '') : b.created_at;
+        return right.localeCompare(left) || b.id.localeCompare(a.id);
+      })
+      .slice(0, limit)
+      .map((row) => this.sql.includes('body, sources') ? clone(row) : clone({
+        slug: row.slug,
+        author_name: row.author_name,
+        title: row.title,
+        category: row.category,
+        excerpt: row.excerpt,
+        published_at: row.published_at,
+      }));
+    return { results: rows };
+  }
+
   async run() {
     if (this.sql.startsWith('INSERT INTO admin_content')) {
       const [slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at] = this.values;
@@ -119,6 +158,29 @@ class FakeStatement {
       const row = this.database.comments.get(id);
       if (!row) return { success: true, meta: { changes: 0 } };
       this.database.comments.set(id, { ...row, status, moderated_at });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith('INSERT INTO reader_submissions')) {
+      const [id, slug, author_name, contact, title, category, excerpt, body, sources, created_at, updated_at] = this.values;
+      if (this.database.submissions.has(id)) throw new Error('UNIQUE constraint failed: reader_submissions.id');
+      this.database.submissions.set(id, {
+        id, slug, author_name, contact, title, category, excerpt, body, sources,
+        reviewer_feedback: '', publication_consent: 1, status: 'pending', created_at, updated_at, moderated_at: null, published_at: null,
+      });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith('UPDATE reader_submissions SET reviewer_feedback')) {
+      const [reviewer_feedback, updated_at, id] = this.values;
+      const row = this.database.submissions.get(id);
+      if (!row) return { success: true, meta: { changes: 0 } };
+      this.database.submissions.set(id, { ...row, reviewer_feedback, updated_at });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith('UPDATE reader_submissions SET status')) {
+      const [status, reviewer_feedback, updated_at, moderated_at, published_at, id] = this.values;
+      const row = this.database.submissions.get(id);
+      if (!row) return { success: true, meta: { changes: 0 } };
+      this.database.submissions.set(id, { ...row, status, reviewer_feedback, updated_at, moderated_at, published_at });
       return { success: true, meta: { changes: 1 } };
     }
     if (this.sql.startsWith('INSERT INTO reader_questions')) {

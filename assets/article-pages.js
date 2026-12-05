@@ -14,19 +14,24 @@
   var grid = document.getElementById('article-collection-list') || document.querySelector('.article-list-grid');
   if (!grid) return;
 
-  var cards = [].slice.call(grid.querySelectorAll(':scope > .article-card'));
-  function pubTime(el) {
-    var v = el.getAttribute('data-publish-at');
-    if (!v) return 0;
-    var t = Date.parse(v);
-    return isFinite(t) ? t : 0;
-  }
-
+  var cards = [];
+  var scheduled = [];
+  var tickTimer = 0;
+  var pager = document.querySelector('.pager');
+  var current = 0;
   var BN = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
   function bn(n, pad2) {
     var s = String(n);
     if (pad2 && s.length < 2) s = '0' + s;
     return s.replace(/\d/g, function (d) { return BN[+d]; });
+  }
+
+  function pubTime(el) {
+    var value = el.getAttribute('data-publish-at');
+    if (!value) return 0;
+    var time = Date.parse(value);
+    return isFinite(time) ? time : 0;
   }
 
   function formatLeft(ms) {
@@ -43,47 +48,37 @@
     return 'বাকি: ' + parts.join(' ');
   }
 
-  var scheduled = [];
-  cards.forEach(function (c) {
-    var t = pubTime(c);
-    if (!t) return;
-    scheduled.push({ card: c, time: t });
-    var link = c.querySelector('.article-card-link');
-    if (link && !link._schedBound) {
-      link._schedBound = true;
-      link.addEventListener('click', function (ev) {
-        if (Date.now() < t) {
-          ev.preventDefault();
-          var bar = c.querySelector('[data-card-timer]');
-          var note = c.querySelector('[data-timer-note]');
-          if (note) note.hidden = false;
-          if (bar) {
-            bar.classList.remove('is-nudged');
-            setTimeout(function () { bar.classList.add('is-nudged'); }, 15);
-          }
-        }
-      });
-    }
-  });
+  function totalPages() {
+    return Math.max(1, Math.ceil(cards.length / PER_PAGE));
+  }
 
-  var tickTimer = 0;
+  function pageFromUrl() {
+    var match = /[?&]page=(\d+)/.exec(location.search);
+    var page = match ? parseInt(match[1], 10) : 1;
+    if (!isFinite(page) || page < 1) page = 1;
+    return Math.min(page, totalPages());
+  }
+
   function syncCardTimers() {
-    if (!scheduled.length) return;
+    if (!scheduled.length) {
+      if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
+      return;
+    }
     var now = Date.now();
     var anyLocked = false;
     scheduled.forEach(function (item) {
-      var c = item.card;
-      var link = c.querySelector('.article-card-link');
-      var bar = c.querySelector('[data-card-timer]');
-      var clock = c.querySelector('[data-timer-clock]');
-      var note = c.querySelector('[data-timer-note]');
-      var lockedMore = c.querySelector('.card-more-locked');
-      var openMore = c.querySelector('.card-more-open');
+      var card = item.card;
+      var link = card.querySelector('.article-card-link');
+      var bar = card.querySelector('[data-card-timer]');
+      var clock = card.querySelector('[data-timer-clock]');
+      var note = card.querySelector('[data-timer-note]');
+      var lockedMore = card.querySelector('.card-more-locked');
+      var openMore = card.querySelector('.card-more-open');
       var diff = item.time - now;
 
       if (diff <= 0) {
-        c.classList.remove('is-scheduled-locked');
-        c.classList.add('is-card-unlocked');
+        card.classList.remove('is-scheduled-locked');
+        card.classList.add('is-card-unlocked');
         if (link) link.removeAttribute('aria-disabled');
         if (bar) bar.hidden = true;
         if (note) note.hidden = true;
@@ -91,8 +86,8 @@
         if (openMore) openMore.hidden = false;
       } else {
         anyLocked = true;
-        c.classList.add('is-scheduled-locked');
-        c.classList.remove('is-card-unlocked');
+        card.classList.add('is-scheduled-locked');
+        card.classList.remove('is-card-unlocked');
         if (link) link.setAttribute('aria-disabled', 'true');
         if (bar) bar.hidden = false;
         if (clock) clock.textContent = formatLeft(diff);
@@ -103,28 +98,49 @@
 
     if (!anyLocked) {
       if (tickTimer) { clearInterval(tickTimer); tickTimer = 0; }
-    } else {
-      if (!tickTimer) tickTimer = setInterval(syncCardTimers, 1000);
+    } else if (!tickTimer) {
+      tickTimer = setInterval(syncCardTimers, 1000);
     }
   }
 
-  syncCardTimers();
-  if (cards.length <= PER_PAGE) return;
-
-  var total = Math.ceil(cards.length / PER_PAGE);
-  var pager = document.querySelector('.pager');
-  var current = 0;
-
-  function pageFromUrl() {
-    var m = /[?&]page=(\d+)/.exec(location.search);
-    var n = m ? parseInt(m[1], 10) : 1;
-    if (!isFinite(n) || n < 1) n = 1;
-    return n > total ? total : n;
+  function collectCards() {
+    cards = Array.prototype.slice.call(grid.querySelectorAll(':scope > .article-card'));
+    scheduled = [];
+    cards.forEach(function (card) {
+      var time = pubTime(card);
+      if (!time) return;
+      scheduled.push({ card: card, time: time });
+      var link = card.querySelector('.article-card-link');
+      if (link && !link._schedBound) {
+        link._schedBound = true;
+        link.addEventListener('click', function (event) {
+          if (Date.now() < time) {
+            event.preventDefault();
+            var bar = card.querySelector('[data-card-timer]');
+            var note = card.querySelector('[data-timer-note]');
+            if (note) note.hidden = false;
+            if (bar) {
+              bar.classList.remove('is-nudged');
+              setTimeout(function () { bar.classList.add('is-nudged'); }, 15);
+            }
+          }
+        });
+      }
+    });
+    syncCardTimers();
   }
 
-  function render(page) {
-    if (page === current) return;
+  function render(page, force) {
+    var total = totalPages();
+    page = Math.min(Math.max(1, Number(page) || 1), total);
+    if (!force && page === current) return;
     current = page;
+
+    if (cards.length <= PER_PAGE) {
+      cards.forEach(function (card) { card.hidden = false; });
+      if (pager) pager.hidden = true;
+      return;
+    }
 
     if (!pager) {
       pager = document.createElement('nav');
@@ -133,40 +149,35 @@
       grid.parentNode.insertBefore(pager, grid.nextSibling);
     }
     pager.hidden = false;
-
-    /* কার্ড দেখানো/লুকানো — hidden অ্যাট্রিবিউট, তাই CSS-এর সংঘর্ষ নেই */
-    cards.forEach(function (c, i) {
-      var show = i >= (page - 1) * PER_PAGE && i < page * PER_PAGE;
-      c.hidden = !show;
+    cards.forEach(function (card, index) {
+      card.hidden = !(index >= (page - 1) * PER_PAGE && index < page * PER_PAGE);
     });
 
-    /* পেজার */
-    pager.textContent = '';
+    pager.replaceChildren();
     for (var n = 1; n <= total; n++) {
       if (n > 1) {
-        var sep = document.createElement('span');
-        sep.className = 'pager-sep';
-        sep.setAttribute('aria-hidden', 'true');
-        sep.textContent = '|';
-        pager.appendChild(sep);
+        var separator = document.createElement('span');
+        separator.className = 'pager-sep';
+        separator.setAttribute('aria-hidden', 'true');
+        separator.textContent = '|';
+        pager.appendChild(separator);
       }
-      var a = document.createElement('a');
-      a.className = 'pager-num';
-      a.href = n === 1 ? location.pathname : location.pathname + '?page=' + n;
-      a.textContent = bn(n);
-      a.setAttribute('aria-label', 'পৃষ্ঠা ' + bn(n));
-      if (n === page) a.setAttribute('aria-current', 'page');
-      a.addEventListener('click', function (ev) {
-        var p = +this.getAttribute('data-p');
-        if (!p || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
-        ev.preventDefault();
-        go(p);
+      var anchor = document.createElement('a');
+      anchor.className = 'pager-num';
+      anchor.href = n === 1 ? location.pathname : location.pathname + '?page=' + n;
+      anchor.textContent = bn(n);
+      anchor.setAttribute('aria-label', 'পৃষ্ঠা ' + bn(n));
+      anchor.setAttribute('data-p', n);
+      if (n === page) anchor.setAttribute('aria-current', 'page');
+      anchor.addEventListener('click', function (event) {
+        var requestedPage = +this.getAttribute('data-p');
+        if (!requestedPage || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        go(requestedPage);
       });
-      a.setAttribute('data-p', n);
-      pager.appendChild(a);
+      pager.appendChild(anchor);
     }
 
-    /* স্ক্রিন-রিডারকে জানাই */
     var live = document.getElementById('ap-live');
     if (!live) {
       live = document.createElement('p');
@@ -176,21 +187,27 @@
       live.setAttribute('aria-live', 'polite');
       pager.parentNode.insertBefore(live, pager);
     }
-    var count = page === total ? (cards.length - (total - 1) * PER_PAGE) : PER_PAGE;
-    live.textContent = 'পৃষ্ঠা ' + bn(page) + ' / ' + bn(total) + ' — ' +
-      bn(count) + 'টি প্রবন্ধ';
+    var count = page === total ? cards.length - (total - 1) * PER_PAGE : PER_PAGE;
+    live.textContent = 'পৃষ্ঠা ' + bn(page) + ' / ' + bn(total) + ' — ' + bn(count) + 'টি প্রবন্ধ';
   }
 
   function go(page) {
-    render(page);
+    render(page, true);
     try {
       var url = page === 1 ? location.pathname : location.pathname + '?page=' + page;
       history.pushState({ page: page }, '', url);
-    } catch (e) {}
-    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {}
+    if (grid.scrollIntoView) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  window.addEventListener('popstate', function () { render(pageFromUrl()); });
+  function refreshAfterInsert() {
+    collectCards();
+    current = 0;
+    render(pageFromUrl(), true);
+  }
 
-  render(pageFromUrl());
+  window.addEventListener('popstate', function () { render(pageFromUrl(), true); });
+  window.addEventListener('ead:article-list-updated', refreshAfterInsert);
+  collectCards();
+  render(pageFromUrl(), true);
 })();
