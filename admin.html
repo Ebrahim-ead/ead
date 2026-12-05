@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=11">
+  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=12">
   <link rel="stylesheet" href="cloudflare-admin/public/admin/login.css?v=3">
-  <script src="cloudflare-admin/public/admin/admin.js?v=14" defer></script>
+  <script src="cloudflare-admin/public/admin/admin.js?v=15" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -274,12 +274,17 @@
                 <p>খসড়া ব্যক্তিগত; প্রকাশ করলে লেখা জনসাধারণের জন্য উন্মুক্ত হবে।</p>
                 <button class="button button-outline" id="save-draft-button" type="button">খসড়া সংরক্ষণ</button><button class="button button-primary" id="submit-button" type="submit"><span class="submit-icon" aria-hidden="true">↗</span><span>এখনই প্রকাশ করুন</span></button>
               </div>
+              <p class="autosave-status" id="autosave-status" role="status" aria-live="polite">অটো-সেভ এই browser-এ হবে; D1-এ রাখতে “খসড়া সংরক্ষণ” চাপুন।</p>
               <div class="toast" id="form-message" role="status" aria-live="polite" hidden></div>
             </form>
 
             <aside class="editor-aside" aria-label="লেখার সহায়তা">
               <section class="preview-card">
                 <div class="preview-top"><span class="preview-label"><i></i> লাইভ সারাংশ</span><span class="preview-type" id="preview-type">প্রবন্ধ</span></div>
+                <div class="editor-tool-actions">
+                  <button class="button button-outline button-small" id="full-preview-open" type="button">পূর্ণ preview</button>
+                  <button class="button button-outline button-small" id="version-history-open" type="button" hidden>পূর্ব সংস্করণ</button>
+                </div>
                 <div class="preview-paper">
                   <span class="preview-kicker" id="preview-category">দর্শন</span>
                   <h2 id="preview-title">আপনার শিরোনাম এখানে</h2>
@@ -332,8 +337,14 @@
             <button class="button button-outline" id="comments-refresh" type="button">তালিকা হালনাগাদ</button>
           </div>
           <div class="library-toolbar feedback-toolbar">
+            <label class="search-field"><span aria-hidden="true">⌕</span><input id="comment-search" type="search" placeholder="মন্তব্য, নাম বা প্রবন্ধ খুঁজুন" aria-label="মন্তব্যে খুঁজুন"></label>
             <label class="filter-field"><span class="visually-hidden">মন্তব্যের অবস্থা</span><select id="comment-filter" aria-label="মন্তব্যের অবস্থা"><option value="pending">অনুমোদনের অপেক্ষায়</option><option value="all">সব মন্তব্য</option><option value="approved">অনুমোদিত</option><option value="rejected">প্রত্যাখ্যাত</option></select></label>
             <span class="library-total" id="comments-total">লোড হচ্ছে…</span>
+          </div>
+          <div class="bulk-toolbar" id="comments-bulk-toolbar" aria-label="মন্তব্যের bulk moderation">
+            <label class="bulk-select-all"><input id="comments-select-all" type="checkbox"> দৃশ্যমান সব নির্বাচন</label>
+            <span class="bulk-selected-count" id="comments-selected-count">০টি নির্বাচিত</span>
+            <div class="bulk-actions"><button class="button button-primary button-small" id="comments-bulk-approve" type="button" disabled>নির্বাচিত অনুমোদন</button><button class="button button-danger button-small" id="comments-bulk-reject" type="button" disabled>নির্বাচিত প্রত্যাখ্যান</button><span class="bulk-note">শুধু দৃশ্যমান item; একবারে সর্বোচ্চ ২৫টি।</span></div>
           </div>
           <p class="feedback-status" id="comments-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="comments-list" aria-live="polite"></div>
@@ -350,8 +361,14 @@
             <button class="button button-outline" id="questions-refresh" type="button">তালিকা হালনাগাদ</button>
           </div>
           <div class="library-toolbar feedback-toolbar">
+            <label class="search-field"><span aria-hidden="true">⌕</span><input id="question-search" type="search" placeholder="প্রশ্ন, নাম বা বিষয় খুঁজুন" aria-label="প্রশ্নে খুঁজুন"></label>
             <label class="filter-field"><span class="visually-hidden">প্রশ্নের অবস্থা</span><select id="question-filter" aria-label="প্রশ্নের অবস্থা"><option value="pending">উত্তরের অপেক্ষায়</option><option value="all">সব প্রশ্ন</option><option value="approved">প্রকাশিত উত্তর</option><option value="rejected">প্রত্যাখ্যাত</option></select></label>
             <span class="library-total" id="questions-total">লোড হচ্ছে…</span>
+          </div>
+          <div class="bulk-toolbar" id="questions-bulk-toolbar" aria-label="প্রশ্নের bulk moderation">
+            <label class="bulk-select-all"><input id="questions-select-all" type="checkbox"> দৃশ্যমান সব নির্বাচন</label>
+            <span class="bulk-selected-count" id="questions-selected-count">০টি নির্বাচিত</span>
+            <div class="bulk-actions"><button class="button button-danger button-small" id="questions-bulk-reject" type="button" disabled>নির্বাচিত প্রত্যাখ্যান</button><span class="bulk-note">প্রশ্ন প্রকাশে প্রতিটির উত্তর আলাদাভাবে লিখতে হবে।</span></div>
           </div>
           <p class="feedback-status" id="questions-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="questions-list" aria-live="polite"></div>
@@ -372,6 +389,11 @@
             <label class="filter-field"><span class="visually-hidden">জমা লেখার অবস্থা</span><select id="submission-filter" aria-label="জমা লেখার অবস্থা"><option value="pending">পর্যালোচনার অপেক্ষায়</option><option value="all">সব লেখা</option><option value="approved">অনুমোদিত ও প্রকাশিত</option><option value="rejected">প্রত্যাখ্যাত</option></select></label>
             <span class="library-total" id="submissions-total">লোড হচ্ছে…</span>
           </div>
+          <div class="bulk-toolbar" id="submissions-bulk-toolbar" aria-label="পাঠকের লেখার bulk moderation">
+            <label class="bulk-select-all"><input id="submissions-select-all" type="checkbox"> দৃশ্যমান সব নির্বাচন</label>
+            <span class="bulk-selected-count" id="submissions-selected-count">০টি নির্বাচিত</span>
+            <div class="bulk-actions"><button class="button button-primary button-small" id="submissions-bulk-approve" type="button" disabled>নির্বাচিত প্রকাশ</button><button class="button button-danger button-small" id="submissions-bulk-reject" type="button" disabled>নির্বাচিত প্রত্যাখ্যান</button><span class="bulk-note">প্রকাশের সম্মতি ছাড়া approval হবে না; একবারে সর্বোচ্চ ২৫টি।</span></div>
+          </div>
           <p class="feedback-status" id="submissions-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="submissions-list" aria-live="polite"></div>
           <div class="empty-state" id="submissions-empty" hidden><span class="empty-icon" aria-hidden="true">✎</span><h2>এই তালিকায় জমা লেখা নেই</h2><p>অন্য অবস্থা বেছে নিন বা নতুন লেখা জমা এলে তালিকা হালনাগাদ করুন।</p></div>
@@ -387,8 +409,15 @@
             <button class="button button-outline" id="suggestions-refresh" type="button">তালিকা হালনাগাদ</button>
           </div>
           <div class="library-toolbar feedback-toolbar">
+            <label class="search-field"><span aria-hidden="true">⌕</span><input id="suggestion-search" type="search" placeholder="পরামর্শ বা যোগাযোগ খুঁজুন" aria-label="পরামর্শে খুঁজুন"></label>
+            <label class="filter-field"><span class="visually-hidden">পরামর্শের ধরন</span><select id="suggestion-kind-filter" aria-label="পরামর্শের ধরন"><option value="all">সব ধরনের বার্তা</option><option value="suggestion">উন্নয়নের পরামর্শ</option><option value="problem">সমস্যা বা ত্রুটি</option></select></label>
             <label class="filter-field"><span class="visually-hidden">পরামর্শের অবস্থা</span><select id="suggestion-filter" aria-label="পরামর্শের অবস্থা"><option value="pending">নতুন / অপেক্ষমাণ</option><option value="all">সব বার্তা</option><option value="dismissed">বাতিল করা</option></select></label>
             <span class="library-total" id="suggestions-total">লোড হচ্ছে…</span>
+          </div>
+          <div class="bulk-toolbar" id="suggestions-bulk-toolbar" aria-label="পরামর্শ bulk archive">
+            <label class="bulk-select-all"><input id="suggestions-select-all" type="checkbox"> দৃশ্যমান সব নির্বাচন</label>
+            <span class="bulk-selected-count" id="suggestions-selected-count">০টি নির্বাচিত</span>
+            <div class="bulk-actions"><button class="button button-danger button-small" id="suggestions-bulk-dismiss" type="button" disabled>নির্বাচিত আর্কাইভ</button><span class="bulk-note">আর্কাইভ করলে বার্তা মুছে যায় না।</span></div>
           </div>
           <p class="feedback-status" id="suggestions-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="suggestions-list" aria-live="polite"></div>
@@ -399,6 +428,28 @@
       <footer class="app-footer"><span>কনটেন্ট স্টুডিও</span><span>প্রকাশনা: Cloudflare Worker → D1 → public site</span></footer>
     </div>
   </div>
+
+  <dialog class="admin-dialog" id="content-preview-dialog" aria-labelledby="content-preview-dialog-title">
+    <div class="admin-dialog-shell">
+      <header class="admin-dialog-heading">
+        <div><p class="eyebrow">প্রকাশের আগে যাচাই</p><h2 id="content-preview-dialog-title">পূর্ণ কনটেন্ট preview</h2></div>
+        <button class="icon-button" id="content-preview-close" type="button" aria-label="Preview বন্ধ করুন">×</button>
+      </header>
+      <p class="dialog-note" id="content-preview-note">এটি আপনার বর্তমান editor-এর local preview; এখনো public নয়।</p>
+      <article class="full-preview" id="full-preview-content"></article>
+    </div>
+  </dialog>
+
+  <dialog class="admin-dialog" id="version-history-dialog" aria-labelledby="version-history-title">
+    <div class="admin-dialog-shell">
+      <header class="admin-dialog-heading">
+        <div><p class="eyebrow">পরিবর্তনের রেকর্ড</p><h2 id="version-history-title">পূর্ব সংস্করণ</h2></div>
+        <button class="icon-button" id="version-history-close" type="button" aria-label="সংস্করণ ইতিহাস বন্ধ করুন">×</button>
+      </header>
+      <p class="dialog-note" id="version-history-status" role="status" aria-live="polite">সংস্করণ লোড হচ্ছে…</p>
+      <ol class="version-list" id="version-history-list"></ol>
+    </div>
+  </dialog>
 
   <template id="section-template">
     <fieldset class="repeat-card section-card">

@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { FakeD1 } from './fake_d1.mjs';
 import { validateArticle } from '../cloudflare-admin/functions/_shared/article.mjs';
-import { listAdminContent, listPublishedContent, getPublishedContent, saveAdminContent } from '../cloudflare-admin/functions/_shared/content-store.mjs';
+import { listAdminContent, listAdminContentVersions, getAdminContentVersion, listPublishedContent, getPublishedContent, saveAdminContent } from '../cloudflare-admin/functions/_shared/content-store.mjs';
 import { onRequestPost as deleteContentPost } from '../cloudflare-admin/functions/api/content/delete.js';
 import { onRequestPost as submitPost } from '../cloudflare-admin/functions/api/content/submit.js';
 import { onRequestGet as recordsGet } from '../cloudflare-admin/functions/api/content/records.js';
+import { onRequestGet as versionsGet } from '../cloudflare-admin/functions/api/content/versions.js';
+import { onRequestGet as healthGet } from '../cloudflare-admin/functions/api/content/health.js';
 import { onRequestGet as publicContentGet } from '../cloudflare-admin/functions/api/public/content.js';
 
 const origin = 'https://ebrahim-ead.github.io';
@@ -73,6 +75,24 @@ const draftResult = await draftResponse.json();
 equal(draftResult.record.status, 'draft', 'The saved draft is returned to the admin');
 equal(Object.hasOwn(draftResult, 'contentUrl'), false, 'Draft responses do not advertise a public reader URL');
 equal((await listAdminContent(env)).length, 1, 'The authenticated content library reads D1 records');
+equal((await listAdminContentVersions(env, fixture.slug)).length, 0, 'A newly created record has no fabricated previous revisions');
+const healthResponse = await healthGet({ request: new Request('https://worker.example/api/content/health'), env, data: { adminIdentity: { email: 'admin' } } });
+equal(healthResponse.status, 200, 'Authenticated schema-health requests return an actionable status');
+const healthResult = await healthResponse.json();
+equal(healthResult.status, 'ready', 'Fake D1 reports the complete migration schema');
+equal(healthResult.schemaVersion, '0005', 'Schema health identifies the history migration');
+equal(healthResult.backup.status, 'not_monitored', 'Schema health does not claim to verify backup freshness');
+const unauthorizedHealth = await healthGet({ request: new Request('https://worker.example/api/content/health'), env, data: {} });
+equal(unauthorizedHealth.status, 401, 'Schema health does not disclose database structure without admin authentication');
+const missingSchemaDb = new FakeD1();
+missingSchemaDb.schemaTriggers.delete('admin_content_versions_after_update');
+const missingSchemaHealth = await healthGet({ request: new Request('https://worker.example/api/content/health'), env: { ...env, CONTENT_DB: missingSchemaDb }, data: { adminIdentity: { email: 'admin' } } });
+equal(missingSchemaHealth.status, 200, 'Schema health reports incomplete migrations without hiding the result behind a generic 500');
+const missingSchemaResult = await missingSchemaHealth.json();
+equal(missingSchemaResult.status, 'needs_migration', 'Schema health labels a missing trigger as a migration requirement');
+equal(missingSchemaResult.missingTriggers[0], 'admin_content_versions_after_update', 'Schema health names the exact missing migration trigger');
+const unauthorizedVersions = await versionsGet({ request: new Request(`https://worker.example/api/content/versions?slug=${fixture.slug}`), env, data: {} });
+equal(unauthorizedVersions.status, 401, 'Content version history requires authenticated admin identity');
 equal((await listPublishedContent(env)).length, 0, 'Draft content never enters the public query');
 const duplicateCreate = await submit({ article: validateArticle({ ...fixture, title: 'অন্য লেখা, একই slug' }), status: 'published' });
 equal(duplicateCreate.status, 409, 'Creating new content cannot silently overwrite an existing D1 slug');
@@ -148,6 +168,19 @@ const publishedResponse = await submit({ article: fixture, status: 'published', 
 equal(publishedResponse.status, 200, 'Publishing an existing draft updates its D1 record');
 const publishedResult = await publishedResponse.json();
 equal(publishedResult.record.status, 'published', 'The publish action sets published status');
+const initialHistory = await listAdminContentVersions(env, fixture.slug);
+equal(initialHistory.length, 1, 'Publishing an existing draft snapshots its previous saved revision');
+equal(initialHistory[0].title, fixture.title, 'The first history item retains the original draft title');
+equal(initialHistory[0].status, 'draft', 'The first history item retains the original draft state');
+const historyDetail = await getAdminContentVersion(env, fixture.slug, initialHistory[0].id);
+equal(historyDetail.article.introduction, fixture.introduction, 'A saved version can be read back with its complete article JSON');
+const historyListResponse = await versionsGet({ request: new Request(`https://worker.example/api/content/versions?slug=${fixture.slug}`), env, data: { adminIdentity: { email: 'admin' } } });
+equal(historyListResponse.status, 200, 'The authenticated version-list route returns saved history');
+const versionReadResponse = await versionsGet({ request: new Request(`https://worker.example/api/content/versions?slug=${fixture.slug}&id=${initialHistory[0].id}`), env, data: { adminIdentity: { email: 'admin' } } });
+equal(versionReadResponse.status, 200, 'The authenticated version-read route returns full snapshots');
+equal((await versionReadResponse.json()).version.article.title, fixture.title, 'The version-read route returns the retained article');
+const invalidVersionId = await versionsGet({ request: new Request(`https://worker.example/api/content/versions?slug=${fixture.slug}&id=bad`), env, data: { adminIdentity: { email: 'admin' } } });
+equal(invalidVersionId.status, 400, 'Version reads reject malformed IDs');
 equal(publishedResult.message, 'প্রকাশিত হয়েছে—প্রবন্ধটি প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হয়েছে।', 'Admin articles announce their regular article-collection placement');
 equal(publishedResult.contentUrl, `${origin}/ead/own-writing.html?slug=${fixture.slug}`, 'The returned public URL points to the GitHub Pages reader route');
 equal((await getPublishedContent(env, fixture.slug)).slug, fixture.slug, 'Published content remains available until the admin explicitly deletes it');
@@ -162,12 +195,21 @@ equal(publicDetail.article.title, fixture.title, 'Public detail responses includ
 
 const originalPublishedAt = publishedResult.record.publishedAt;
 const revised = validateArticle({ ...fixture, title: 'শিরোনাম সংশোধিত' });
-const updated = await saveAdminContent(env, { article: revised, status: 'published', originalSlug: fixture.slug });
+const updated = await saveAdminContent(env, { article: revised, status: 'published', originalSlug: fixture.slug, originalUpdatedAt: publishedResult.record.updatedAt });
 equal(updated.created, false, 'An edit updates the existing D1 record');
 equal(updated.record.publishedAt, originalPublishedAt, 'Editing published content preserves its original publication date');
+equal((await listAdminContentVersions(env, fixture.slug)).length, 2, 'A subsequent edit retains each prior saved snapshot');
+const staleEdit = await submit({
+  article: validateArticle({ ...revised, title: 'পুরোনো সংস্করণ দিয়ে overwrite চেষ্টা' }),
+  status: 'published',
+  originalSlug: fixture.slug,
+  originalUpdatedAt: '2000-01-01T00:00:00.000Z',
+});
+equal(staleEdit.status, 409, 'The API rejects an edit based on an older saved timestamp');
+ok((await staleEdit.json()).error.includes('অন্য পরিবর্তনে'), 'Stale-edit conflicts explain that another saved version exists');
 
 const renamedArticle = validateArticle({ ...revised, slug: 'direct-publish-renamed' });
-const renamed = await saveAdminContent(env, { article: renamedArticle, status: 'published', originalSlug: fixture.slug });
+const renamed = await saveAdminContent(env, { article: renamedArticle, status: 'published', originalSlug: fixture.slug, originalUpdatedAt: updated.record.updatedAt });
 equal(renamed.created, false, 'Changing the slug renames the record instead of duplicating it');
 equal(await getPublishedContent(env, fixture.slug), null, 'The previous slug stops resolving after an intentional rename');
 equal((await getPublishedContent(env, renamedArticle.slug)).slug, renamedArticle.slug, 'The new slug resolves after rename');
@@ -182,7 +224,7 @@ await assert.rejects(
 );
 equal((await getPublishedContent(env, second.slug)).title, second.title, 'Slug collision leaves existing content intact');
 
-await saveAdminContent(env, { article: renamedArticle, status: 'draft', originalSlug: renamedArticle.slug });
+await saveAdminContent(env, { article: renamedArticle, status: 'draft', originalSlug: renamedArticle.slug, originalUpdatedAt: renamed.record.updatedAt });
 equal(await getPublishedContent(env, renamedArticle.slug), null, 'Unpublishing a record removes it from public reads');
 equal((await listPublishedContent(env)).length, 1, 'Only the other published record remains public');
 const removedPublishedResponse = await deleteContent(second.slug);

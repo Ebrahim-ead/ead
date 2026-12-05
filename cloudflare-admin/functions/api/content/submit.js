@@ -40,8 +40,10 @@ export async function onRequestPost(context) {
     if (!['draft', 'published'].includes(status)) return errorResponse("খসড়া সংরক্ষণ অথবা প্রকাশ—একটি বেছে নিন।", 400);
     const originalSlug = input.originalSlug === undefined ? null : input.originalSlug;
     if (originalSlug !== null && typeof originalSlug !== "string") return errorResponse("আগের কনটেন্টের slug সঠিক নয়।", 400);
+    const originalUpdatedAt = input.originalUpdatedAt === undefined ? null : input.originalUpdatedAt;
+    if (originalUpdatedAt !== null && typeof originalUpdatedAt !== "string") return errorResponse("সম্পাদনার ভিত্তি-সংস্করণ সঠিক নয়।", 400);
 
-    const saved = await saveAdminContent(context.env, { article, status, originalSlug });
+    const saved = await saveAdminContent(context.env, { article, status, originalSlug, originalUpdatedAt });
     const contentUrl = `${SITE_BASE}own-writing.html?slug=${encodeURIComponent(article.slug)}`;
     const message = status === "published"
       ? article.kind === "article"

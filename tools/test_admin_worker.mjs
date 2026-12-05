@@ -69,6 +69,13 @@ const article = validateArticle({
 const recordsBefore = await call('/api/content/records');
 equal(recordsBefore.status, 200, 'Authenticated content-library reads use D1');
 equal((await recordsBefore.json()).records.length, 0, 'The initial D1 library is empty');
+const schemaHealth = await call('/api/content/health');
+equal(schemaHealth.status, 200, 'The Worker routes authenticated schema-health checks');
+equal((await schemaHealth.json()).status, 'ready', 'The Worker reports a complete D1 schema');
+const unauthenticatedSchemaHealth = await call('/api/content/health', { token: null });
+equal(unauthenticatedSchemaHealth.status, 401, 'Worker schema health requires the admin password');
+const unsupportedHealthMethod = await call('/api/content/health', { method: 'POST' });
+equal(unsupportedHealthMethod.status, 405, 'Schema health allows only GET');
 
 const draftResponse = await call('/api/content/submit', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -129,6 +136,14 @@ equal(publishResponse.status, 200, 'Worker publishes an existing draft without a
 const publishBody = await publishResponse.json();
 equal(publishBody.record.status, 'published', 'The Worker returns the published status');
 equal(publishBody.contentUrl, `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${article.slug}`, 'The Worker returns the public reader URL');
+const versionListResponse = await call(`/api/content/versions?slug=${article.slug}`);
+equal(versionListResponse.status, 200, 'Worker routes authenticated saved-content history');
+const versionList = await versionListResponse.json();
+equal(versionList.versions.length, 1, 'The Worker exposes the previous draft version after publishing');
+equal(versionList.versions[0].status, 'draft', 'The version route preserves the prior draft state');
+const versionDetailResponse = await call(`/api/content/versions?slug=${article.slug}&id=${versionList.versions[0].id}`);
+equal(versionDetailResponse.status, 200, 'Worker serves the selected full history snapshot');
+equal((await versionDetailResponse.json()).version.article.title, article.title, 'The Worker version route returns the prior article body');
 const publishedStillExists = await call(`/api/public/content?slug=${article.slug}`, { token: null });
 equal(publishedStillExists.status, 200, 'Published content remains available before the admin chooses to delete it');
 const publicPublished = await call('/api/public/content', { token: null });
