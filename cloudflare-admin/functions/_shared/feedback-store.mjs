@@ -150,3 +150,60 @@ export async function moderateReaderQuestion(env, { id, status, answer }) {
     .run();
   return { id, status, updatedAt: now, publishedAt };
 }
+
+function suggestionStatusFilter(status) {
+  return ["pending", "dismissed"].includes(status) ? status : "all";
+}
+
+export async function createSiteSuggestion(env, { kind, name, contact, body }) {
+  const db = database(env);
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  await db.prepare(`INSERT INTO site_suggestions
+      (id, kind, name, contact, body, status, created_at, dismissed_at)
+      VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL)`)
+    .bind(id, kind, name, contact, body, createdAt)
+    .run();
+  return { id, status: "pending", createdAt };
+}
+
+export async function listAdminSuggestions(env, status = "all") {
+  const db = database(env);
+  const filter = suggestionStatusFilter(status);
+  const statement = filter === "all"
+    ? db.prepare(`SELECT id, kind, name, contact, body, status, created_at, dismissed_at
+        FROM site_suggestions ORDER BY created_at DESC, id DESC LIMIT ?`).bind(MAX_ADMIN_ROWS)
+    : db.prepare(`SELECT id, kind, name, contact, body, status, created_at, dismissed_at
+        FROM site_suggestions WHERE status = ? ORDER BY created_at DESC, id DESC LIMIT ?`).bind(filter, MAX_ADMIN_ROWS);
+  const result = await statement.all();
+  return (result.results || []).map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    contact: row.contact,
+    body: row.body,
+    status: row.status,
+    createdAt: row.created_at,
+    dismissedAt: row.dismissed_at,
+  }));
+}
+
+export async function dismissSiteSuggestion(env, { id }) {
+  const db = database(env);
+  const existing = await db.prepare("SELECT id, status, dismissed_at FROM site_suggestions WHERE id = ? LIMIT 1")
+    .bind(id)
+    .first();
+  if (!existing) {
+    const error = new Error("পরামর্শটি পাওয়া যায়নি; তালিকা আবার হালনাগাদ করুন।");
+    error.status = 404;
+    throw error;
+  }
+  if (existing.status === "dismissed") {
+    return { id, status: "dismissed", dismissedAt: existing.dismissed_at };
+  }
+  const dismissedAt = new Date().toISOString();
+  await db.prepare("UPDATE site_suggestions SET status = 'dismissed', dismissed_at = ? WHERE id = ?")
+    .bind(dismissedAt, id)
+    .run();
+  return { id, status: "dismissed", dismissedAt };
+}

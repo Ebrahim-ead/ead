@@ -56,6 +56,36 @@ export function validateReaderQuestion(input) {
   };
 }
 
+export function validateSiteSuggestion(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw invalid("পরামর্শের তথ্য সঠিক JSON অবজেক্ট নয়।");
+  }
+  const honeypot = typeof input.honeypot === "string" ? input.honeypot.trim() : "";
+  if (honeypot) return { spam: true };
+  const kind = text(input.kind, "বার্তার ধরন", { max: 20 });
+  if (!["improvement", "problem"].includes(kind)) {
+    throw invalid("পরামর্শের ধরন তালিকা থেকে বেছে নিন।");
+  }
+  const contact = text(input.contact, "যোগাযোগ", { required: false, max: 200 });
+  if (contact && contact.length < 3) throw invalid("যোগাযোগের তথ্য কমপক্ষে ৩ অক্ষরের হতে হবে।");
+  return {
+    spam: false,
+    kind,
+    name: text(input.name, "নাম", { required: false, max: 80 }),
+    contact,
+    body: text(input.body, "পরামর্শ বা সমস্যার বিবরণ", { min: 8, max: 5000, multiline: true }),
+  };
+}
+
+export function validateSuggestionDismissal(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw invalid("পরামর্শ বাতিলের তথ্য সঠিক JSON অবজেক্ট নয়।");
+  }
+  const id = text(input.id, "আইডি", { max: 80 });
+  if (!/^[a-z0-9-]{16,80}$/i.test(id)) throw invalid("পরামর্শের আইডি সঠিক নয়।");
+  return { id };
+}
+
 export function validateReaderSubmissionSlug(value) {
   const slug = text(value, "লেখার ঠিকানা", { max: 40 }).toLowerCase();
   if (!/^reader-[a-f0-9]{32}$/.test(slug)) throw invalid("লেখার ঠিকানাটি সঠিক নয়।");

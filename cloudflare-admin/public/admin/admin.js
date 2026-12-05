@@ -11,6 +11,8 @@
     moderateQuestion: `${API_ORIGIN}/api/feedback/questions/moderate`,
     submissions: `${API_ORIGIN}/api/feedback/submissions`,
     moderateSubmission: `${API_ORIGIN}/api/feedback/submissions/moderate`,
+    suggestions: `${API_ORIGIN}/api/feedback/suggestions`,
+    dismissSuggestion: `${API_ORIGIN}/api/feedback/suggestions/moderate`,
   };
   const loginScreen = document.querySelector("#login-screen");
   const loginForm = document.querySelector("#login-form");
@@ -33,6 +35,7 @@
   const recordFilter = document.querySelector("#record-filter");
   const submissionSearch = document.querySelector("#submission-search");
   const submissionFilter = document.querySelector("#submission-filter");
+  const suggestionFilter = document.querySelector("#suggestion-filter");
   let activeKind = "article";
   let records = [];
   let editingSlug = null;
@@ -41,10 +44,14 @@
   let recordsLoading = false;
   let feedbackLoadPromise = null;
   let feedbackLoaded = false;
+  let suggestionsLoadPromise = null;
+  let suggestionsLoaded = false;
   const deletingRecords = new Set();
+  const dismissingSuggestions = new Set();
   let comments = [];
   let questions = [];
   let submissions = [];
+  let suggestions = [];
   let busy = false;
 
   const bn = new Intl.NumberFormat("bn-BD");
@@ -219,6 +226,13 @@
         setFeedbackStatus("questions", friendlyBackendError(error), "error");
         setFeedbackStatus("submissions", friendlyBackendError(error), "error");
       }
+      if (session !== authSession) return;
+      try {
+        await loadSuggestions();
+      } catch (error) {
+        if (session !== authSession) return;
+        setSuggestionStatus(friendlyBackendError(error), "error");
+      }
     } catch (error) {
       if (session !== authSession) return;
       adminPassword = "";
@@ -247,8 +261,12 @@
     comments = [];
     questions = [];
     submissions = [];
+    suggestions = [];
     feedbackLoaded = false;
     feedbackLoadPromise = null;
+    suggestionsLoaded = false;
+    suggestionsLoadPromise = null;
+    dismissingSuggestions.clear();
     recordsLoading = false;
     editingSlug = null;
     recordsUpdatedAt = null;
@@ -256,13 +274,16 @@
     document.querySelector("#comments-list").replaceChildren();
     document.querySelector("#questions-list").replaceChildren();
     document.querySelector("#submissions-list").replaceChildren();
+    document.querySelector("#suggestions-list").replaceChildren();
     document.querySelector("#comment-pending-count").textContent = "০";
     document.querySelector("#question-pending-count").textContent = "০";
     document.querySelector("#submission-pending-count").textContent = "০";
+    document.querySelector("#suggestion-pending-count").textContent = "০";
     document.querySelector("#overview-submission-count").textContent = "০";
     document.querySelector("#comments-status").textContent = "";
     document.querySelector("#questions-status").textContent = "";
     document.querySelector("#submissions-status").textContent = "";
+    document.querySelector("#suggestions-status").textContent = "";
     setReviewQueueStatus("লগইন করলে পাঠক-প্রতিক্রিয়ার সারি দেখা যাবে।", "info");
     renderReviewQueue();
     document.querySelector("#overview-records").replaceChildren();
@@ -417,13 +438,14 @@
   }
 
   function setView(view, filter = "all") {
-    activeView = ["overview", "records", "comments", "questions", "submissions"].includes(view) ? view : "editor";
+    activeView = ["overview", "records", "comments", "questions", "submissions", "suggestions"].includes(view) ? view : "editor";
     document.querySelector("#overview-view").hidden = activeView !== "overview";
     document.querySelector("#editor-view").hidden = activeView !== "editor";
     document.querySelector("#records-view").hidden = activeView !== "records";
     document.querySelector("#comments-view").hidden = activeView !== "comments";
     document.querySelector("#questions-view").hidden = activeView !== "questions";
     document.querySelector("#submissions-view").hidden = activeView !== "submissions";
+    document.querySelector("#suggestions-view").hidden = activeView !== "suggestions";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const selected = button.dataset.view === activeView;
       button.classList.toggle("is-active", selected);
@@ -448,6 +470,11 @@
       submissionFilter.value = ["pending", "approved", "rejected", "all"].includes(filter) ? filter : "pending";
       if (feedbackLoaded) renderSubmissions();
       else loadFeedback().catch((error) => setFeedbackStatus("submissions", friendlyBackendError(error), "error"));
+    }
+    if (activeView === "suggestions") {
+      suggestionFilter.value = ["pending", "dismissed", "all"].includes(filter) ? filter : "pending";
+      if (suggestionsLoaded) renderSuggestions();
+      else loadSuggestions().catch((error) => setSuggestionStatus(friendlyBackendError(error), "error"));
     }
     if (activeView === "overview") renderOverview();
     scrollToTop();
@@ -749,6 +776,14 @@
     else delete target.dataset.tone;
   }
 
+  function setSuggestionStatus(message, tone = "") {
+    const target = document.querySelector("#suggestions-status");
+    if (!target) return;
+    target.textContent = message || "";
+    if (tone) target.dataset.tone = tone;
+    else delete target.dataset.tone;
+  }
+
   function feedbackDate(value) {
     if (!value) return "তারিখ নেই";
     const date = new Date(value);
@@ -991,6 +1026,83 @@
     renderReviewQueue();
   }
 
+  function makeSuggestionCard(suggestion) {
+    const card = document.createElement("article");
+    card.className = "feedback-card suggestion-review-card";
+    const heading = document.createElement("div");
+    heading.className = "feedback-card-heading";
+    const identity = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = suggestion.kind === "problem" ? "সমস্যা বা ত্রুটি" : "সাইট উন্নয়নের পরামর্শ";
+    const meta = document.createElement("p");
+    meta.className = "feedback-meta";
+    meta.textContent = `জমা: ${feedbackDate(suggestion.createdAt)}`;
+    identity.append(title, meta);
+    const dismissed = suggestion.status === "dismissed";
+    heading.append(identity, makeBadge(dismissed ? "বাতিল / আর্কাইভ" : "নতুন", dismissed ? "badge-draft" : "badge-type"));
+
+    const privateDetails = document.createElement("p");
+    privateDetails.className = "feedback-private-meta";
+    const details = [];
+    if (suggestion.name) details.push(`নাম: ${suggestion.name}`);
+    if (suggestion.contact) details.push(`যোগাযোগ: ${suggestion.contact}`);
+    privateDetails.textContent = details.length
+      ? `ব্যক্তিগত তথ্য (শুধু Admin): ${details.join(" · ")}`
+      : "নাম বা যোগাযোগ দেওয়া হয়নি—বার্তাটি নাম ছাড়াই জমা হয়েছে।";
+
+    const body = document.createElement("p");
+    body.className = "feedback-message";
+    body.textContent = suggestion.body || "";
+    const privacy = document.createElement("p");
+    privacy.className = "feedback-privacy-note";
+    privacy.textContent = "এই পরামর্শ public পাতা, সার্চ বা public API-তে প্রকাশিত হয় না।";
+
+    const actions = document.createElement("div");
+    actions.className = "feedback-actions";
+    if (!dismissed) {
+      actions.append(makeFeedbackAction("বাতিল / আর্কাইভ করুন", "button-danger", (button) => dismissSuggestion(suggestion.id, button)));
+    }
+    card.append(heading, privateDetails, body, privacy, actions);
+    return card;
+  }
+
+  function renderSuggestions() {
+    const list = document.querySelector("#suggestions-list");
+    const selectedStatus = suggestionFilter.value;
+    const filtered = suggestions.filter((suggestion) => selectedStatus === "all" || suggestion.status === selectedStatus);
+    list.replaceChildren(...filtered.map(makeSuggestionCard));
+    list.hidden = filtered.length === 0;
+    document.querySelector("#suggestions-empty").hidden = filtered.length !== 0;
+    document.querySelector("#suggestions-total").textContent = `${bn.format(filtered.length)}টি বার্তা`;
+    const pending = suggestions.filter((suggestion) => suggestion.status === "pending").length;
+    document.querySelector("#suggestion-pending-count").textContent = bn.format(pending);
+  }
+
+  async function loadSuggestions({ force = false } = {}) {
+    if (suggestionsLoaded && !force) return suggestions;
+    if (suggestionsLoadPromise) return suggestionsLoadPromise;
+    const session = authSession;
+    const pending = (async () => {
+      setSuggestionStatus("ব্যক্তিগত পরামর্শের তালিকা লোড হচ্ছে…", "info");
+      try {
+        const result = await requestJson(`${API.suggestions}?status=all`);
+        if (session !== authSession) return [];
+        suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
+        suggestionsLoaded = true;
+        setSuggestionStatus("");
+        renderSuggestions();
+        return suggestions;
+      } catch (error) {
+        if (session !== authSession) return [];
+        setSuggestionStatus(friendlyBackendError(error), "error");
+        throw error;
+      }
+    })();
+    suggestionsLoadPromise = pending;
+    try { return await pending; }
+    finally { if (suggestionsLoadPromise === pending) suggestionsLoadPromise = null; }
+  }
+
   async function loadFeedback() {
     if (feedbackLoaded) return { comments, questions, submissions };
     if (feedbackLoadPromise) return feedbackLoadPromise;
@@ -1138,6 +1250,31 @@
     }
   }
 
+  async function dismissSuggestion(id, button) {
+    if (dismissingSuggestions.has(id)) return;
+    if (!window.confirm("এই বার্তাটি বাতিল করে আর্কাইভ করবেন? এটি মুছে যাবে না এবং ‘বাতিল করা’ তালিকায় থাকবে।")) return;
+    dismissingSuggestions.add(id);
+    button.disabled = true;
+    setSuggestionStatus("পরামর্শটি বাতিল করে আর্কাইভ করা হচ্ছে…", "info");
+    try {
+      const result = await requestJson(API.dismissSuggestion, {
+        method: "POST",
+        body: JSON.stringify({ id }),
+      });
+      const update = result.suggestion || {};
+      suggestions = suggestions.map((suggestion) => suggestion.id === id
+        ? { ...suggestion, status: update.status || "dismissed", dismissedAt: update.dismissedAt || suggestion.dismissedAt }
+        : suggestion);
+      setSuggestionStatus("বার্তাটি আর্কাইভ হয়েছে; এটি মুছে ফেলা হয়নি এবং ‘বাতিল করা’ ফিল্টারে থাকবে।", "success");
+      renderSuggestions();
+    } catch (error) {
+      setSuggestionStatus(friendlyBackendError(error), "error");
+      button.disabled = false;
+    } finally {
+      dismissingSuggestions.delete(id);
+    }
+  }
+
   async function refreshFeedback(button) {
     if (feedbackLoadPromise) return;
     const label = button.textContent;
@@ -1145,6 +1282,20 @@
     button.textContent = "লোড হচ্ছে…";
     feedbackLoaded = false;
     try { await loadFeedback(); }
+    catch { /* The view status contains the actionable error. */ }
+    finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  async function refreshSuggestions(button) {
+    if (suggestionsLoadPromise) return;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "লোড হচ্ছে…";
+    suggestionsLoaded = false;
+    try { await loadSuggestions({ force: true }); }
     catch { /* The view status contains the actionable error. */ }
     finally {
       button.disabled = false;
@@ -1225,7 +1376,9 @@
     }
   }
 
-  document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
+  document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => {
+    setView(button.dataset.view, button.dataset.view === "suggestions" ? "pending" : "all");
+  }));
   document.querySelectorAll("[data-kind]").forEach((button) => button.addEventListener("click", () => updateKind(button.dataset.kind)));
   document.querySelector("#add-section").addEventListener("click", () => addSection());
   document.querySelector("#add-reference").addEventListener("click", () => addReference());
@@ -1254,9 +1407,11 @@
   document.querySelector("#question-filter").addEventListener("change", renderQuestions);
   submissionFilter.addEventListener("change", renderSubmissions);
   submissionSearch.addEventListener("input", renderSubmissions);
+  suggestionFilter.addEventListener("change", renderSuggestions);
   document.querySelector("#comments-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#questions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#submissions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
+  document.querySelector("#suggestions-refresh").addEventListener("click", (event) => refreshSuggestions(event.currentTarget));
   form.addEventListener("input", updatePreview);
   form.addEventListener("submit", (event) => submitForm(event, "published"));
   draftButton.addEventListener("click", () => submitForm(null, "draft"));

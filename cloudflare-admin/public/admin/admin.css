@@ -301,8 +301,8 @@ a { color: inherit; }
 @media (max-width: 480px) {
   .sidebar { grid-template-columns: 1fr; gap: 7px; padding: 9px 13px 8px; }
   .brand { justify-self: center; }
-  .side-nav { justify-content: stretch; }
-  .nav-link { flex: 1; justify-content: center; min-height: 33px; padding: 0 6px; }
+  .side-nav { justify-content: flex-start; overflow-x: auto; }
+  .nav-link { flex: 0 0 auto; justify-content: center; min-height: 33px; padding: 0 8px; }
   .nav-count { margin-left: 1px; }
   .breadcrumbs { font-size: 10px; }
   .account-area { gap: 6px; }
@@ -651,7 +651,7 @@ button.text-link { padding: 5px 0; border: 0; background: transparent; font: inh
   .filter-field { width: 100%; }
 }
 
-/* Reader comments and the private question-answer moderation inbox. */
+/* Private reader feedback and suggestion moderation inboxes. */
 .feedback-view { display: grid; gap: 14px; }
 .feedback-view .page-heading { margin-bottom: 3px; }
 .feedback-toolbar { justify-content: space-between; }
@@ -662,6 +662,7 @@ button.text-link { padding: 5px 0; border: 0; background: transparent; font: inh
 .feedback-status[data-tone="info"] { color: #577064; }
 .feedback-list { display: grid; gap: 12px; }
 .feedback-card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: #fff; box-shadow: var(--shadow); }
+.suggestion-review-card { border-left: 3px solid #819f8c; }
 .feedback-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .feedback-card-heading strong { display: block; color: #283f32; font-size: 13px; }
 .feedback-meta, .feedback-private-meta { margin: 4px 0 0; color: #7d8b82; font-size: 10px; }
@@ -866,6 +867,7 @@ body { background-image: radial-gradient(ellipse at 83% 0, rgba(31, 83, 73, .14)
 .feedback-status[data-tone="success"] { color: #9be2b2; }
 .feedback-status[data-tone="info"] { color: #a8c7d0; }
 .feedback-card-heading strong { color: #e5efec; }
+.suggestion-review-card { border-left-color: #6d9b7e; }
 .feedback-meta { color: #a4b4ba; }
 .feedback-private-meta { border-color: #4b4432; color: #e2d2a9; background: #242218; }
 .feedback-article-link { color: #9eddb5; }

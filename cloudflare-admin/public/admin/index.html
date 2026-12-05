@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="admin.css?v=9">
+  <link rel="stylesheet" href="admin.css?v=10">
   <link rel="stylesheet" href="login.css?v=2">
-  <script src="admin.js?v=12" defer></script>
+  <script src="admin.js?v=13" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -59,6 +59,7 @@
         <button class="nav-link" type="button" data-view="comments"><span class="nav-icon" aria-hidden="true">◉</span><span>মন্তব্য মডারেশন</span><span class="nav-count" id="comment-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="questions"><span class="nav-icon" aria-hidden="true">?</span><span>প্রশ্নোত্তর</span><span class="nav-count" id="question-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="submissions"><span class="nav-icon" aria-hidden="true">✎</span><span>পাঠকের লেখা</span><span class="nav-count" id="submission-pending-count">০</span></button>
+        <button class="nav-link" type="button" data-view="suggestions"><span class="nav-icon" aria-hidden="true">✧</span><span>পরামর্শ ইনবক্স</span><span class="nav-count" id="suggestion-pending-count">০</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
       <section class="workflow-card" aria-labelledby="workflow-title">
@@ -371,6 +372,24 @@
           <p class="feedback-status" id="submissions-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="submissions-list" aria-live="polite"></div>
           <div class="empty-state" id="submissions-empty" hidden><span class="empty-icon" aria-hidden="true">✎</span><h2>এই তালিকায় জমা লেখা নেই</h2><p>অন্য অবস্থা বেছে নিন বা নতুন লেখা জমা এলে তালিকা হালনাগাদ করুন।</p></div>
+        </section>
+
+        <section class="view-panel feedback-view" id="suggestions-view" aria-labelledby="suggestions-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> ব্যক্তিগত পাঠক-বার্তা</p>
+              <h1 id="suggestions-title">সাইটের <span>পরামর্শ</span></h1>
+              <p class="page-lede">উন্নয়নের প্রস্তাব ও সমস্যা-রিপোর্ট—শুধু Admin-এর কাছে জমা হয়, public পাতা বা API-তে প্রকাশিত হয় না।</p>
+            </div>
+            <button class="button button-outline" id="suggestions-refresh" type="button">তালিকা হালনাগাদ</button>
+          </div>
+          <div class="library-toolbar feedback-toolbar">
+            <label class="filter-field"><span class="visually-hidden">পরামর্শের অবস্থা</span><select id="suggestion-filter" aria-label="পরামর্শের অবস্থা"><option value="pending">নতুন / অপেক্ষমাণ</option><option value="all">সব বার্তা</option><option value="dismissed">বাতিল করা</option></select></label>
+            <span class="library-total" id="suggestions-total">লোড হচ্ছে…</span>
+          </div>
+          <p class="feedback-status" id="suggestions-status" role="status" aria-live="polite"></p>
+          <div class="feedback-list" id="suggestions-list" aria-live="polite"></div>
+          <div class="empty-state" id="suggestions-empty" hidden><span class="empty-icon" aria-hidden="true">✧</span><h2>এই তালিকায় কোনো পরামর্শ নেই</h2><p>অন্য অবস্থা বেছে নিন বা নতুন বার্তা এলে তালিকা হালনাগাদ করুন।</p></div>
         </section>
       </main>
 
