@@ -25,13 +25,21 @@ Cloudflare Pages project-টি backend/API চালায়; public site-ট�
 
 ## Production configuration
 
-Pages project → Settings → **Variables and secrets** → **Production**-এ নিচের configuration দিন:
+Pages project → Settings → **Variables and secrets** → **Production**-এ নিচের secrets দিন:
 
 | নাম | ধরন | মান |
 | --- | --- | --- |
 | `GITHUB_TOKEN` | Secret | শুধু `Ebrahim-ead/ead`-এ সীমিত fine-grained token |
 | `ADMIN_PASSWORD` | Secret | নতুন, অনন্য ও randomly generated অন্তত ২৪ অক্ষরের পাসওয়ার্ড; ৩২+ অক্ষর সুপারিশ |
-| `ADMIN_ALLOWED_ORIGINS` | Variable | `https://ebrahim-ead.github.io` — path বা trailing slash ছাড়া |
+
+`ADMIN_ALLOWED_ORIGINS` secret নয়। এই project-এর সাধারণ variables `cloudflare-admin/wrangler.toml` থেকে পরিচালিত হয়, তাই Dashboard-এর ওই dialog-এ এটি যোগ করা যাবে না। Repository-র Wrangler config-এ নিচের মান রাখা আছে:
+
+```toml
+[vars]
+ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"
+```
+
+Path বা trailing slash দেবেন না। এ মান বদলালে code update ও Pages deployment লাগবে।
 
 ### GitHub token
 

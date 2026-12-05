@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { verifyAdminPasswordRequest, isAllowedAdminOrigin, assertAllowedAdminOrigin } from '../cloudflare-admin/functions/_shared/admin-auth.mjs';
 import { onRequest } from '../cloudflare-admin/functions/_middleware.js';
 
@@ -34,6 +35,8 @@ const unicodeRequest = new Request(`${api}/api/auth`, {
 });
 ok((await verifyAdminPasswordRequest(unicodeRequest, { ...env, ADMIN_PASSWORD: unicodePassword })).email === 'অ্যাডমিন', 'URL-encoded Bengali passwords authenticate correctly');
 ok(isAllowedAdminOrigin(request(), env), 'The configured GitHub Pages origin is allowed');
+const wranglerConfig = readFileSync(new URL('../cloudflare-admin/wrangler.toml', import.meta.url), 'utf8');
+ok(wranglerConfig.includes('ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"'), 'The Wrangler-managed production variable allows GitHub Pages');
 ok(!isAllowedAdminOrigin(request(password, 'https://attacker.example'), env), 'An unlisted cross-origin site is rejected');
 ok(isAllowedAdminOrigin(request(password, api), env), 'Same-origin Pages UI requests do not need a CORS allowlist entry');
 assertAllowedAdminOrigin(request(), env);
