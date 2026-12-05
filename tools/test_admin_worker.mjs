@@ -63,5 +63,7 @@ const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8'
 ok(config.includes('main = "./cloudflare-admin/worker.mjs"'), 'Root Wrangler config uses the Worker entrypoint');
 ok(config.includes('directory = "./cloudflare-admin/public"'), 'Root Wrangler config serves the admin UI assets');
 ok(config.includes('ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"'), 'Root Wrangler config allows the GitHub Pages origin');
+ok(config.includes('[previews.vars]'), 'Wrangler preview variables are declared explicitly');
+ok(config.includes('ADMIN_ALLOWED_ORIGINS = "https://preview.ead.invalid"'), 'Worker previews use a non-production origin');
 
 console.log(`Admin Worker: ${checks} checks passed.`);

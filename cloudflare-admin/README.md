@@ -44,6 +44,9 @@ Worker project → **Settings → Variables and secrets → Production**-এ ন
 ```toml
 [vars]
 ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"
+
+[previews.vars]
+ADMIN_ALLOWED_ORIGINS = "https://preview.ead.invalid"
 ```
 
 Project-এর Dashboard যদি বলে সাধারণ variables `wrangler.toml` থেকে পরিচালিত হচ্ছে, `ADMIN_ALLOWED_ORIGINS` সেখানে যোগ করার দরকার নেই। Origin-এ `/ead/` path বা trailing slash দেবেন না।

@@ -10,3 +10,6 @@ run_worker_first = ["/api/*"]
 
 [vars]
 ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"
+
+[previews.vars]
+ADMIN_ALLOWED_ORIGINS = "https://preview.ead.invalid"
