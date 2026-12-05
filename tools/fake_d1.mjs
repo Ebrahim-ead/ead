@@ -9,6 +9,10 @@ export class FakeD1 {
     this.questions = new Map();
     this.submissions = new Map();
     this.suggestions = new Map();
+    this.versions = new Map();
+    this.nextVersionId = 1;
+    this.schemaTables = new Set(['admin_content', 'article_comments', 'reader_questions', 'reader_submissions', 'site_suggestions', 'admin_content_versions']);
+    this.schemaTriggers = new Set(['admin_content_versions_after_update', 'admin_content_versions_after_delete']);
   }
 
   prepare(sql) {
@@ -30,6 +34,11 @@ class FakeStatement {
 
   async first() {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected first() query: ${this.sql}`);
+    if (this.sql.includes('FROM admin_content_versions')) {
+      const [slug, id] = this.values;
+      const row = [...this.database.versions.values()].find((version) => version.slug === slug && version.id === Number(id));
+      return clone(row || null);
+    }
     if (this.sql.includes('FROM article_comments')) return clone(this.database.comments.get(this.values.at(-1)) || null);
     if (this.sql.includes('FROM reader_questions')) return clone(this.database.questions.get(this.values.at(-1)) || null);
     if (this.sql.includes('FROM site_suggestions')) return clone(this.database.suggestions.get(this.values.at(-1)) || null);
@@ -59,12 +68,19 @@ class FakeStatement {
       kind: row.kind,
       created_at: row.created_at,
       published_at: row.published_at,
+      ...(this.sql.includes('updated_at') ? { updated_at: row.updated_at } : {}),
     });
     return clone({ slug: row.slug, kind: row.kind });
   }
 
   async all() {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected all() query: ${this.sql}`);
+    if (this.sql.includes('FROM sqlite_master')) {
+      const tables = [...this.database.schemaTables].map((name) => ({ type: 'table', name }));
+      const triggers = [...this.database.schemaTriggers].map((name) => ({ type: 'trigger', name }));
+      return { results: [...tables, ...triggers] };
+    }
+    if (this.sql.includes('FROM admin_content_versions')) return this.allVersions();
     if (this.sql.includes('FROM article_comments')) return this.allFeedback(this.database.comments, 'article_comments');
     if (this.sql.includes('FROM reader_questions')) return this.allFeedback(this.database.questions, 'reader_questions');
     if (this.sql.includes('FROM site_suggestions')) return this.allSuggestions();
@@ -90,6 +106,17 @@ class FakeStatement {
         updated_at: row.updated_at,
         published_at: row.published_at,
       }));
+    return { results: rows };
+  }
+
+  allVersions() {
+    const slug = this.values[0];
+    const limit = Number(this.values[1]) || 20;
+    const rows = [...this.database.versions.values()]
+      .filter((row) => row.slug === slug)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
+      .slice(0, limit)
+      .map(clone);
     return { results: rows };
   }
 
@@ -151,6 +178,11 @@ class FakeStatement {
     return { results: rows };
   }
 
+  addVersion(row) {
+    const id = this.database.nextVersionId++;
+    this.database.versions.set(id, { id, ...row });
+  }
+
   async run() {
     if (this.sql.startsWith('INSERT INTO admin_content')) {
       const [slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at] = this.values;
@@ -159,12 +191,37 @@ class FakeStatement {
       return { success: true, meta: { changes: 1 } };
     }
     if (this.sql.startsWith('UPDATE admin_content SET')) {
-      const [slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at, originalSlug] = this.values;
+      const [slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at, originalSlug, expectedUpdatedAt] = this.values;
       const existing = this.database.rows.get(originalSlug);
-      if (!existing) return { success: true, meta: { changes: 0 } };
+      if (!existing || (this.sql.includes('AND updated_at = ?') && existing.updated_at !== expectedUpdatedAt)) {
+        return { success: true, meta: { changes: 0 } };
+      }
       if (slug !== originalSlug && this.database.rows.has(slug)) throw new Error('UNIQUE constraint failed: admin_content.slug');
+      const changed = slug !== originalSlug || article_json !== existing.article_json || status !== existing.status;
+      if (slug !== originalSlug) {
+        for (const version of [...this.database.versions.values()].filter((item) => item.slug === originalSlug)) {
+          const { id: ignoredId, ...copy } = version;
+          this.addVersion({ ...copy, slug });
+        }
+        for (const [id, version] of this.database.versions) {
+          if (version.slug === originalSlug) this.database.versions.delete(id);
+        }
+      }
+      if (changed) this.addVersion({
+        slug,
+        kind: existing.kind,
+        title: existing.title,
+        status: existing.status,
+        article_json: existing.article_json,
+        created_at: existing.updated_at,
+        published_at: existing.published_at,
+      });
       this.database.rows.delete(originalSlug);
       this.database.rows.set(slug, { slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at });
+      const retained = [...this.database.versions.values()]
+        .filter((version) => version.slug === slug)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+      retained.slice(20).forEach((version) => this.database.versions.delete(version.id));
       return { success: true, meta: { changes: 1 } };
     }
     if (this.sql.startsWith('DELETE FROM admin_content')) {
@@ -176,6 +233,9 @@ class FakeStatement {
         return { success: true, meta: { changes: 0 } };
       }
       this.database.rows.delete(slug);
+      for (const [id, version] of this.database.versions) {
+        if (version.slug === slug) this.database.versions.delete(id);
+      }
       return { success: true, meta: { changes: 1 } };
     }
     if (this.sql.startsWith('INSERT INTO article_comments')) {

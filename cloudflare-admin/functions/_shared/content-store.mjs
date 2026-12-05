@@ -2,6 +2,7 @@ import { validateArticle } from "./article.mjs";
 
 const TABLE = "admin_content";
 const MAX_RECORDS = 200;
+const MAX_VERSIONS = 20;
 
 function database(env) {
   if (!env.CONTENT_DB || typeof env.CONTENT_DB.prepare !== "function") {
@@ -80,7 +81,78 @@ export async function getPublishedContent(env, slug) {
   return row ? parseRecord(row) : null;
 }
 
-export async function saveAdminContent(env, { article, status, originalSlug = null }) {
+function validateContentSlug(slug) {
+  return typeof slug === "string" && slug.length <= 64 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+}
+
+export async function listAdminContentVersions(env, slug) {
+  if (!validateContentSlug(slug)) {
+    const error = new Error("সংস্করণ দেখতে কনটেন্টের slug সঠিক হতে হবে।");
+    error.status = 400;
+    throw error;
+  }
+  const db = database(env);
+  const current = await db.prepare(`SELECT slug FROM ${TABLE} WHERE slug = ? LIMIT 1`).bind(slug).first();
+  if (!current) {
+    const error = new Error("কনটেন্টটি পাওয়া যায়নি; লাইব্রেরি হালনাগাদ করুন।");
+    error.status = 404;
+    throw error;
+  }
+  const result = await db.prepare(`SELECT id, slug, kind, title, status, created_at, published_at
+      FROM admin_content_versions WHERE slug = ? ORDER BY created_at DESC, id DESC LIMIT ?`)
+    .bind(slug, MAX_VERSIONS)
+    .all();
+  return (result.results || []).map((row) => ({
+    id: Number(row.id),
+    slug: row.slug,
+    kind: row.kind,
+    title: row.title,
+    status: row.status,
+    createdAt: row.created_at,
+    publishedAt: row.published_at,
+  }));
+}
+
+export async function getAdminContentVersion(env, slug, versionId) {
+  if (!validateContentSlug(slug) || !Number.isSafeInteger(versionId) || versionId < 1) {
+    const error = new Error("চাওয়া কনটেন্ট সংস্করণটি সঠিক নয়।");
+    error.status = 400;
+    throw error;
+  }
+  const row = await database(env).prepare(`SELECT id, slug, kind, title, status, article_json, created_at, published_at
+      FROM admin_content_versions WHERE slug = ? AND id = ? LIMIT 1`)
+    .bind(slug, versionId)
+    .first();
+  if (!row) {
+    const error = new Error("এই কনটেন্টের সংস্করণটি পাওয়া যায়নি; ইতিহাস হালনাগাদ করুন।");
+    error.status = 404;
+    throw error;
+  }
+  let article;
+  try { article = validateArticle(JSON.parse(row.article_json)); }
+  catch {
+    const error = new Error("সংরক্ষিত কনটেন্ট সংস্করণটি পড়া যায়নি।");
+    error.status = 502;
+    throw error;
+  }
+  if (article.kind !== row.kind) {
+    const error = new Error("সংরক্ষিত কনটেন্ট সংস্করণের ধরন মেলেনি।");
+    error.status = 502;
+    throw error;
+  }
+  return {
+    id: Number(row.id),
+    slug: row.slug,
+    kind: row.kind,
+    title: row.title,
+    status: row.status,
+    createdAt: row.created_at,
+    publishedAt: row.published_at,
+    article,
+  };
+}
+
+export async function saveAdminContent(env, { article, status, originalSlug = null, originalUpdatedAt = null }) {
   if (!["draft", "published"].includes(status)) {
     const error = new Error("কনটেন্টের অবস্থা draft অথবা published হতে হবে।");
     error.status = 400;
@@ -91,10 +163,15 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
     error.status = 400;
     throw error;
   }
+  if (originalUpdatedAt !== null && (typeof originalUpdatedAt !== "string" || !Number.isFinite(Date.parse(originalUpdatedAt)))) {
+    const error = new Error("সম্পাদনার ভিত্তি-সংস্করণ সঠিক নয়; লাইব্রেরি রিফ্রেশ করে আবার চেষ্টা করুন।");
+    error.status = 400;
+    throw error;
+  }
 
   const db = database(env);
   const existing = originalSlug === null ? null : await db
-    .prepare(`SELECT slug, kind, created_at, published_at FROM ${TABLE} WHERE slug = ? LIMIT 1`)
+    .prepare(`SELECT slug, kind, created_at, published_at, updated_at FROM ${TABLE} WHERE slug = ? LIMIT 1`)
     .bind(originalSlug)
     .first();
   const target = await db
@@ -105,6 +182,11 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
   if (originalSlug !== null && !existing) {
     const error = new Error("সম্পাদনার জন্য আগের কনটেন্টটি পাওয়া যায়নি; লাইব্রেরি রিফ্রেশ করে আবার চেষ্টা করুন।");
     error.status = 404;
+    throw error;
+  }
+  if (existing && originalUpdatedAt && existing.updated_at !== originalUpdatedAt) {
+    const error = new Error("এই কনটেন্টটি অন্য পরিবর্তনে হালনাগাদ হয়েছে। নতুন সংস্করণ দেখে আবার চেষ্টা করুন; আপনার browser-এর অটো-সেভ অক্ষত আছে।");
+    error.status = 409;
     throw error;
   }
   if (target && target.slug !== originalSlug) {
@@ -139,12 +221,18 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
 
   try {
     if (existing) {
-      await db.prepare(`UPDATE ${TABLE} SET
+      const update = await db.prepare(`UPDATE ${TABLE} SET
         slug = ?, kind = ?, title = ?, category = ?, subtitle = ?, excerpt = ?, search_text = ?,
         article_json = ?, status = ?, created_at = ?, updated_at = ?, published_at = ?
-        WHERE slug = ?`)
-        .bind(...values, originalSlug)
+        WHERE slug = ? AND updated_at = ?`)
+        .bind(...values, originalSlug, existing.updated_at)
         .run();
+      const changes = Number(update?.meta?.changes ?? update?.changes ?? 0);
+      if (changes !== 1) {
+        const error = new Error("এই কনটেন্টটি একই সময়ে বদলে গেছে। লাইব্রেরি হালনাগাদ করে সর্বশেষ সংস্করণ দেখুন; আপনার browser-এর অটো-সেভ অক্ষত আছে।");
+        error.status = 409;
+        throw error;
+      }
     } else {
       await db.prepare(`INSERT INTO ${TABLE}
         (slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at)

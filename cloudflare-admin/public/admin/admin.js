@@ -5,6 +5,8 @@
     records: `${API_ORIGIN}/api/content/records`,
     deleteContent: `${API_ORIGIN}/api/content/delete`,
     submit: `${API_ORIGIN}/api/content/submit`,
+    health: `${API_ORIGIN}/api/content/health`,
+    versions: `${API_ORIGIN}/api/content/versions`,
     comments: `${API_ORIGIN}/api/feedback/comments`,
     moderateComment: `${API_ORIGIN}/api/feedback/comments/moderate`,
     questions: `${API_ORIGIN}/api/feedback/questions`,
@@ -35,13 +37,33 @@
   const recordsEmpty = document.querySelector("#records-empty");
   const searchInput = document.querySelector("#record-search");
   const recordFilter = document.querySelector("#record-filter");
+  const commentSearch = document.querySelector("#comment-search");
+  const questionSearch = document.querySelector("#question-search");
   const submissionSearch = document.querySelector("#submission-search");
   const submissionFilter = document.querySelector("#submission-filter");
+  const suggestionSearch = document.querySelector("#suggestion-search");
+  const suggestionKindFilter = document.querySelector("#suggestion-kind-filter");
   const suggestionFilter = document.querySelector("#suggestion-filter");
   let activeKind = "article";
   let records = [];
   let editingSlug = null;
+  let editingBaseUpdatedAt = null;
+  let editingStatus = null;
+  let editorBaseline = "";
+  let autosaveTimer = null;
+  let suspendEditorTracking = false;
+  let d1Health = null;
   let activeView = "overview";
+  const AUTOSAVE_KEY = "ead.admin.editor.autosave.v1";
+  const selectedFeedbackIds = {
+    comments: new Set(),
+    questions: new Set(),
+    submissions: new Set(),
+    suggestions: new Set(),
+  };
+  const bulkModerationRunning = new Set();
+  const visibleFeedback = { comments: [], questions: [], submissions: [], suggestions: [] };
+  const MAX_BULK_MODERATION = 25;
   let recordsUpdatedAt = null;
   let recordsLoading = false;
   let feedbackLoadPromise = null;
@@ -156,23 +178,33 @@
       : error?.message || "সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।";
   }
 
-  function setConnectionState(state, error = null) {
+  function setConnectionState(state, error = null, health = d1Health) {
     const card = document.querySelector("#connection-card");
     if (!card) return;
     card.dataset.state = state;
     const title = document.querySelector("#connection-title");
     const detail = document.querySelector("#connection-detail");
     const updated = document.querySelector("#connection-updated");
+    if (state === "connected" && health?.status === "needs_migration") {
+      card.dataset.state = "warning";
+      title.textContent = "D1 schema migration অসম্পূর্ণ";
+      const missing = [...(health.missingTables || []), ...(health.missingTriggers || [])];
+      detail.textContent = `D1-এ ${bn.format(health.presentTableCount || 0)}/${bn.format(health.expectedTableCount || 0)}টি দরকারি table আছে। অনুপস্থিত: ${missing.join(", ") || "schema objects"}। Migration 0005 চালিয়ে আবার পরীক্ষা করুন।`;
+      updated.textContent = "Migration দরকার";
+      return;
+    }
     if (state === "connected") {
       title.textContent = "Worker ও D1 সংযোগ ঠিক আছে";
-      detail.textContent = "কনটেন্ট লাইব্রেরি Cloudflare D1 থেকে হালনাগাদ হয়েছে। প্রকাশিত লেখা সরাসরি পাঠকের সাইটে দেখায়।";
+      detail.textContent = health?.status === "ready"
+        ? "D1 schema 0005 যাচাই হয়েছে। Backup-এর শেষ সময় স্বয়ংক্রিয়ভাবে track হয় না—নিরাপদ export নিয়মিত চালান।"
+        : "কনটেন্ট লাইব্রেরি Cloudflare D1 থেকে হালনাগাদ হয়েছে। প্রকাশিত লেখা সরাসরি পাঠকের সাইটে দেখায়।";
       const formatter = new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium", timeStyle: "short" });
       updated.textContent = recordsUpdatedAt ? `সর্বশেষ যাচাই: ${formatter.format(recordsUpdatedAt)}` : "সংযোগ সক্রিয়";
       return;
     }
     if (state === "checking") {
       title.textContent = "Worker ও D1 সংযোগ যাচাই হচ্ছে";
-      detail.textContent = "কনটেন্ট তালিকা লোড হলে সংযোগের অবস্থা এখানে দেখাবে।";
+      detail.textContent = "কনটেন্ট তালিকা ও D1 schema পরীক্ষা করা হচ্ছে।";
       updated.textContent = recordsUpdatedAt ? "আবার যাচাই হচ্ছে…" : "এখনো যাচাই হয়নি";
       return;
     }
@@ -227,6 +259,8 @@
         showAccessError(error);
       }
       if (session !== authSession) return;
+      offerAutosaveRecovery(session);
+      if (session !== authSession) return;
       try {
         await loadFeedback();
       } catch (error) {
@@ -264,6 +298,10 @@
   }
 
   function signOut() {
+    if (!canLeaveEditor()) return;
+    if (editorIsDirty()) persistLocalAutosave();
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
     authSession++;
     adminPassword = "";
     records = [];
@@ -276,8 +314,19 @@
     suggestionsLoaded = false;
     suggestionsLoadPromise = null;
     dismissingSuggestions.clear();
+    bulkModerationRunning.clear();
+    Object.values(selectedFeedbackIds).forEach((selection) => selection.clear());
+    Object.keys(visibleFeedback).forEach((kind) => { visibleFeedback[kind] = []; });
+    commentSearch.value = "";
+    questionSearch.value = "";
+    submissionSearch.value = "";
+    suggestionSearch.value = "";
     recordsLoading = false;
     editingSlug = null;
+    editingBaseUpdatedAt = null;
+    editingStatus = null;
+    editorBaseline = "";
+    d1Health = null;
     recordsUpdatedAt = null;
     recordsList.replaceChildren();
     document.querySelector("#comments-list").replaceChildren();
@@ -312,6 +361,8 @@
     loginButton.disabled = false;
     setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
     setForm();
+    markEditorBaseline();
+    updateVersionHistoryButton();
     clearMessage();
     setConnectionState("checking");
     setView("overview");
@@ -360,12 +411,11 @@
       }
       card.remove();
       renumber(sectionsList, ".section-card", "অধ্যায়");
-      updatePreview();
+      handleEditorChange();
     });
-    card.addEventListener("input", updatePreview);
     sectionsList.append(card);
     renumber(sectionsList, ".section-card", "অধ্যায়");
-    updatePreview();
+    handleEditorChange();
   }
 
   function addReference(value = { title: "", url: "" }) {
@@ -379,9 +429,11 @@
     card.querySelector("[data-remove]").addEventListener("click", () => {
       card.remove();
       renumber(referencesList, ".reference-card", "উৎস");
+      handleEditorChange();
     });
     referencesList.append(card);
     renumber(referencesList, ".reference-card", "উৎস");
+    handleEditorChange();
   }
 
   function getFormData() {
@@ -405,18 +457,478 @@
     };
   }
 
+  function editorFingerprint() {
+    return JSON.stringify({ editingSlug, article: getFormData() });
+  }
+
+  function editorIsDirty() {
+    return Boolean(editorBaseline) && editorFingerprint() !== editorBaseline;
+  }
+
+  function setAutosaveStatus(message, tone = "") {
+    const status = document.querySelector("#autosave-status");
+    if (!status) return;
+    status.textContent = message;
+    if (tone) status.dataset.tone = tone;
+    else delete status.dataset.tone;
+  }
+
+  function readLocalAutosave() {
+    try {
+      const raw = window.localStorage.getItem(AUTOSAVE_KEY);
+      if (!raw) return null;
+      const snapshot = JSON.parse(raw);
+      const article = snapshot?.article;
+      const isPlainObject = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
+      const isText = (value) => typeof value === "string";
+      if (!snapshot || snapshot.version !== 1 || !isPlainObject(article)
+        || !["article", "page"].includes(article.kind)
+        || !["title", "slug", "category", "subtitle", "excerpt", "introduction", "conclusion"].every((key) => isText(article[key]))
+        || !Array.isArray(article.sections) || article.sections.length > 16
+        || !article.sections.every((section) => isPlainObject(section) && isText(section.heading) && isText(section.body))
+        || !Array.isArray(article.references) || article.references.length > 24
+        || !article.references.every((reference) => isPlainObject(reference) && isText(reference.title) && isText(reference.url))
+        || !(snapshot.editingSlug == null || isText(snapshot.editingSlug))
+        || !(snapshot.editingBaseUpdatedAt == null || (isText(snapshot.editingBaseUpdatedAt) && Number.isFinite(Date.parse(snapshot.editingBaseUpdatedAt))))
+        || !(snapshot.editingStatus == null || ["draft", "published"].includes(snapshot.editingStatus))) return null;
+      return snapshot;
+    } catch {
+      return null;
+    }
+  }
+
+  function autosaveMatchesCurrentEditor(snapshot, article = getFormData()) {
+    return Boolean(snapshot && snapshot.editingSlug === editingSlug
+      && JSON.stringify(snapshot.article) === JSON.stringify(article));
+  }
+
+  function clearLocalAutosave(message = "পরিবর্তনগুলো D1-এ সংরক্ষিত।", { force = false } = {}) {
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+    const existing = readLocalAutosave();
+    if (!force && existing && !autosaveMatchesCurrentEditor(existing)) {
+      setAutosaveStatus("অন্য কনটেন্টের browser autosave অক্ষত আছে; login-এর পরে সেটি পুনরুদ্ধার করা যাবে।", "info");
+      return false;
+    }
+    try { window.localStorage.removeItem(AUTOSAVE_KEY); }
+    catch { /* Storage may be disabled; server-side saves still work. */ }
+    setAutosaveStatus(message);
+    return true;
+  }
+
+  function clearAutosaveForSavedEditor(expectedSlug, expectedArticle, message) {
+    const snapshot = readLocalAutosave();
+    if (!snapshot) {
+      setAutosaveStatus(message);
+      return;
+    }
+    const matches = snapshot.editingSlug === expectedSlug
+      && JSON.stringify(snapshot.article) === JSON.stringify(expectedArticle);
+    if (!matches) {
+      setAutosaveStatus("অন্য কনটেন্টের browser autosave অক্ষত আছে; সেটি এখনো D1-এ সংরক্ষিত নয়।", "info");
+      return;
+    }
+    try { window.localStorage.removeItem(AUTOSAVE_KEY); }
+    catch { /* Storage may be disabled; server-side saves still work. */ }
+    setAutosaveStatus(message, "success");
+  }
+
+  function hasEditorContent(article = getFormData()) {
+    return Boolean(editingSlug || article.title || article.slug || article.subtitle || article.excerpt || article.introduction
+      || article.conclusion || article.sections.some((section) => section.heading || section.body)
+      || article.references.some((reference) => reference.title || reference.url));
+  }
+
+  function persistLocalAutosave() {
+    autosaveTimer = null;
+    if (!editorIsDirty()) {
+      clearLocalAutosave();
+      return true;
+    }
+    const article = getFormData();
+    if (!hasEditorContent(article)) {
+      clearLocalAutosave("খালি নতুন কনটেন্টের জন্য browser autosave রাখা হয়নি।");
+      return true;
+    }
+    const snapshot = {
+      version: 1,
+      editedAt: new Date().toISOString(),
+      editingSlug,
+      editingBaseUpdatedAt,
+      editingStatus,
+      article,
+    };
+    try {
+      window.localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot));
+      setAutosaveStatus(`এই browser-এ অটো-সেভ হয়েছে (${feedbackDate(snapshot.editedAt)})—D1-এ নয়।`, "success");
+      return true;
+    } catch {
+      setAutosaveStatus("Browser storage-এ অটো-সেভ করা যায়নি; হারানোর আগে D1-এ খসড়া সংরক্ষণ করুন।", "error");
+      return false;
+    }
+  }
+
+  function noteEditorChange() {
+    if (!form || suspendEditorTracking) return;
+    if (!editorIsDirty()) {
+      clearLocalAutosave("পরিবর্তনগুলো D1-এ সংরক্ষিত।");
+      return;
+    }
+    setAutosaveStatus("পরিবর্তন আছে—এই browser-এ অটো-সেভ হচ্ছে; D1-এ নয়।", "info");
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(persistLocalAutosave, 450);
+  }
+
+  function canLeaveEditor() {
+    if (busy) {
+      setMessage("সংরক্ষণ চলমান—শেষ না হওয়া পর্যন্ত editor ছেড়ে যাবেন না।", "warning");
+      return false;
+    }
+    if (!editorIsDirty()) return true;
+    const leave = window.confirm("এই পরিবর্তন D1-এ নেই। Browser autosave-এ অটো-সেভ করে অন্য অংশে যাবেন? পরে login করলে পুনরুদ্ধার করা যাবে; এটি server backup নয়।");
+    if (!leave) return false;
+    if (!persistLocalAutosave()) {
+      setMessage("Browser storage-এ অটো-সেভ হয়নি; এই editor খোলা রাখুন বা আগে D1-এ খসড়া সংরক্ষণ করুন।", "error");
+      return false;
+    }
+    return true;
+  }
+
+  function markEditorBaseline(article = getFormData()) {
+    editorBaseline = JSON.stringify({ editingSlug, article });
+  }
+
+  function handleEditorChange() {
+    updatePreview();
+    noteEditorChange();
+  }
+
+  function offerAutosaveRecovery(session) {
+    const snapshot = readLocalAutosave();
+    if (!snapshot) return;
+    if (session !== authSession) return;
+    const record = snapshot.editingSlug
+      ? records.find((item) => item.slug === snapshot.editingSlug)
+      : null;
+    if (snapshot.editingSlug && !record) {
+      setAutosaveStatus("এই browser-এ একটি অটো-সেভ আছে, কিন্তু তার D1 record আর পাওয়া যায়নি। Local copy মুছবেন না; slug ও server backup যাচাই করুন।", "warning");
+      return;
+    }
+    const stale = Boolean(record && snapshot.editingBaseUpdatedAt && record.updatedAt
+      && snapshot.editingBaseUpdatedAt !== record.updatedAt);
+    const when = feedbackDate(snapshot.editedAt);
+    const detail = stale
+      ? "D1-এ এই content পরে বদলেছে। Recover করলে stale-edit সতর্কতা থাকবে; নতুন সংস্করণ পরীক্ষা না করে save করলে server 409 দেবে।"
+      : "এটি শুধু এই browser-এর copy—এখনো D1-এ সংরক্ষিত নয়।";
+    if (!window.confirm(`${when}-এর browser autosave পাওয়া গেছে। ${detail} Editor-এ পুনরুদ্ধার করবেন?`)) {
+      setAutosaveStatus("একটি browser autosave অপেক্ষায় আছে; editor খুলে আবার login করলে পুনরুদ্ধার করতে পারবেন।", "info");
+      return;
+    }
+    if (record) {
+      openRecordEditor(record);
+      editingBaseUpdatedAt = snapshot.editingBaseUpdatedAt || record.updatedAt || null;
+      editingStatus = snapshot.editingStatus || record.status;
+      setForm(snapshot.article);
+    } else {
+      openNewContent();
+      setForm(snapshot.article);
+    }
+    setView("editor");
+    setAutosaveStatus(stale
+      ? `Browser autosave পুনরুদ্ধার হয়েছে (${when}); D1-এ পরিবর্তন আছে—আগে সর্বশেষ সংস্করণ মিলিয়ে নিন।`
+      : `Browser autosave পুনরুদ্ধার হয়েছে (${when}); D1-এ রাখতে খসড়া সংরক্ষণ করুন।`, stale ? "warning" : "success");
+    setMessage(stale
+      ? "স্থানীয় পরিবর্তন ফিরেছে, কিন্তু D1-এ নতুন সংস্করণ আছে। পূর্ব সংস্করণ/লাইব্রেরি দেখে মিলিয়ে নিন; stale edit সংরক্ষণে 409 হবে।"
+      : "Browser-এ থাকা অসম্পূর্ণ পরিবর্তন ফিরিয়ে আনা হয়েছে; এটি D1-এ সংরক্ষিত নয়।", stale ? "warning" : "info");
+  }
+
   function updatePreview() {
     const data = getFormData();
     document.querySelector("#preview-title").textContent = data.title || "আপনার শিরোনাম এখানে";
     document.querySelector("#preview-subtitle").textContent = data.subtitle || "উপশিরোনাম যোগ করলে এখানে দেখা যাবে।";
     document.querySelector("#preview-excerpt").textContent = data.excerpt || "সংক্ষিপ্ত পরিচিতি যোগ করলে এখানে দেখাবে।";
     document.querySelector("#preview-category").textContent = data.category || "বিভাগ";
-    const count = data.sections.length;
+    const count = data.sections.filter((section) => section.heading || section.body).length;
     document.querySelector("#preview-sections").textContent = `${bn.format(count)}টি অধ্যায়`;
     document.querySelector('[data-count-for="excerpt"]').textContent = `${bn.format(data.excerpt.length)} / ২৮০`;
+    const previewDialog = document.querySelector("#content-preview-dialog");
+    if (previewDialog?.open) renderFullPreview(data);
+  }
+
+  function appendPreviewText(parent, rawText) {
+    const text = String(rawText || "").trim();
+    if (!text) return;
+    text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean).forEach((part) => {
+      const paragraph = document.createElement("p");
+      paragraph.className = "full-preview-paragraph";
+      paragraph.textContent = part;
+      parent.append(paragraph);
+    });
+  }
+
+  function renderFullPreview(article = getFormData(), metadata = null) {
+    const root = document.querySelector("#full-preview-content");
+    root.replaceChildren();
+    const heading = document.createElement("header");
+    heading.className = "full-preview-header";
+    const category = document.createElement("p");
+    category.className = "full-preview-category";
+    category.textContent = `${article.kind === "page" ? "সাধারণ পৃষ্ঠা" : "প্রবন্ধ"} · ${article.category || "বিভাগ নেই"}`;
+    const title = document.createElement("h1");
+    title.textContent = article.title || "আপনার শিরোনাম এখানে";
+    heading.append(category, title);
+    if (article.subtitle) {
+      const subtitle = document.createElement("p");
+      subtitle.className = "full-preview-subtitle";
+      subtitle.textContent = article.subtitle;
+      heading.append(subtitle);
+    }
+    if (metadata?.status) {
+      const state = document.createElement("p");
+      state.className = "full-preview-state";
+      state.textContent = `সংরক্ষিত অবস্থায়: ${metadata.status === "published" ? "প্রকাশিত" : "খসড়া"}${metadata.createdAt ? ` · ${feedbackDate(metadata.createdAt)}` : ""}`;
+      heading.append(state);
+    }
+    root.append(heading);
+    if (article.excerpt) {
+      const excerpt = document.createElement("p");
+      excerpt.className = "full-preview-excerpt";
+      excerpt.textContent = article.excerpt;
+      root.append(excerpt);
+    }
+    if (article.introduction) {
+      const introduction = document.createElement("section");
+      introduction.className = "full-preview-section";
+      const introTitle = document.createElement("h2");
+      introTitle.textContent = "ভূমিকা";
+      introduction.append(introTitle);
+      appendPreviewText(introduction, article.introduction);
+      root.append(introduction);
+    }
+    (Array.isArray(article.sections) ? article.sections : []).forEach((section) => {
+      if (!section?.heading && !section?.body) return;
+      const block = document.createElement("section");
+      block.className = "full-preview-section";
+      if (section.heading) {
+        const sectionTitle = document.createElement("h2");
+        sectionTitle.textContent = section.heading;
+        block.append(sectionTitle);
+      }
+      appendPreviewText(block, section.body);
+      root.append(block);
+    });
+    if (article.conclusion) {
+      const conclusion = document.createElement("section");
+      conclusion.className = "full-preview-section";
+      const conclusionTitle = document.createElement("h2");
+      conclusionTitle.textContent = "উপসংহার";
+      conclusion.append(conclusionTitle);
+      appendPreviewText(conclusion, article.conclusion);
+      root.append(conclusion);
+    }
+    const references = (Array.isArray(article.references) ? article.references : [])
+      .filter((reference) => reference?.title || reference?.url);
+    if (references.length) {
+      const sources = document.createElement("section");
+      sources.className = "full-preview-section full-preview-references";
+      const sourcesTitle = document.createElement("h2");
+      sourcesTitle.textContent = "তথ্যসূত্র";
+      const list = document.createElement("ol");
+      references.forEach((reference) => {
+        const item = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = reference.title || reference.url || "উৎস";
+        item.append(label);
+        try {
+          const url = new URL(reference.url);
+          if (url.protocol === "https:") {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = url.hostname;
+            item.append(document.createTextNode(" · "), link);
+          }
+        } catch { /* Invalid URLs remain plain text until form validation. */ }
+        list.append(item);
+      });
+      sources.append(sourcesTitle, list);
+      root.append(sources);
+    }
+    if (!root.childElementCount) {
+      const empty = document.createElement("p");
+      empty.className = "full-preview-empty";
+      empty.textContent = "লেখার অংশ যোগ করলে পূর্ণ preview এখানে দেখা যাবে।";
+      root.append(empty);
+    }
+  }
+
+  function openDialog(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+  }
+
+  function closeDialog(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.close === "function" && dialog.open) dialog.close();
+    else dialog.removeAttribute("open");
+  }
+
+  function updateVersionHistoryButton() {
+    const button = document.querySelector("#version-history-open");
+    if (button) button.hidden = !editingSlug;
+  }
+
+  function setVersionHistoryStatus(message, tone = "info") {
+    const status = document.querySelector("#version-history-status");
+    status.textContent = message || "";
+    status.dataset.tone = tone;
+  }
+
+  function versionHistoryUrl(slug, id = null) {
+    const url = new URL(API.versions);
+    url.searchParams.set("slug", slug);
+    if (id !== null) url.searchParams.set("id", String(id));
+    return url.href;
+  }
+
+  async function loadVersionHistory() {
+    const session = authSession;
+    const slug = editingSlug;
+    if (!slug) {
+      setVersionHistoryStatus("আগে D1-এ সংরক্ষিত কনটেন্ট খুলুন।", "warning");
+      return;
+    }
+    setVersionHistoryStatus("সংস্করণ ইতিহাস লোড হচ্ছে…", "info");
+    document.querySelector("#version-history-list").replaceChildren();
+    try {
+      const result = await requestJson(versionHistoryUrl(slug));
+      if (session !== authSession || slug !== editingSlug) return;
+      const versions = Array.isArray(result.versions) ? result.versions : [];
+      if (!versions.length) {
+        setVersionHistoryStatus("এখনো কোনো আগের সংস্করণ নেই। কনটেন্টে পরিবর্তন সংরক্ষণ হলে ইতিহাস তৈরি হবে।", "info");
+        return;
+      }
+      const list = document.querySelector("#version-history-list");
+      list.replaceChildren(...versions.map((version) => {
+        const item = document.createElement("li");
+        item.className = "version-item";
+        const details = document.createElement("div");
+        details.className = "version-item-details";
+        const name = document.createElement("strong");
+        name.textContent = version.title || "শিরোনাম নেই";
+        const meta = document.createElement("small");
+        meta.textContent = `${feedbackDate(version.createdAt)} · ${version.status === "published" ? "প্রকাশিত" : "খসড়া"}`;
+        details.append(name, meta);
+        const actions = document.createElement("div");
+        actions.className = "version-item-actions";
+        const preview = document.createElement("button");
+        preview.type = "button";
+        preview.className = "button button-outline button-small";
+        preview.textContent = "দেখুন";
+        preview.addEventListener("click", () => previewContentVersion(version));
+        const restore = document.createElement("button");
+        restore.type = "button";
+        restore.className = "button button-danger button-small";
+        restore.textContent = "ফিরিয়ে আনুন";
+        restore.addEventListener("click", () => restoreContentVersion(version, restore));
+        actions.append(preview, restore);
+        item.append(details, actions);
+        return item;
+      }));
+      setVersionHistoryStatus(`${bn.format(versions.length)}টি পূর্ববর্তী সংস্করণ পাওয়া গেছে।`, "success");
+    } catch (error) {
+      if (session === authSession) setVersionHistoryStatus(`${friendlyBackendError(error)} Migration 0005 না থাকলে আগে D1 migration প্রয়োগ করুন।`, "error");
+    }
+  }
+
+  async function previewContentVersion(version) {
+    try {
+      const result = await requestJson(versionHistoryUrl(editingSlug, version.id));
+      renderFullPreview(result.version.article, result.version);
+      closeDialog(document.querySelector("#version-history-dialog"));
+      document.querySelector("#content-preview-dialog-title").textContent = "পূর্ব সংস্করণের preview";
+      document.querySelector("#content-preview-note").textContent = "এটি D1-এ সংরক্ষিত আগের সংস্করণ; দেখলে বর্তমান editor বদলায় না।";
+      openDialog(document.querySelector("#content-preview-dialog"));
+    } catch (error) {
+      setVersionHistoryStatus(friendlyBackendError(error), "error");
+    }
+  }
+
+  async function restoreContentVersion(version, button) {
+    if (!editingSlug || button.disabled || busy) return;
+    const dirty = editorIsDirty();
+    const message = `“${version.title || editingSlug}” সংস্করণটি ফিরিয়ে আনলে বর্তমান ${editingStatus === "published" ? "প্রকাশিত" : "খসড়া"} কনটেন্ট ${version.status === "published" ? "প্রকাশিত" : "খসড়া"} সংস্করণ দিয়ে প্রতিস্থাপিত হবে।${dirty ? " বর্তমান unsaved পরিবর্তনও প্রতিস্থাপিত হবে; আগে browser autosave-এ রাখা হবে." : ""} এটি কি এখনই D1-এ ফিরিয়ে আনবেন?`;
+    if (!window.confirm(message)) return;
+    const currentRecord = records.find((record) => record.slug === editingSlug);
+    if (!currentRecord) {
+      setVersionHistoryStatus("বর্তমান কনটেন্টটি লাইব্রেরিতে নেই। Refresh করে আবার চেষ্টা করুন।", "error");
+      return;
+    }
+    if (dirty && !persistLocalAutosave()) {
+      setVersionHistoryStatus("Browser storage-এ বর্তমান পরিবর্তন রাখা যায়নি; তাই rollback থামানো হয়েছে। আগে D1-এ খসড়া সংরক্ষণ করুন বা storage ঠিক করে আবার চেষ্টা করুন।", "error");
+      return;
+    }
+    const previousSlug = editingSlug;
+    const beforeArticle = getFormData();
+    const matchingAutosave = autosaveMatchesCurrentEditor(readLocalAutosave(), beforeArticle);
+    const previousButtonText = button.textContent;
+    busy = true;
+    button.disabled = true;
+    button.textContent = "ফিরিয়ে আনছি…";
+    setVersionHistoryStatus("সংস্করণটি stale-edit সুরক্ষাসহ D1-এ ফিরিয়ে আনা হচ্ছে…", "info");
+    try {
+      const loaded = await requestJson(versionHistoryUrl(previousSlug, version.id));
+      if (loaded.version.slug !== previousSlug) throw new Error("সংস্করণটি বর্তমান slug-এর নয়; লাইব্রেরি রিফ্রেশ করুন।");
+      const result = await requestJson(API.submit, {
+        method: "POST",
+        body: JSON.stringify({
+          article: loaded.version.article,
+          status: loaded.version.status,
+          originalSlug: previousSlug,
+          originalUpdatedAt: editingBaseUpdatedAt,
+        }),
+      });
+      const saved = result.record;
+      if (!saved?.article || !saved.slug) throw new Error("Worker সংরক্ষিত সংস্করণটি নিশ্চিত করেনি; লাইব্রেরি রিফ্রেশ করুন।");
+      editingSlug = saved.slug;
+      editingBaseUpdatedAt = saved.updatedAt || null;
+      editingStatus = saved.status;
+      setForm(saved.article);
+      markEditorBaseline();
+      records = records.filter((record) => record.slug !== previousSlug && record.slug !== saved.slug);
+      records.unshift(saved);
+      records.sort((left, right) => String(right.updatedAt || "").localeCompare(String(left.updatedAt || "")));
+      document.querySelector("#record-count").textContent = bn.format(records.length);
+      renderRecords();
+      renderOverview();
+      updateVersionHistoryButton();
+      if (matchingAutosave) clearLocalAutosave("পূর্ব সংস্করণ D1-এ ফিরেছে; এই editor-এর browser autosave সরানো হয়েছে।", { force: true });
+      else setAutosaveStatus("পূর্ব সংস্করণ D1-এ ফিরেছে; অন্য কনটেন্টের autosave থাকলে সেটি অক্ষত আছে।", "success");
+      setMessage(result.message || "পূর্ববর্তী কনটেন্ট সংস্করণ ফিরিয়ে আনা হয়েছে।", "success");
+      await loadVersionHistory();
+    } catch (error) {
+      setVersionHistoryStatus(friendlyBackendError(error), "error");
+      setMessage(error.status === 409
+        ? "D1-এ কনটেন্টটি ইতিমধ্যে বদলেছে। আপনার browser autosave অক্ষত আছে; লাইব্রেরি রিফ্রেশ করে সর্বশেষ সংস্করণ মিলিয়ে নিন।"
+        : friendlyBackendError(error), error.status === 409 ? "warning" : "error");
+    } finally {
+      busy = false;
+      button.disabled = false;
+      button.textContent = previousButtonText;
+    }
+  }
+
+  function openVersionHistory() {
+    document.querySelector("#content-preview-dialog-title").textContent = "পূর্ণ কনটেন্ট preview";
+    document.querySelector("#content-preview-note").textContent = "এটি আপনার বর্তমান editor-এর local preview; এখনো public নয়।";
+    openDialog(document.querySelector("#version-history-dialog"));
+    loadVersionHistory();
   }
 
   function setForm(data = null) {
+    suspendEditorTracking = true;
     clearMessage();
     form.reset();
     const initial = data || {
@@ -444,11 +956,19 @@
     (Array.isArray(initial.sections) && initial.sections.length ? initial.sections : [{ heading: "", body: "" }]).forEach(addSection);
     (Array.isArray(initial.references) ? initial.references : []).forEach(addReference);
     updatePreview();
+    suspendEditorTracking = false;
+    updateVersionHistoryButton();
   }
 
   function setView(view, filter = "all") {
+    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions"].includes(view) ? view : "editor";
+    if (nextView !== activeView && activeView === "editor" && busy) {
+      setMessage("সংরক্ষণ চলমান—শেষ না হওয়া পর্যন্ত editor ছেড়ে যাবেন না।", "warning");
+      return false;
+    }
+    if (nextView !== activeView && editorIsDirty() && !canLeaveEditor()) return false;
     setMobileNavigationOpen(false);
-    activeView = ["overview", "records", "comments", "questions", "submissions", "suggestions"].includes(view) ? view : "editor";
+    activeView = nextView;
     document.querySelector("#overview-view").hidden = activeView !== "overview";
     document.querySelector("#editor-view").hidden = activeView !== "editor";
     document.querySelector("#records-view").hidden = activeView !== "records";
@@ -498,9 +1018,13 @@
   }
 
   function openRecordEditor(record) {
+    if (!canLeaveEditor()) return;
     editingSlug = record.slug;
+    editingBaseUpdatedAt = record.updatedAt || null;
+    editingStatus = record.status || "draft";
     setEditorHeading("কনটেন্ট", "সম্পাদনা");
     setForm(record.article);
+    markEditorBaseline();
     setView("editor");
     setMessage(record.status === "draft"
       ? "এটি একটি খসড়া। প্রকাশ না করা পর্যন্ত পাঠকেরা দেখতে পারবেন না।"
@@ -760,14 +1284,22 @@
     recordsLoading = true;
     setConnectionState("checking");
     try {
-      const result = await requestJson(API.records);
+      const [recordsResult, healthResult] = await Promise.allSettled([
+        requestJson(API.records),
+        requestJson(API.health),
+      ]);
       if (session !== authSession) return records;
-      records = Array.isArray(result.records) ? result.records : [];
+      if (recordsResult.status === "rejected") throw recordsResult.reason;
+      records = Array.isArray(recordsResult.value.records) ? recordsResult.value.records : [];
+      d1Health = healthResult.status === "fulfilled"
+        ? healthResult.value
+        : { status: "unavailable" };
       recordsUpdatedAt = new Date();
       document.querySelector("#record-count").textContent = bn.format(records.length);
       renderRecords();
       renderOverview();
-      setConnectionState("connected");
+      if (healthResult.status === "fulfilled") setConnectionState("connected", null, d1Health);
+      else setConnectionState("error", healthResult.reason, d1Health);
       return records;
     } catch (error) {
       if (session !== authSession) return records;
@@ -805,6 +1337,10 @@
     return status === "approved" ? "অনুমোদিত" : status === "rejected" ? "প্রত্যাখ্যাত" : "অপেক্ষায়";
   }
 
+  function normalizedSearchText(value) {
+    return String(value || "").normalize("NFC").toLocaleLowerCase("bn-BD");
+  }
+
   function feedbackArticleUrl(slug) {
     const path = STATIC_ARTICLE_SLUGS.has(slug)
       ? `${slug}.html`
@@ -821,9 +1357,69 @@
     return button;
   }
 
+  function selectionDisabled(kind, item) {
+    if (kind === "questions") return item.status === "rejected";
+    if (kind === "suggestions") return item.status === "dismissed";
+    return false;
+  }
+
+  function updateBulkToolbar(kind, filtered = visibleFeedback[kind]) {
+    const prefix = kind === "comments" ? "comments" : kind === "questions" ? "questions"
+      : kind === "submissions" ? "submissions" : "suggestions";
+    const selection = selectedFeedbackIds[kind];
+    const visibleIds = new Set(filtered.map((item) => String(item.id)));
+    for (const id of selection) if (!visibleIds.has(String(id))) selection.delete(id);
+    const eligible = filtered.filter((item) => !selectionDisabled(kind, item));
+    const selected = filtered.filter((item) => selection.has(String(item.id)));
+    const all = document.querySelector(`#${prefix}-select-all`);
+    const count = document.querySelector(`#${prefix}-selected-count`);
+    const toolbar = document.querySelector(`#${prefix}-bulk-toolbar`);
+    if (toolbar) toolbar.hidden = filtered.length === 0;
+    const listId = kind === "comments" ? "comments-list" : kind === "questions" ? "questions-list"
+      : kind === "submissions" ? "submissions-list" : "suggestions-list";
+    document.querySelectorAll(`#${listId} .feedback-select input[type="checkbox"]`).forEach((checkbox) => {
+      const item = filtered.find((candidate) => String(candidate.id) === checkbox.closest(".feedback-card")?.dataset.feedbackId);
+      checkbox.disabled = bulkModerationRunning.has(kind) || !item || selectionDisabled(kind, item);
+    });
+    if (all) {
+      all.disabled = eligible.length === 0 || bulkModerationRunning.has(kind);
+      all.checked = eligible.length > 0 && eligible.every((item) => selection.has(String(item.id)));
+      all.indeterminate = eligible.some((item) => selection.has(String(item.id))) && !all.checked;
+    }
+    if (count) count.textContent = `${bn.format(selected.length)}টি নির্বাচিত (সর্বোচ্চ ${bn.format(MAX_BULK_MODERATION)}টি)`;
+    const canRun = selected.length > 0 && !bulkModerationRunning.has(kind);
+    const approve = document.querySelector(`#${prefix}-bulk-approve`);
+    const reject = document.querySelector(`#${prefix}-bulk-reject`);
+    const dismiss = document.querySelector(`#${prefix}-bulk-dismiss`);
+    if (approve) approve.disabled = !canRun || (kind === "submissions" && selected.some((item) => item.publicationConsent !== true));
+    if (reject) reject.disabled = !canRun || (kind === "questions" && selected.every((item) => item.status === "rejected"));
+    if (dismiss) dismiss.disabled = !canRun || selected.every((item) => item.status === "dismissed");
+  }
+
+  function makeFeedbackSelection(kind, item) {
+    const label = document.createElement("label");
+    label.className = "feedback-select";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = selectedFeedbackIds[kind].has(String(item.id));
+    checkbox.disabled = selectionDisabled(kind, item) || bulkModerationRunning.has(kind);
+    checkbox.setAttribute("aria-label", `“${item.title || item.topic || item.name || item.slug || "পাঠকের জমা"}” নির্বাচন করুন`);
+    checkbox.addEventListener("change", () => {
+      const id = String(item.id);
+      if (checkbox.checked) selectedFeedbackIds[kind].add(id);
+      else selectedFeedbackIds[kind].delete(id);
+      updateBulkToolbar(kind);
+    });
+    const text = document.createElement("span");
+    text.textContent = checkbox.disabled && selectionDisabled(kind, item) ? "ইতিমধ্যে আর্কাইভ / প্রত্যাখ্যাত" : "bulk action-এর জন্য নির্বাচন";
+    label.append(checkbox, text);
+    return label;
+  }
+
   function makeCommentCard(comment) {
     const card = document.createElement("article");
     card.className = "feedback-card comment-review-card";
+    card.dataset.feedbackId = String(comment.id);
     const heading = document.createElement("div");
     heading.className = "feedback-card-heading";
     const identity = document.createElement("div");
@@ -853,15 +1449,22 @@
     if (comment.status !== "rejected") {
       actions.append(makeFeedbackAction("প্রত্যাখ্যান", "button-danger", (button) => moderateComment(comment.id, "rejected", button)));
     }
-    card.append(heading, articleLink, body, actions);
+    card.append(makeFeedbackSelection("comments", comment), heading, articleLink, body, actions);
     return card;
   }
 
   function renderComments() {
     const list = document.querySelector("#comments-list");
     const selectedStatus = document.querySelector("#comment-filter").value;
-    const filtered = comments.filter((comment) => selectedStatus === "all" || comment.status === selectedStatus);
+    const query = normalizedSearchText(commentSearch.value.trim());
+    const filtered = comments.filter((comment) => {
+      const matchesStatus = selectedStatus === "all" || comment.status === selectedStatus;
+      const searchable = normalizedSearchText(`${comment.name || ""} ${comment.body || ""} ${comment.slug || ""} ${comment.id || ""}`);
+      return matchesStatus && searchable.includes(query);
+    });
+    visibleFeedback.comments = filtered;
     list.replaceChildren(...filtered.map(makeCommentCard));
+    updateBulkToolbar("comments", filtered);
     list.hidden = filtered.length === 0;
     document.querySelector("#comments-empty").hidden = filtered.length !== 0;
     document.querySelector("#comments-total").textContent = `${bn.format(filtered.length)}টি মন্তব্য`;
@@ -872,6 +1475,7 @@
   function makeQuestionCard(question) {
     const card = document.createElement("article");
     card.className = "feedback-card question-review-card";
+    card.dataset.feedbackId = String(question.id);
     const heading = document.createElement("div");
     heading.className = "feedback-card-heading";
     const identity = document.createElement("div");
@@ -911,15 +1515,22 @@
     if (question.status !== "rejected") {
       actions.append(makeFeedbackAction("প্রত্যাখ্যান", "button-danger", (button) => moderateQuestion(question.id, "rejected", answer.value, button)));
     }
-    card.append(heading, privateDetails, body, answerLabel, privacy, actions);
+    card.append(makeFeedbackSelection("questions", question), heading, privateDetails, body, answerLabel, privacy, actions);
     return card;
   }
 
   function renderQuestions() {
     const list = document.querySelector("#questions-list");
     const selectedStatus = document.querySelector("#question-filter").value;
-    const filtered = questions.filter((question) => selectedStatus === "all" || question.status === selectedStatus);
+    const query = normalizedSearchText(questionSearch.value.trim());
+    const filtered = questions.filter((question) => {
+      const matchesStatus = selectedStatus === "all" || question.status === selectedStatus;
+      const searchable = normalizedSearchText(`${question.name || ""} ${question.topic || ""} ${question.question || ""} ${question.answer || ""} ${question.contact || ""} ${question.id || ""}`);
+      return matchesStatus && searchable.includes(query);
+    });
+    visibleFeedback.questions = filtered;
     list.replaceChildren(...filtered.map(makeQuestionCard));
+    updateBulkToolbar("questions", filtered);
     list.hidden = filtered.length === 0;
     document.querySelector("#questions-empty").hidden = filtered.length !== 0;
     document.querySelector("#questions-total").textContent = `${bn.format(filtered.length)}টি প্রশ্ন`;
@@ -930,6 +1541,7 @@
   function makeSubmissionCard(submission) {
     const card = document.createElement("article");
     card.className = "feedback-card submission-review-card";
+    card.dataset.feedbackId = String(submission.id);
     const heading = document.createElement("div");
     heading.className = "feedback-card-heading";
     const identity = document.createElement("div");
@@ -1013,20 +1625,22 @@
     if (submission.status !== "rejected") {
       actions.append(makeFeedbackAction(submission.status === "approved" ? "প্রকাশ থেকে সরান" : "প্রত্যাখ্যান", "button-danger", (button) => moderateSubmission(submission.id, "rejected", button, reviewerFeedbackInput.value)));
     }
-    card.append(heading, excerpt, preview, privacy, privacyNote, reviewerFeedbackLabel, reviewerFeedbackNote, actions);
+    card.append(makeFeedbackSelection("submissions", submission), heading, excerpt, preview, privacy, privacyNote, reviewerFeedbackLabel, reviewerFeedbackNote, actions);
     return card;
   }
 
   function renderSubmissions() {
     const list = document.querySelector("#submissions-list");
     const selectedStatus = submissionFilter.value;
-    const query = (submissionSearch.value || "").trim().toLocaleLowerCase("bn-BD");
+    const query = normalizedSearchText(submissionSearch.value.trim());
     const filtered = submissions.filter((submission) => {
       const matchesStatus = selectedStatus === "all" || submission.status === selectedStatus;
-      const searchable = `${submission.title || ""} ${submission.authorName || ""} ${submission.category || ""} ${submission.excerpt || ""} ${submission.body || ""} ${submission.slug || ""}`.toLocaleLowerCase("bn-BD");
+      const searchable = normalizedSearchText(`${submission.title || ""} ${submission.authorName || ""} ${submission.category || ""} ${submission.excerpt || ""} ${submission.body || ""} ${submission.slug || ""}`);
       return matchesStatus && searchable.includes(query);
     });
+    visibleFeedback.submissions = filtered;
     list.replaceChildren(...filtered.map(makeSubmissionCard));
+    updateBulkToolbar("submissions", filtered);
     list.hidden = filtered.length === 0;
     document.querySelector("#submissions-empty").hidden = filtered.length !== 0;
     document.querySelector("#submissions-total").textContent = `${bn.format(filtered.length)}টি লেখা`;
@@ -1039,6 +1653,7 @@
   function makeSuggestionCard(suggestion) {
     const card = document.createElement("article");
     card.className = "feedback-card suggestion-review-card";
+    card.dataset.feedbackId = String(suggestion.id);
     const heading = document.createElement("div");
     heading.className = "feedback-card-heading";
     const identity = document.createElement("div");
@@ -1072,15 +1687,24 @@
     if (!dismissed) {
       actions.append(makeFeedbackAction("বাতিল / আর্কাইভ করুন", "button-danger", (button) => dismissSuggestion(suggestion.id, button)));
     }
-    card.append(heading, privateDetails, body, privacy, actions);
+    card.append(makeFeedbackSelection("suggestions", suggestion), heading, privateDetails, body, privacy, actions);
     return card;
   }
 
   function renderSuggestions() {
     const list = document.querySelector("#suggestions-list");
     const selectedStatus = suggestionFilter.value;
-    const filtered = suggestions.filter((suggestion) => selectedStatus === "all" || suggestion.status === selectedStatus);
+    const selectedKind = suggestionKindFilter.value;
+    const query = normalizedSearchText(suggestionSearch.value.trim());
+    const filtered = suggestions.filter((suggestion) => {
+      const matchesStatus = selectedStatus === "all" || suggestion.status === selectedStatus;
+      const matchesKind = selectedKind === "all" || suggestion.kind === selectedKind;
+      const searchable = normalizedSearchText(`${suggestion.kind || ""} ${suggestion.name || ""} ${suggestion.contact || ""} ${suggestion.body || ""} ${suggestion.id || ""}`);
+      return matchesStatus && matchesKind && searchable.includes(query);
+    });
+    visibleFeedback.suggestions = filtered;
     list.replaceChildren(...filtered.map(makeSuggestionCard));
+    updateBulkToolbar("suggestions", filtered);
     list.hidden = filtered.length === 0;
     document.querySelector("#suggestions-empty").hidden = filtered.length !== 0;
     document.querySelector("#suggestions-total").textContent = `${bn.format(filtered.length)}টি বার্তা`;
@@ -1167,6 +1791,7 @@
       comments = comments.map((comment) => comment.id === id
         ? { ...comment, status: result.comment?.status || status, moderatedAt: result.comment?.moderatedAt || "" }
         : comment);
+      selectedFeedbackIds.comments.delete(String(id));
       setFeedbackStatus("comments", status === "approved" ? "মন্তব্যটি প্রকাশিত হয়েছে।" : "মন্তব্যটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।", "success");
       renderComments();
     } catch (error) {
@@ -1197,6 +1822,7 @@
           publishedAt: result.question?.publishedAt || null,
         }
         : question);
+      selectedFeedbackIds.questions.delete(String(id));
       setFeedbackStatus("questions", status === "approved"
         ? "উত্তরটি প্রকাশিত হয়েছে; public প্রশ্নোত্তর পাতায় শুধু প্রশ্ন ও উত্তর দেখাবে।"
         : status === "rejected" ? "প্রশ্নটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।" : "উত্তরটি pending খসড়া হিসেবে সংরক্ষিত হয়েছে।", "success");
@@ -1250,6 +1876,7 @@
           publishedAt: update.publishedAt ?? (status === "approved" ? submission.publishedAt : null),
         }
         : submission);
+      selectedFeedbackIds.submissions.delete(String(id));
       setFeedbackStatus("submissions", status === "approved"
         ? "লেখাটি অনুমোদিত হয়েছে এবং লেখকের দেওয়া নামসহ public পাতায় প্রকাশিত হয়েছে।"
         : "লেখাটি প্রত্যাখ্যাত/প্রকাশ থেকে সরানো হয়েছে; public API-তে আর দেখাবে না।", "success");
@@ -1275,6 +1902,7 @@
       suggestions = suggestions.map((suggestion) => suggestion.id === id
         ? { ...suggestion, status: update.status || "dismissed", dismissedAt: update.dismissedAt || suggestion.dismissedAt }
         : suggestion);
+      selectedFeedbackIds.suggestions.delete(String(id));
       setSuggestionStatus("বার্তাটি আর্কাইভ হয়েছে; এটি মুছে ফেলা হয়নি এবং ‘বাতিল করা’ ফিল্টারে থাকবে।", "success");
       renderSuggestions();
     } catch (error) {
@@ -1282,6 +1910,118 @@
       button.disabled = false;
     } finally {
       dismissingSuggestions.delete(id);
+    }
+  }
+
+  function setVisibleSelection(kind, checked) {
+    const selection = selectedFeedbackIds[kind];
+    visibleFeedback[kind].forEach((item) => {
+      const id = String(item.id);
+      if (selectionDisabled(kind, item)) return;
+      if (checked) selection.add(id);
+      else selection.delete(id);
+    });
+    const listId = kind === "comments" ? "comments-list" : kind === "questions" ? "questions-list"
+      : kind === "submissions" ? "submissions-list" : "suggestions-list";
+    document.querySelectorAll(`#${listId} .feedback-select input[type="checkbox"]`).forEach((checkbox) => {
+      const card = checkbox.closest(".feedback-card");
+      const item = visibleFeedback[kind].find((candidate) => String(candidate.id) === card?.dataset.feedbackId);
+      if (item && !selectionDisabled(kind, item)) checkbox.checked = checked;
+    });
+    updateBulkToolbar(kind);
+  }
+
+  async function runBulkModeration(kind, status) {
+    if (bulkModerationRunning.has(kind)) return;
+    const selected = visibleFeedback[kind].filter((item) => selectedFeedbackIds[kind].has(String(item.id)));
+    if (!selected.length) return;
+    if (selected.length > MAX_BULK_MODERATION) {
+      const message = `একবারে সর্বোচ্চ ${bn.format(MAX_BULK_MODERATION)}টি নির্বাচন করুন।`;
+      if (kind === "suggestions") setSuggestionStatus(message, "warning");
+      else setFeedbackStatus(kind, message, "warning");
+      return;
+    }
+    if (kind === "questions" && status !== "rejected") return;
+    if (kind === "suggestions" && status !== "dismissed") return;
+    if (kind === "submissions" && status === "approved" && selected.some((item) => item.publicationConsent !== true)) {
+      setFeedbackStatus(kind, "প্রকাশের সম্মতি নেই এমন লেখা bulk approval-এ অন্তর্ভুক্ত করা যাবে না।", "warning");
+      return;
+    }
+    const actionLabel = kind === "suggestions" ? "আর্কাইভ" : status === "approved" ? "অনুমোদন / প্রকাশ" : "প্রত্যাখ্যান";
+    const warning = kind === "submissions" && status === "approved"
+      ? " লেখকের প্রকাশ-সম্মতি যাচাই করেই এগোবেন; ব্যক্তিগত যোগাযোগ public হবে না।"
+      : kind === "questions"
+        ? " Bulk action কেবল প্রত্যাখ্যান করবে; প্রশ্ন প্রকাশের জন্য প্রতিটির non-empty উত্তর আলাদাভাবে লিখুন।"
+        : kind === "suggestions"
+          ? " আর্কাইভ করলে বার্তা মুছে যাবে না।"
+          : "";
+    if (!window.confirm(`${bn.format(selected.length)}টি দৃশ্যমান নির্বাচিত item-এ “${actionLabel}” চালাবেন?${warning}`)) return;
+
+    bulkModerationRunning.add(kind);
+    updateBulkToolbar(kind);
+    const successIds = new Set();
+    const failures = [];
+    const session = authSession;
+    const statusNode = kind === "suggestions" ? null : document.querySelector(`#${kind}-status`);
+    if (kind === "suggestions") setSuggestionStatus(`${bn.format(selected.length)}টি বার্তায় archive action চলছে…`, "info");
+    else setFeedbackStatus(kind, `${bn.format(selected.length)}টি নির্বাচিত item সংরক্ষণ হচ্ছে…`, "info");
+    try {
+      for (const item of selected) {
+        if (session !== authSession) break;
+        try {
+          let result;
+          if (kind === "comments") {
+            result = await requestJson(API.moderateComment, { method: "POST", body: JSON.stringify({ id: item.id, status }) });
+            comments = comments.map((row) => row.id === item.id
+              ? { ...row, status: result.comment?.status || status, moderatedAt: result.comment?.moderatedAt || "" }
+              : row);
+          } else if (kind === "questions") {
+            result = await requestJson(API.moderateQuestion, {
+              method: "POST",
+              body: JSON.stringify({ id: item.id, status: "rejected", answer: item.answer || "" }),
+            });
+            questions = questions.map((row) => row.id === item.id
+              ? { ...row, answer: result.question?.answer ?? row.answer, status: result.question?.status || "rejected", updatedAt: result.question?.updatedAt || row.updatedAt, publishedAt: null }
+              : row);
+          } else if (kind === "submissions") {
+            result = await requestJson(API.moderateSubmission, {
+              method: "POST",
+              body: JSON.stringify({ id: item.id, status, feedback: item.reviewerFeedback || "" }),
+            });
+            const update = result.submission || {};
+            submissions = submissions.map((row) => row.id === item.id
+              ? { ...row, status: update.status || status, reviewerFeedback: update.reviewerFeedback ?? row.reviewerFeedback, updatedAt: update.updatedAt || row.updatedAt, moderatedAt: update.moderatedAt || row.moderatedAt, publishedAt: update.publishedAt ?? (status === "approved" ? row.publishedAt : null) }
+              : row);
+          } else {
+            result = await requestJson(API.dismissSuggestion, { method: "POST", body: JSON.stringify({ id: item.id }) });
+            const update = result.suggestion || {};
+            suggestions = suggestions.map((row) => row.id === item.id
+              ? { ...row, status: update.status || "dismissed", dismissedAt: update.dismissedAt || row.dismissedAt }
+              : row);
+          }
+          successIds.add(String(item.id));
+          selectedFeedbackIds[kind].delete(String(item.id));
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+      if (session !== authSession) return;
+      if (kind === "comments") renderComments();
+      else if (kind === "questions") renderQuestions();
+      else if (kind === "submissions") renderSubmissions();
+      else renderSuggestions();
+      const summary = failures.length
+        ? `${bn.format(successIds.size)}টি সম্পন্ন; ${bn.format(failures.length)}টি ব্যর্থ—ব্যর্থগুলো এখনো নির্বাচিত আছে। ${friendlyBackendError(failures[0])}`
+        : `${bn.format(successIds.size)}টি item-এ ${actionLabel} সম্পন্ন হয়েছে।`;
+      if (kind === "suggestions") setSuggestionStatus(summary, failures.length ? "error" : "success");
+      else setFeedbackStatus(kind, summary, failures.length ? "error" : "success");
+    } finally {
+      bulkModerationRunning.delete(kind);
+      if (kind === "comments") renderComments();
+      else if (kind === "questions") renderQuestions();
+      else if (kind === "submissions") renderSubmissions();
+      else renderSuggestions();
+      if (statusNode && !statusNode.textContent && !failures.length) statusNode.textContent = "";
     }
   }
 
@@ -1332,6 +2072,9 @@
       return;
     }
 
+    const submittedSlug = editingSlug;
+    const submittedBaseUpdatedAt = editingBaseUpdatedAt;
+    if (editorIsDirty()) persistLocalAutosave();
     busy = true;
     submitButton.disabled = true;
     draftButton.disabled = true;
@@ -1342,9 +2085,27 @@
     try {
       const result = await requestJson(API.submit, {
         method: "POST",
-        body: JSON.stringify({ article, status, originalSlug: editingSlug }),
+        body: JSON.stringify({
+          article,
+          status,
+          originalSlug: submittedSlug,
+          originalUpdatedAt: submittedBaseUpdatedAt,
+        }),
       });
-      editingSlug = result.record?.slug || article.slug;
+      const saved = result.record || {};
+      const formUnchanged = JSON.stringify(getFormData()) === JSON.stringify(article);
+      editingSlug = saved.slug || article.slug;
+      editingBaseUpdatedAt = saved.updatedAt || null;
+      editingStatus = saved.status || status;
+      updateVersionHistoryButton();
+      markEditorBaseline(saved.article || article);
+      if (formUnchanged) {
+        setForm(saved.article || article);
+        markEditorBaseline();
+        clearAutosaveForSavedEditor(submittedSlug, article, "পরিবর্তনগুলো D1-এ সংরক্ষিত।");
+      } else {
+        persistLocalAutosave();
+      }
       const publishedLink = status === "published" && result.contentUrl
         ? { url: result.contentUrl, label: "প্রকাশিত পাতা খুলুন ↗" }
         : null;
@@ -1352,7 +2113,8 @@
       try { await loadRecords(); } catch { /* The successful save remains visible. */ }
     } catch (error) {
       if (error.status >= 500) setConnectionState("error", error);
-      setMessage(friendlyBackendError(error) || "কনটেন্ট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", "error");
+      setMessage(friendlyBackendError(error) || "কনটেন্ট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", error.status === 409 ? "warning" : "error");
+      if (error.status === 409) setAutosaveStatus("আপনার পরিবর্তন browser autosave-এ অক্ষত আছে; D1-এর নতুন সংস্করণ দেখে মিলিয়ে নিন।", "warning");
     } finally {
       busy = false;
       submitButton.disabled = false;
@@ -1365,9 +2127,14 @@
   }
 
   function openNewContent() {
+    if (!canLeaveEditor()) return;
     editingSlug = null;
+    editingBaseUpdatedAt = null;
+    editingStatus = null;
     setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
     setForm({ kind: "article", category: "দর্শন", sections: [{ heading: "", body: "" }], references: [] });
+    markEditorBaseline();
+    updateVersionHistoryButton();
     setView("editor");
   }
 
@@ -1403,6 +2170,12 @@
   window.addEventListener("resize", () => {
     if (window.innerWidth > 900) setMobileNavigationOpen(false);
   }, { passive: true });
+  window.addEventListener("beforeunload", (event) => {
+    if (!editorIsDirty()) return;
+    persistLocalAutosave();
+    event.preventDefault();
+    event.returnValue = "";
+  });
   document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => {
     setView(button.dataset.view, button.dataset.view === "suggestions" ? "pending" : "all");
   }));
@@ -1430,18 +2203,41 @@
   document.querySelector("#overview-refresh").addEventListener("click", (event) => refreshRecords(event.currentTarget));
   searchInput.addEventListener("input", renderRecords);
   recordFilter.addEventListener("change", renderRecords);
+  commentSearch.addEventListener("input", renderComments);
   document.querySelector("#comment-filter").addEventListener("change", renderComments);
+  questionSearch.addEventListener("input", renderQuestions);
   document.querySelector("#question-filter").addEventListener("change", renderQuestions);
   submissionFilter.addEventListener("change", renderSubmissions);
   submissionSearch.addEventListener("input", renderSubmissions);
+  suggestionSearch.addEventListener("input", renderSuggestions);
+  suggestionKindFilter.addEventListener("change", renderSuggestions);
   suggestionFilter.addEventListener("change", renderSuggestions);
+  ["comments", "questions", "submissions", "suggestions"].forEach((kind) => {
+    document.querySelector(`#${kind}-select-all`).addEventListener("change", (event) => setVisibleSelection(kind, event.currentTarget.checked));
+  });
+  document.querySelector("#comments-bulk-approve").addEventListener("click", () => runBulkModeration("comments", "approved"));
+  document.querySelector("#comments-bulk-reject").addEventListener("click", () => runBulkModeration("comments", "rejected"));
+  document.querySelector("#questions-bulk-reject").addEventListener("click", () => runBulkModeration("questions", "rejected"));
+  document.querySelector("#submissions-bulk-approve").addEventListener("click", () => runBulkModeration("submissions", "approved"));
+  document.querySelector("#submissions-bulk-reject").addEventListener("click", () => runBulkModeration("submissions", "rejected"));
+  document.querySelector("#suggestions-bulk-dismiss").addEventListener("click", () => runBulkModeration("suggestions", "dismissed"));
   document.querySelector("#comments-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#questions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#submissions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#suggestions-refresh").addEventListener("click", (event) => refreshSuggestions(event.currentTarget));
-  form.addEventListener("input", updatePreview);
+  form.addEventListener("input", handleEditorChange);
+  form.addEventListener("change", handleEditorChange);
   form.addEventListener("submit", (event) => submitForm(event, "published"));
   draftButton.addEventListener("click", () => submitForm(null, "draft"));
+  document.querySelector("#full-preview-open").addEventListener("click", () => {
+    document.querySelector("#content-preview-dialog-title").textContent = "পূর্ণ কনটেন্ট preview";
+    document.querySelector("#content-preview-note").textContent = "এটি আপনার বর্তমান editor-এর local preview; এখনো public নয়।";
+    renderFullPreview(getFormData());
+    openDialog(document.querySelector("#content-preview-dialog"));
+  });
+  document.querySelector("#content-preview-close").addEventListener("click", () => closeDialog(document.querySelector("#content-preview-dialog")));
+  document.querySelector("#version-history-open").addEventListener("click", openVersionHistory);
+  document.querySelector("#version-history-close").addEventListener("click", () => closeDialog(document.querySelector("#version-history-dialog")));
   loginForm.addEventListener("submit", signIn);
   document.querySelector("#logout-button").addEventListener("click", signOut);
   document.querySelector("#toggle-login-password").addEventListener("click", (event) => {
@@ -1457,4 +2253,6 @@
   });
 
   setForm();
+  markEditorBaseline();
+  updateVersionHistoryButton();
 })();

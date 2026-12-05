@@ -12,6 +12,7 @@ const record = {
   slug: 'saved-editorial-note',
   kind: 'article',
   status: 'published',
+  updatedAt: '2026-10-30T12:00:00.000Z',
   title: '<img src=x onerror=alert(1)>',
   category: 'দর্শন',
   subtitle: 'আগের উপশিরোনাম',
@@ -26,6 +27,22 @@ const draftRecord = {
   slug: 'admin-draft-to-delete',
   status: 'draft',
   title: 'প্রকাশ না করা খসড়া',
+};
+const priorVersion = {
+  id: 7,
+  slug: record.slug,
+  kind: 'article',
+  title: 'পূর্বে সংরক্ষিত শিরোনাম',
+  status: 'draft',
+  createdAt: '2026-10-29T12:00:00.000Z',
+  article: {
+    ...record,
+    title: 'পূর্বে সংরক্ষিত শিরোনাম',
+    status: undefined,
+    updatedAt: undefined,
+    excerpt: 'পূর্ব সংস্করণের সংক্ষিপ্ত পরিচিতি',
+    introduction: 'পূর্ব সংস্করণের ভূমিকা।',
+  },
 };
 let libraryRecords = [record, draftRecord];
 let confirmChoice = false;
@@ -52,8 +69,21 @@ let feedbackSuggestion = {
   body: 'সার্চ খুলতে একটি সমস্যা হচ্ছে <img src=x onerror=alert(1)>',
   status: 'pending', createdAt: '2026-10-30T13:00:00.000Z', dismissedAt: null,
 };
+const bulkSuggestion = {
+  ...feedbackSuggestion,
+  id: '22345678-90ab-cdef-1234-567890abcdef',
+  kind: 'suggestion',
+  body: 'bulk moderation পরীক্ষা',
+  status: 'pending',
+  dismissedAt: null,
+};
+let includeBulkSuggestion = false;
 const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const { window } = dom;
+if (window.HTMLDialogElement) {
+  window.HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', ''); };
+  window.HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open'); };
+}
 window.matchMedia = () => ({ matches: true });
 window.scrollTo = () => {};
 window.confirm = (message) => { confirmPrompts.push(message); return confirmChoice; };
@@ -70,6 +100,15 @@ window.fetch = async (url, options = {}) => {
     } else result = { email: 'অ্যাডমিন' };
   } else if (fullUrl.pathname === '/api/content/records') {
     result = { records: libraryRecords.map((item) => ({ ...item, article: { ...item } })) };
+  } else if (fullUrl.pathname === '/api/content/health') {
+    result = {
+      status: 'ready', schemaVersion: '0005', expectedTableCount: 6, presentTableCount: 6,
+      missingTables: [], missingTriggers: [], backup: { status: 'not_monitored' },
+    };
+  } else if (fullUrl.pathname === '/api/content/versions') {
+    result = fullUrl.searchParams.has('id')
+      ? { version: { ...priorVersion } }
+      : { versions: [{ ...priorVersion, article: undefined }] };
   } else if (fullUrl.pathname === '/api/content/delete') {
     const { slug } = JSON.parse(options.body);
     const existing = libraryRecords.find((item) => item.slug === slug);
@@ -95,20 +134,20 @@ window.fetch = async (url, options = {}) => {
   } else if (fullUrl.pathname === '/api/feedback/submissions') {
     result = { submissions: [{ ...feedbackSubmission }] };
   } else if (fullUrl.pathname === '/api/feedback/suggestions') {
-    result = { suggestions: [{ ...feedbackSuggestion }] };
+    result = { suggestions: [{ ...feedbackSuggestion }, ...(includeBulkSuggestion ? [{ ...bulkSuggestion }] : [])] };
   } else if (fullUrl.pathname === '/api/feedback/comments/moderate') {
     result = { ok: true, comment: JSON.parse(options.body) };
   } else if (fullUrl.pathname === '/api/feedback/questions/moderate') {
     result = { ok: true, question: { ...JSON.parse(options.body), updatedAt: '2026-10-31T00:00:00.000Z' } };
   } else if (fullUrl.pathname === '/api/feedback/suggestions/moderate') {
     const submitted = JSON.parse(options.body);
-    feedbackSuggestion = {
-      ...feedbackSuggestion,
-      ...submitted,
-      status: 'dismissed',
-      dismissedAt: '2026-10-31T00:00:00.000Z',
-    };
-    result = { ok: true, suggestion: { ...feedbackSuggestion } };
+    if (submitted.id === feedbackSuggestion.id) {
+      feedbackSuggestion = { ...feedbackSuggestion, ...submitted, status: 'dismissed', dismissedAt: '2026-10-31T00:00:00.000Z' };
+      result = { ok: true, suggestion: { ...feedbackSuggestion } };
+    } else {
+      Object.assign(bulkSuggestion, submitted, { status: 'dismissed', dismissedAt: '2026-10-31T00:00:00.000Z' });
+      result = { ok: true, suggestion: { ...bulkSuggestion } };
+    }
   } else if (fullUrl.pathname === '/api/feedback/submissions/moderate') {
     const submitted = JSON.parse(options.body);
     result = { ok: true, submission: {
@@ -126,7 +165,7 @@ window.fetch = async (url, options = {}) => {
       ok: true,
       message: submitted.status === 'published' ? 'কনটেন্ট প্রকাশিত হয়েছে।' : 'খসড়া সংরক্ষিত হয়েছে—প্রকাশ না করা পর্যন্ত এটি পাঠকেরা দেখতে পারবেন না।',
       ...(submitted.status === 'published' ? { contentUrl: `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${submitted.article.slug}` } : {}),
-      record: { ...record, ...submitted.article, article: submitted.article, status: submitted.status },
+      record: { ...record, ...submitted.article, updatedAt: '2026-10-31T00:00:00.000Z', article: submitted.article, status: submitted.status },
     };
   } else assert.fail(`Unexpected admin API URL: ${fullUrl.href}`);
   return {
@@ -159,6 +198,9 @@ assert.match(adminStyles, /@media \(max-width: 900px\)[\s\S]*?\.nav-toggle \{\s*
 assert.match(adminStyles, /@media \(max-width: 480px\)[\s\S]*?\.side-nav \{\s*grid-template-columns: minmax\(0, 1fr\);/, 'Phone navigation uses full-width touch targets');
 assert.match(adminStyles, /\.suggestion-review-card\s*\{/, 'Private suggestions have a distinct, reusable inbox-card style');
 assert.match(adminStyles, /\.review-queue-grid[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/, 'The moderation queue uses a responsive three-card dashboard layout');
+assert.match(adminStyles, /\.full-preview-paragraph[\s\S]*?overflow-wrap: anywhere/, 'Long Bengali reader-preview paragraphs can wrap within a narrow viewport');
+assert.match(adminStyles, /\.feedback-select[\s\S]*?min-height: 44px/, 'Bulk-selection labels provide keyboard and touch-sized hit areas');
+assert.match(adminStyles, /\.admin-dialog[\s\S]*?max-width: calc\(100vw - 24px\)/, 'Preview and history dialogs fit within phone viewports');
 assert.match(html, /id="review-queue-title"/);
 assert.match(html, /id="nav-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="admin-side-nav"/, 'The compact Admin navigation starts collapsed and exposes its controlled menu');
 assert.match(html, /id="admin-side-nav"/, 'The mobile menu has a stable accessible target');
@@ -169,6 +211,12 @@ assert.match(html, /data-review-view="comments"/);
 assert.match(html, /data-review-view="questions"/);
 assert.match(html, /data-review-view="submissions"/);
 assert.match(html, /id="overview-refresh-feedback"/);
+assert.match(html, /id="autosave-status"/, 'Editor announces local draft autosave state');
+assert.match(html, /id="content-preview-dialog"/, 'Admin includes a full reader-facing preview dialog');
+assert.match(html, /id="version-history-dialog"/, 'Admin includes saved-content version history and rollback UI');
+assert.match(html, /id="comments-bulk-approve"/, 'Comments have explicit safe bulk moderation controls');
+assert.match(html, /id="questions-bulk-reject"/, 'Questions expose bulk reject but not answerless bulk approval');
+assert.match(html, /id="submissions-bulk-approve"/, 'Reader submissions expose consent-checked bulk approval');
 assert.equal(html.replaceAll('cloudflare-admin/public/admin/', ''), workerAdminHtml, 'GitHub Pages and Worker Admin entry points keep identical UI markup');
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.js/);
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.css/);
@@ -251,6 +299,15 @@ assert.equal(window.document.querySelector('.comment-review-card .feedback-messa
 assert.equal(window.document.querySelector('.comment-review-card img'), null, 'Comment text cannot inject Admin HTML');
 assert.equal(window.document.querySelector('.comment-review-card script'), null, 'Comment text cannot inject an Admin script');
 assert.equal(window.document.querySelector('.feedback-article-link').href, 'https://ebrahim-ead.github.io/ead/bible-alcohol.html', 'The moderation card links to the correct static article');
+window.document.querySelector('#comment-search').value = 'প্রাসঙ্গিক';
+window.document.querySelector('#comment-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 1, 'Comment search matches Bengali message text');
+window.document.querySelector('#comment-search').value = 'কোনো-মিল-নেই';
+window.document.querySelector('#comment-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 0, 'Comment search can narrow the visible review set');
+assert.equal(window.document.querySelector('#comments-bulk-toolbar').hidden, true, 'Bulk actions hide when no comment matches the active search');
+window.document.querySelector('#comment-search').value = '';
+window.document.querySelector('#comment-search').dispatchEvent(new window.Event('input', { bubbles: true }));
 const commentApprove = [...window.document.querySelectorAll('#comments-list button')].find((button) => button.textContent.includes('অনুমোদন'));
 commentApprove.click();
 await new Promise((resolve) => setTimeout(resolve, 10));
@@ -264,6 +321,19 @@ assert.equal(window.document.querySelector('#review-queue-total').textContent, '
 window.document.querySelector('#comment-filter').value = 'approved';
 window.document.querySelector('#comment-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 1, 'Approved comments can be reviewed with the status filter');
+window.document.querySelector('#comments-select-all').click();
+assert.equal(window.document.querySelector('#comments-selected-count').textContent.includes('১টি নির্বাচিত'), true, 'Select-all selects only visible comments');
+const commentCallsBeforeBulk = calls.filter((call) => call.url.endsWith('/api/feedback/comments/moderate')).length;
+window.document.querySelector('#comments-bulk-reject').click();
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.equal(calls.filter((call) => call.url.endsWith('/api/feedback/comments/moderate')).length, commentCallsBeforeBulk, 'Canceling bulk moderation leaves every selected comment unchanged');
+confirmChoice = true;
+window.document.querySelector('#comments-bulk-reject').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+confirmChoice = false;
+const bulkCommentCall = calls.filter((call) => call.url.endsWith('/api/feedback/comments/moderate')).at(-1);
+assert.deepEqual(JSON.parse(bulkCommentCall.options.body), { id: feedbackComment.id, status: 'rejected' }, 'Bulk comment moderation submits explicit IDs and status');
+assert.match(window.document.querySelector('#comments-status').textContent, /১টি item-এ প্রত্যাখ্যান সম্পন্ন/);
 
 window.document.querySelector('[data-view="overview"]').click();
 window.document.querySelector('[data-review-view="questions"]').click();
@@ -274,6 +344,14 @@ assert.equal(window.document.querySelectorAll('#questions-list .question-review-
 assert.equal(window.document.querySelector('#question-pending-count').textContent, '১', 'The sidebar reports the pending question count');
 assert.match(window.document.querySelector('.feedback-private-meta').textContent, /private@example\.org/);
 assert.match(window.document.querySelector('.feedback-private-meta').textContent, /ব্যক্তিগত পরিচয়/);
+window.document.querySelector('#question-search').value = 'দর্শন';
+window.document.querySelector('#question-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Question search matches its subject text');
+window.document.querySelector('#question-search').value = 'not-found';
+window.document.querySelector('#question-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 0, 'Question search supports an empty-result state');
+window.document.querySelector('#question-search').value = '';
+window.document.querySelector('#question-search').dispatchEvent(new window.Event('input', { bubbles: true }));
 const questionCard = window.document.querySelector('.question-review-card');
 const answerField = questionCard.querySelector('.feedback-answer');
 const publishAnswer = [...questionCard.querySelectorAll('button')].find((button) => button.textContent.includes('অনুমোদন'));
@@ -296,6 +374,15 @@ assert.equal(window.document.querySelector('#review-queue-total').textContent, '
 window.document.querySelector('#question-filter').value = 'approved';
 window.document.querySelector('#question-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Approved answers remain visible in the Admin status filter');
+window.document.querySelector('#questions-select-all').click();
+assert.equal(window.document.querySelector('#questions-bulk-reject').disabled, false, 'Questions can be bulk-rejected without offering bulk approval');
+confirmChoice = true;
+window.document.querySelector('#questions-bulk-reject').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+confirmChoice = false;
+const bulkQuestionCall = calls.filter((call) => call.url.endsWith('/api/feedback/questions/moderate')).at(-1);
+assert.deepEqual(JSON.parse(bulkQuestionCall.options.body), { id: feedbackQuestion.id, status: 'rejected', answer: 'প্রশ্নটির পূর্ণ উত্তর এখানে লিখলাম।' }, 'Question bulk action preserves any private answer but only rejects');
+assert.equal(window.document.querySelector('#questions-bulk-reject').disabled, true, 'Already-rejected questions are not bulk-actionable again');
 
 assert.equal(window.document.querySelector('#overview-submission-count').textContent, '১', 'The dashboard reports pending reader writing');
 window.document.querySelector('[data-view="overview"]').click();
@@ -350,6 +437,26 @@ assert.equal(window.document.querySelector('.submission-review-card .submission-
 window.document.querySelector('#submission-search').value = 'no-match';
 window.document.querySelector('#submission-search').dispatchEvent(new window.Event('input', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Reader-writing moderation supports searching');
+window.document.querySelector('#submission-search').value = '';
+window.document.querySelector('#submission-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+window.document.querySelector('#submissions-select-all').click();
+assert.equal(window.document.querySelector('#submissions-bulk-reject').disabled, false, 'Visible reader submissions can be selected for safe bulk rejection');
+confirmChoice = true;
+window.document.querySelector('#submissions-bulk-reject').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+confirmChoice = false;
+const bulkSubmissionCall = calls.filter((call) => call.url.endsWith('/api/feedback/submissions/moderate')).at(-1);
+assert.equal(JSON.parse(bulkSubmissionCall.options.body).status, 'rejected', 'Bulk reader-writing moderation sends an explicit reject action');
+assert.equal(JSON.parse(bulkSubmissionCall.options.body).id, feedbackSubmission.id);
+feedbackSubmission.status = 'pending';
+feedbackSubmission.publicationConsent = false;
+window.document.querySelector('#submissions-refresh').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+window.document.querySelector('#submission-filter').value = 'all';
+window.document.querySelector('#submission-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+window.document.querySelector('#submissions-select-all').click();
+assert.equal(window.document.querySelector('#submissions-bulk-approve').disabled, true, 'Bulk publishing is disabled when any selected reader lacks explicit publication consent');
+assert.equal(calls.filter((call) => call.url.endsWith('/api/feedback/submissions/moderate') && JSON.parse(call.options.body).status === 'approved').length, 1, 'Consent failure sends no bulk publish request');
 
 mobileNavToggle.click();
 assert.equal(mobileNavToggle.getAttribute('aria-expanded'), 'true');
@@ -364,6 +471,14 @@ assert.match(suggestionCard.querySelector('.feedback-private-meta').textContent,
 assert.match(suggestionCard.querySelector('.feedback-privacy-note').textContent, /public পাতা, সার্চ বা public API/);
 assert.equal(suggestionCard.querySelector('.feedback-message').textContent, feedbackSuggestion.body, 'Admin sees the complete suggestion as literal text');
 assert.equal(suggestionCard.querySelector('img'), null, 'Suggestion text cannot inject Admin markup');
+window.document.querySelector('#suggestion-search').value = 'সার্চ খুলতে';
+window.document.querySelector('#suggestion-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 1, 'Suggestion search matches private message text');
+window.document.querySelector('#suggestion-search').value = 'no-match';
+window.document.querySelector('#suggestion-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 0, 'Suggestion search narrows the visible inbox items');
+window.document.querySelector('#suggestion-search').value = '';
+window.document.querySelector('#suggestion-search').dispatchEvent(new window.Event('input', { bubbles: true }));
 const dismissButton = suggestionCard.querySelector('.feedback-actions button');
 const suggestionCallsBeforeDismiss = calls.filter((call) => call.url.endsWith('/api/feedback/suggestions/moderate')).length;
 dismissButton.click();
@@ -384,6 +499,33 @@ window.document.querySelector('#suggestion-filter').value = 'dismissed';
 window.document.querySelector('#suggestion-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 1, 'Dismissed suggestions remain available in the archive filter');
 assert.match(window.document.querySelector('.suggestion-review-card .record-badge').textContent, /বাতিল \/ আর্কাইভ/);
+includeBulkSuggestion = true;
+window.document.querySelector('#suggestions-refresh').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+window.document.querySelector('#suggestion-filter').value = 'pending';
+window.document.querySelector('#suggestion-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+window.document.querySelector('#suggestion-kind-filter').value = 'suggestion';
+window.document.querySelector('#suggestion-kind-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+window.document.querySelector('#suggestion-search').value = 'bulk moderation';
+window.document.querySelector('#suggestion-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 1, 'Suggestion kind, status and search filters compose together');
+window.document.querySelector('#suggestions-select-all').click();
+assert.equal(window.document.querySelector('#suggestions-bulk-dismiss').disabled, false, 'Pending private suggestions can be selected for non-destructive bulk archive');
+confirmChoice = true;
+window.document.querySelector('#suggestions-bulk-dismiss').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+confirmChoice = false;
+const bulkSuggestionCall = calls.filter((call) => call.url.endsWith('/api/feedback/suggestions/moderate')).at(-1);
+assert.deepEqual(JSON.parse(bulkSuggestionCall.options.body), { id: bulkSuggestion.id }, 'Bulk archive uses the existing protected dismiss API');
+assert.match(window.document.querySelector('#suggestions-status').textContent, /১টি item-এ আর্কাইভ সম্পন্ন/);
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 0, 'Bulk-archived suggestions leave the pending filter');
+window.document.querySelector('#suggestion-filter').value = 'dismissed';
+window.document.querySelector('#suggestion-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+window.document.querySelector('#suggestion-kind-filter').value = 'all';
+window.document.querySelector('#suggestion-kind-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+window.document.querySelector('#suggestion-search').value = '';
+window.document.querySelector('#suggestion-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 2, 'Bulk archive retains messages in the reviewable dismissed archive');
 
 window.document.querySelector('[data-view="records"]').click();
 assert.equal(window.document.querySelectorAll('.record-card').length, 2);
@@ -427,6 +569,53 @@ window.document.querySelector('.record-card .button-primary').click();
 assert.equal(window.document.querySelector('#editor-view').hidden, false);
 assert.equal(window.document.querySelector('#content-form [name="title"]').value, record.title);
 assert.equal(window.document.querySelector('#preview-title').textContent, record.title);
+window.document.querySelector('#full-preview-open').click();
+const currentPreview = window.document.querySelector('#content-preview-dialog');
+assert.equal(currentPreview.open, true, 'The full-preview action opens an accessible dialog');
+assert.equal(currentPreview.querySelector('#full-preview-content h1').textContent, record.title, 'Full preview uses the reader-facing article title');
+assert.equal(currentPreview.querySelector('#full-preview-content img'), null, 'Full preview renders untrusted titles as text');
+assert.match(currentPreview.querySelector('#full-preview-content').textContent, /আগের ভূমিকা/);
+window.document.querySelector('#content-preview-close').click();
+assert.equal(currentPreview.open, false, 'The preview dialog has a working close control');
+window.document.querySelector('#version-history-open').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const historyDialog = window.document.querySelector('#version-history-dialog');
+assert.equal(historyDialog.open, true, 'Saved-content history opens in a dialog');
+assert.equal(window.document.querySelectorAll('#version-history-list .version-item').length, 1, 'The history list renders a prior saved version');
+assert.match(window.document.querySelector('#version-history-list').textContent, /পূর্বে সংরক্ষিত শিরোনাম/);
+window.document.querySelector('#version-history-list .version-item .button-outline').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(currentPreview.open, true, 'An older saved version can be previewed without changing the editor');
+assert.equal(currentPreview.querySelector('#full-preview-content h1').textContent, priorVersion.title);
+assert.equal(currentPreview.querySelector('#full-preview-content img'), null, 'Historical preview also renders titles safely');
+window.document.querySelector('#content-preview-close').click();
+window.document.querySelector('#version-history-open').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+window.document.querySelector('#content-form [name="title"]').value = 'Rollback-এর আগে unsaved পরিবর্তন';
+window.document.querySelector('#content-form [name="title"]').dispatchEvent(new window.Event('input', { bubbles: true }));
+const restoreSetItem = window.Storage.prototype.setItem;
+const submitCountBeforeUnsafeRestore = calls.filter((call) => call.url.endsWith('/api/content/submit')).length;
+window.Storage.prototype.setItem = function failRestoreAutosave() { throw new Error('storage unavailable'); };
+confirmChoice = true;
+window.document.querySelector('#version-history-list .version-item .button-danger').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(calls.filter((call) => call.url.endsWith('/api/content/submit')).length, submitCountBeforeUnsafeRestore, 'Rollback is canceled before writing D1 if dirty editor changes cannot be protected locally');
+assert.equal(window.document.querySelector('#content-form [name="title"]').value, 'Rollback-এর আগে unsaved পরিবর্তন', 'A blocked rollback leaves unsaved editor content intact');
+assert.match(window.document.querySelector('#version-history-status').textContent, /বর্তমান পরিবর্তন রাখা যায়নি/);
+window.Storage.prototype.setItem = restoreSetItem;
+confirmChoice = true;
+window.document.querySelector('#version-history-list .version-item .button-danger').click();
+await new Promise((resolve) => setTimeout(resolve, 15));
+confirmChoice = false;
+const restoreCall = calls.filter((call) => call.url.endsWith('/api/content/submit')).at(-1);
+const restoreBody = JSON.parse(restoreCall.options.body);
+assert.equal(restoreBody.status, 'draft', 'Rollback restores the historical draft/publication state');
+assert.equal(restoreBody.originalSlug, record.slug, 'Rollback updates the current D1 record instead of creating an unrelated record');
+assert.equal(restoreBody.originalUpdatedAt, record.updatedAt, 'Rollback uses the current saved timestamp for stale-write protection');
+assert.equal(restoreBody.article.title, priorVersion.title, 'Rollback submits the historical article snapshot to the normal content API');
+assert.equal(window.document.querySelector('#content-form [name="title"]').value, priorVersion.title, 'The editor shows the restored content');
+assert.equal(window.localStorage.length, 0, 'Successful rollback does not leave a password or obsolete editor autosave in browser storage');
+assert.match(window.document.querySelector('#form-message').textContent, /খসড়া সংরক্ষিত/);
 
 window.document.querySelector('[data-kind="page"]').click();
 assert.equal(window.document.querySelector('#preview-type').textContent, 'সাধারণ পৃষ্ঠা');
@@ -455,7 +644,7 @@ reference.querySelector('[data-field="url"]').value = 'https://example.org/sourc
 form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 10));
 
-const submitCall = calls.find((call) => call.url === 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/submit');
+const submitCall = calls.filter((call) => call.url === 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/submit').at(-1);
 assert.ok(submitCall, 'the editor posts to the Cloudflare API');
 assert.equal(submitCall.options.method, 'POST');
 const submitBody = JSON.parse(submitCall.options.body);
@@ -481,8 +670,10 @@ assert.equal(window.document.querySelector('#form-message a'), null, 'Saving a d
 window.document.querySelector('[data-view="records"]').click();
 const publishedDeleteButton = window.document.querySelector('.record-card[data-record-slug="saved-editorial-note"] .record-delete');
 assert.ok(publishedDeleteButton, 'The library keeps a delete action available after content is published');
+confirmChoice = true;
 publishedDeleteButton.click();
 await new Promise((resolve) => setTimeout(resolve, 10));
+confirmChoice = false;
 assert.match(confirmPrompts.at(-1), /প্রকাশিত কনটেন্টটি স্থায়ীভাবে মুছে ফেলবেন/);
 assert.match(confirmPrompts.at(-1), /প্রকাশিত তালিকা ও পাঠকের পাতায় আর দেখা যাবে না/);
 assert.match(confirmPrompts.at(-1), /এই কাজ ফেরানো যাবে না/);
@@ -541,9 +732,9 @@ assert.equal(window.document.querySelector('#review-queue-status').textContent, 
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=11/, 'Worker-hosted Admin uses the current responsive styles');
+assert.match(workerHtml, /admin\.css\?v=12/, 'Worker-hosted Admin uses the current responsive styles');
 assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
-assert.match(workerHtml, /admin\.js\?v=14/, 'Worker-hosted Admin uses the current responsive navigation interactions');
+assert.match(workerHtml, /admin\.js\?v=15/, 'Worker-hosted Admin uses the current responsive navigation interactions');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /id="overview-pending-comments"/, 'Worker-hosted Admin includes the live moderation queue');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
@@ -595,7 +786,7 @@ d1ErrorWindow.fetch = async (url, options = {}) => {
   if (pathname === '/api/auth') {
     return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ email: 'অ্যাডমিন' }) };
   }
-  if (pathname === '/api/content/records' || pathname === '/api/content/submit') {
+  if (pathname === '/api/content/records' || pathname === '/api/content/health' || pathname === '/api/content/submit') {
     return {
       ok: false,
       status: 503,
@@ -630,13 +821,97 @@ assert.equal(d1SubmitBody.originalSlug, null, 'A new editor entry is distinguish
 assert.match(d1ErrorWindow.document.querySelector('#form-message').textContent, /CONTENT_DB D1 binding/);
 assert.equal(d1ErrorWindow.document.querySelector('#connection-card').dataset.state, 'error', 'A submit-time D1 error is reflected in dashboard health');
 
+const recoveryDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
+const recoveryWindow = recoveryDom.window;
+recoveryWindow.matchMedia = () => ({ matches: true });
+recoveryWindow.scrollTo = () => {};
+let recoveryConfirm = true;
+const recoveryPrompts = [];
+recoveryWindow.confirm = (message) => { recoveryPrompts.push(message); return recoveryConfirm; };
+const recoveredArticle = { ...record, title: 'Browser autosave থেকে পুনরুদ্ধার' };
+const validAutosave = {
+  version: 1,
+  editedAt: '2026-10-31T00:00:00.000Z',
+  editingSlug: record.slug,
+  editingBaseUpdatedAt: record.updatedAt,
+  editingStatus: record.status,
+  article: recoveredArticle,
+};
+recoveryWindow.localStorage.setItem('ead.admin.editor.autosave.v1', JSON.stringify({
+  ...validAutosave,
+  article: { ...recoveredArticle, sections: [null] },
+}));
+recoveryWindow.fetch = async (url) => {
+  const pathname = new URL(url, recoveryWindow.location.href).pathname;
+  const result = pathname === '/api/auth' ? { email: 'অ্যাডমিন' }
+    : pathname === '/api/content/records' ? { records: [{ ...record, article: { ...record } }] }
+      : pathname === '/api/content/health' ? { status: 'ready', schemaVersion: '0005', expectedTableCount: 6, presentTableCount: 6, missingTables: [], missingTriggers: [], backup: { status: 'not_monitored' } }
+        : pathname === '/api/feedback/comments' ? { comments: [] }
+          : pathname === '/api/feedback/questions' ? { questions: [] }
+            : pathname === '/api/feedback/submissions' ? { submissions: [] }
+              : pathname === '/api/feedback/suggestions' ? { suggestions: [] }
+                : { ok: true };
+  return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => result };
+};
+recoveryWindow.eval(script);
+recoveryWindow.document.querySelector('#login-password').value = adminPassword;
+recoveryWindow.document.querySelector('#login-form').dispatchEvent(new recoveryWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 15));
+assert.equal(recoveryWindow.document.querySelector('#editor-view').hidden, true, 'Malformed local autosaves are ignored instead of crashing login or populating the editor');
+assert.equal(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1') !== null, true, 'Ignoring malformed autosave data does not silently erase the local copy');
+recoveryWindow.localStorage.setItem('ead.admin.editor.autosave.v1', JSON.stringify(validAutosave));
+recoveryWindow.document.querySelector('#logout-button').click();
+recoveryWindow.document.querySelector('#login-password').value = adminPassword;
+recoveryWindow.document.querySelector('#login-form').dispatchEvent(new recoveryWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 15));
+assert.equal(recoveryWindow.document.querySelector('#editor-view').hidden, false, 'Login offers and restores a browser-local saved draft');
+assert.equal(recoveryWindow.document.querySelector('#content-form [name="title"]').value, recoveredArticle.title, 'Recovery restores the unsaved form values');
+assert.match(recoveryWindow.document.querySelector('#autosave-status').textContent, /Browser autosave পুনরুদ্ধার/);
+recoveryWindow.document.querySelector('#content-form [name="title"]').value = 'আরও নতুন browser autosave';
+recoveryWindow.document.querySelector('#content-form [name="title"]').dispatchEvent(new recoveryWindow.Event('input', { bubbles: true }));
+const storageSetItem = recoveryWindow.Storage.prototype.setItem;
+recoveryWindow.Storage.prototype.setItem = function failStorageWrite() { throw new Error('storage unavailable'); };
+recoveryWindow.document.querySelector('[data-view="records"]').click();
+assert.equal(recoveryWindow.document.querySelector('#editor-view').hidden, false, 'Navigation is blocked if the promised browser autosave cannot be written');
+assert.match(recoveryWindow.document.querySelector('#form-message').textContent, /Browser storage-এ অটো-সেভ হয়নি/);
+assert.equal(JSON.parse(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1')).article.title, recoveredArticle.title, 'A failed autosave does not overwrite the earlier recoverable local copy');
+recoveryWindow.Storage.prototype.setItem = storageSetItem;
+recoveryWindow.document.querySelector('#content-form [name="title"]').dispatchEvent(new recoveryWindow.Event('input', { bubbles: true }));
+await new Promise((resolve) => setTimeout(resolve, 500));
+let savedAutosave = JSON.parse(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1'));
+assert.equal(savedAutosave.article.title, 'আরও নতুন browser autosave', 'Editor changes autosave locally after a short debounce');
+assert.equal(JSON.stringify(savedAutosave).includes(adminPassword), false, 'Autosave never persists the admin password');
+assert.equal(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1').includes(encodeURIComponent(adminPassword)), false, 'Autosave does not persist an encoded password either');
+const unload = new recoveryWindow.Event('beforeunload', { cancelable: true });
+recoveryWindow.dispatchEvent(unload);
+assert.equal(unload.defaultPrevented, true, 'A dirty editor warns before the browser unloads');
+assert.equal(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1') !== null, true, 'The unload warning synchronously flushes the browser autosave');
+recoveryConfirm = false;
+recoveryWindow.document.querySelector('[data-view="records"]').click();
+assert.equal(recoveryWindow.document.querySelector('#editor-view').hidden, false, 'Canceling the unsaved-change warning keeps the editor open');
+recoveryConfirm = true;
+recoveryWindow.document.querySelector('[data-view="records"]').click();
+assert.equal(recoveryWindow.document.querySelector('#records-view').hidden, false, 'Accepting the warning safely leaves the editor after saving locally');
+recoveryConfirm = false;
+recoveryWindow.document.querySelector('#logout-button').click();
+assert.equal(recoveryWindow.document.querySelector('#admin-app').hidden, false, 'Canceling logout keeps the dirty editor and authenticated session open');
+recoveryConfirm = true;
+recoveryWindow.document.querySelector('#logout-button').click();
+assert.equal(recoveryWindow.document.querySelector('#login-screen').hidden, false, 'Confirmed logout still clears the authenticated session');
+assert.equal(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1') !== null, true, 'Logout retains the recoverable editor copy without storing credentials');
+recoveryWindow.document.querySelector('#login-password').value = adminPassword;
+recoveryWindow.document.querySelector('#login-form').dispatchEvent(new recoveryWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 15));
+assert.equal(recoveryWindow.document.querySelector('#content-form [name="title"]').value, 'আরও নতুন browser autosave', 'The latest browser autosave recovers after logout and a fresh login');
+assert.equal(JSON.stringify(JSON.parse(recoveryWindow.localStorage.getItem('ead.admin.editor.autosave.v1'))).includes(adminPassword), false, 'A recovered draft still contains no admin password');
+
 const adminCss = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
 for (const weight of ['400', '600', '700', '800']) {
   const fontFile = `../cloudflare-admin/public/admin/fonts/noto-sans-bengali-${weight}.woff2`;
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=11/, 'Responsive Admin styles use a fresh cache-busting version');
+assert.match(html, /admin\.css\?v=12/, 'Responsive Admin styles use a fresh cache-busting version');
 assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
-assert.match(html, /admin\.js\?v=14/, 'Responsive navigation interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.js\?v=15/, 'Responsive navigation interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');
