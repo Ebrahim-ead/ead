@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="admin.css?v=10">
-  <link rel="stylesheet" href="login.css?v=2">
-  <script src="admin.js?v=13" defer></script>
+  <link rel="stylesheet" href="admin.css?v=11">
+  <link rel="stylesheet" href="login.css?v=3">
+  <script src="admin.js?v=14" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -52,7 +52,10 @@
         <span class="brand-copy"><strong>Ebrahim Ead</strong><small>কনটেন্ট স্টুডিও</small></span>
       </a>
       <div class="side-label">ওভারভিউ ও কাজ</div>
-      <nav class="side-nav">
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="admin-side-nav" aria-label="অ্যাডমিন নেভিগেশন খুলুন">
+        <span class="nav-toggle-icon" aria-hidden="true">☰</span><span class="nav-toggle-label">মেনু</span><span class="nav-toggle-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <nav class="side-nav" id="admin-side-nav" aria-label="অ্যাডমিন বিভাগ">
         <button class="nav-link is-active" type="button" data-view="overview" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>ড্যাশবোর্ড</span></button>
         <button class="nav-link" type="button" data-view="editor"><span class="nav-icon" aria-hidden="true">＋</span><span>নতুন কনটেন্ট</span></button>
         <button class="nav-link" type="button" data-view="records"><span class="nav-icon" aria-hidden="true">▤</span><span>কনটেন্ট লাইব্রেরি</span><span class="nav-count" id="record-count">০</span></button>

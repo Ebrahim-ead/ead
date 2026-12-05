@@ -149,10 +149,19 @@ assert.doesNotMatch(html, /public site-এর নিজস্ব লেখা �
 assert.match(html, /name="color-scheme" content="dark"/, 'The Admin document forces a dark color scheme');
 assert.match(html, /data-theme="dark"/, 'The Admin document does not read a browser theme preference');
 const adminStyles = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
+const loginStyles = readFileSync(new URL('../cloudflare-admin/public/admin/login.css', import.meta.url), 'utf8');
+assert.match(html, /href="cloudflare-admin\/public\/admin\/login\.css\?v=3"/, 'GitHub Pages loads the login stylesheet from the deployed asset directory');
+assert.equal(new URL('cloudflare-admin/public/admin/login.css?v=3', 'https://ebrahim-ead.github.io/ead/admin.html').pathname, '/ead/cloudflare-admin/public/admin/login.css');
+assert.match(loginStyles, /\.admin-login\s*\{/, 'The login stylesheet contains the full-screen login layout');
 assert.match(adminStyles, /Permanent Night theme/);
+assert.match(adminStyles, /\.sidebar\.is-nav-open \.side-nav\s*\{\s*display: grid;/, 'Compact navigation expands as a full grid instead of clipping links');
+assert.match(adminStyles, /@media \(max-width: 900px\)[\s\S]*?\.nav-toggle \{\s*display: inline-flex;/, 'A visible menu control replaces the cramped tablet navigation');
+assert.match(adminStyles, /@media \(max-width: 480px\)[\s\S]*?\.side-nav \{\s*grid-template-columns: minmax\(0, 1fr\);/, 'Phone navigation uses full-width touch targets');
 assert.match(adminStyles, /\.suggestion-review-card\s*\{/, 'Private suggestions have a distinct, reusable inbox-card style');
 assert.match(adminStyles, /\.review-queue-grid[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/, 'The moderation queue uses a responsive three-card dashboard layout');
 assert.match(html, /id="review-queue-title"/);
+assert.match(html, /id="nav-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="admin-side-nav"/, 'The compact Admin navigation starts collapsed and exposes its controlled menu');
+assert.match(html, /id="admin-side-nav"/, 'The mobile menu has a stable accessible target');
 assert.match(html, /data-view="suggestions"/, 'The Admin sidebar links to the private suggestion inbox');
 assert.match(html, /id="suggestions-view"/, 'Admin includes a dedicated private suggestion view');
 assert.match(html, /id="suggestion-pending-count"/, 'The sidebar shows the pending private-suggestion count');
@@ -205,6 +214,16 @@ assert.equal(calls[2].url, 'https://ead-content-admin.www-mdrazu55555.workers.de
 assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
 assert.equal(window.document.querySelector('#overview-view').hidden, false, 'After login the admin opens on its dashboard');
 assert.equal(window.document.querySelector('#editor-view').hidden, true, 'The editor is not the initial dashboard screen');
+const mobileNavToggle = window.document.querySelector('#nav-toggle');
+mobileNavToggle.click();
+assert.equal(mobileNavToggle.getAttribute('aria-expanded'), 'true', 'The compact menu announces its expanded state');
+assert.equal(window.document.querySelector('.sidebar').classList.contains('is-nav-open'), true, 'The compact menu opens on request');
+window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+assert.equal(mobileNavToggle.getAttribute('aria-expanded'), 'false', 'Escape closes the compact menu');
+assert.equal(window.document.activeElement, mobileNavToggle, 'Closing the compact menu restores keyboard focus');
+mobileNavToggle.click();
+window.document.querySelector('.workspace').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+assert.equal(mobileNavToggle.getAttribute('aria-expanded'), 'false', 'Tapping outside the compact menu closes it');
 assert.equal(window.document.querySelector('#overview-total').textContent, '২');
 assert.equal(window.document.querySelector('#overview-articles').textContent, '২');
 assert.equal(window.document.querySelector('#overview-draft-count').textContent, '১');
@@ -332,8 +351,11 @@ window.document.querySelector('#submission-search').value = 'no-match';
 window.document.querySelector('#submission-search').dispatchEvent(new window.Event('input', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Reader-writing moderation supports searching');
 
+mobileNavToggle.click();
+assert.equal(mobileNavToggle.getAttribute('aria-expanded'), 'true');
 window.document.querySelector('[data-view="suggestions"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(mobileNavToggle.getAttribute('aria-expanded'), 'false', 'Choosing a section closes the compact navigation');
 assert.equal(window.document.querySelector('#suggestions-view').hidden, false, 'Admin can open the private suggestion inbox');
 assert.equal(window.document.querySelector('#suggestion-filter').value, 'pending', 'The suggestion inbox opens on new submissions');
 assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 1, 'New private suggestions appear only in Admin');
@@ -519,8 +541,9 @@ assert.equal(window.document.querySelector('#review-queue-status').textContent, 
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=10/, 'Worker-hosted Admin uses the current suggestion-inbox styles');
-assert.match(workerHtml, /admin\.js\?v=13/, 'Worker-hosted Admin uses the current suggestion-inbox interactions');
+assert.match(workerHtml, /admin\.css\?v=11/, 'Worker-hosted Admin uses the current responsive styles');
+assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
+assert.match(workerHtml, /admin\.js\?v=14/, 'Worker-hosted Admin uses the current responsive navigation interactions');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /id="overview-pending-comments"/, 'Worker-hosted Admin includes the live moderation queue');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
@@ -613,6 +636,7 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=10/, 'Admin styles use a fresh cache-busting version for the suggestion inbox');
-assert.match(html, /admin\.js\?v=13/, 'Suggestion-inbox interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.css\?v=11/, 'Responsive Admin styles use a fresh cache-busting version');
+assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
+assert.match(html, /admin\.js\?v=14/, 'Responsive navigation interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

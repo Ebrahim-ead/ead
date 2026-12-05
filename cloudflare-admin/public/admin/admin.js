@@ -20,6 +20,8 @@
   const loginButton = document.querySelector("#login-submit");
   const loginStatus = document.querySelector("#login-status");
   const adminApp = document.querySelector("#admin-app");
+  const sidebar = document.querySelector(".sidebar");
+  const navToggle = document.querySelector("#nav-toggle");
   let adminPassword = "";
   let authSession = 0;
   const SITE_ROOT = "https://ebrahim-ead.github.io/ead/";
@@ -97,6 +99,13 @@
   function scrollToTop() {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     window.scrollTo({ top: 0, behavior });
+  }
+
+  function setMobileNavigationOpen(open) {
+    const expanded = Boolean(open);
+    sidebar.classList.toggle("is-nav-open", expanded);
+    navToggle.setAttribute("aria-expanded", String(expanded));
+    navToggle.setAttribute("aria-label", expanded ? "অ্যাডমিন নেভিগেশন বন্ধ করুন" : "অ্যাডমিন নেভিগেশন খুলুন");
   }
 
   async function requestJson(url, options = {}) {
@@ -438,6 +447,7 @@
   }
 
   function setView(view, filter = "all") {
+    setMobileNavigationOpen(false);
     activeView = ["overview", "records", "comments", "questions", "submissions", "suggestions"].includes(view) ? view : "editor";
     document.querySelector("#overview-view").hidden = activeView !== "overview";
     document.querySelector("#editor-view").hidden = activeView !== "editor";
@@ -1376,6 +1386,23 @@
     }
   }
 
+  navToggle.addEventListener("click", () => {
+    setMobileNavigationOpen(navToggle.getAttribute("aria-expanded") !== "true");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && sidebar.classList.contains("is-nav-open")) {
+      setMobileNavigationOpen(false);
+      navToggle.focus();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (sidebar.classList.contains("is-nav-open") && !sidebar.contains(event.target)) {
+      setMobileNavigationOpen(false);
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 900) setMobileNavigationOpen(false);
+  }, { passive: true });
   document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => {
     setView(button.dataset.view, button.dataset.view === "suggestions" ? "pending" : "all");
   }));
