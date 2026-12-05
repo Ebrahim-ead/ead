@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#040c10">
-  <meta name="description" content="Ebrahim Ead-এর অ্যাডমিন প্যানেল থেকে সরাসরি প্রকাশিত প্রবন্ধ ও তথ্যপাতা।">
+  <meta name="description" content="প্রকাশিত তথ্যপাতা ও পাঠকের অনুমোদিত লেখা। প্রবন্ধগুলো প্রবন্ধ সংকলনে একসঙ্গে দেখুন।">
   <meta name="author" content="Ebrahim Ead">
   <meta property="og:locale" content="bn_BD">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Ebrahim Ead">
-  <meta property="og:title" content="নিজস্ব লেখা · Ebrahim Ead">
-  <meta property="og:description" content="Ebrahim Ead-এর সরাসরি প্রকাশিত প্রবন্ধ ও তথ্যপাতা।">
+  <meta property="og:title" content="তথ্যপাতা ও পাঠকের লেখা · Ebrahim Ead">
+  <meta property="og:description" content="প্রকাশিত তথ্যপাতা ও পাঠকের অনুমোদিত লেখা। প্রবন্ধগুলো প্রবন্ধ সংকলনে একসঙ্গে দেখুন।">
   <meta property="og:url" content="https://ebrahim-ead.github.io/ead/own-writing.html">
   <meta property="og:image" content="https://ebrahim-ead.github.io/ead/assets/og-cover.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="নিজস্ব লেখা · Ebrahim Ead">
-  <meta name="twitter:description" content="Ebrahim Ead-এর সরাসরি প্রকাশিত প্রবন্ধ ও তথ্যপাতা।">
+  <meta name="twitter:title" content="তথ্যপাতা ও পাঠকের লেখা · Ebrahim Ead">
+  <meta name="twitter:description" content="প্রকাশিত তথ্যপাতা ও পাঠকের অনুমোদিত লেখা। প্রবন্ধগুলো প্রবন্ধ সংকলনে একসঙ্গে দেখুন।">
   <meta name="twitter:image" content="https://ebrahim-ead.github.io/ead/assets/og-cover.jpg">
-  <title>নিজস্ব লেখা · Ebrahim Ead</title>
+  <title>তথ্যপাতা ও পাঠকের লেখা · Ebrahim Ead</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png">
   <link rel="manifest" href="manifest.json">
@@ -46,9 +46,10 @@
         <a href="index.html">হোম</a>
         <a href="topics.html">বিষয়সমূহ</a>
         <a href="atheism.html">প্রবন্ধ</a>
-        <a href="own-writing.html" class="on" aria-current="page">নিজস্ব লেখা</a>
-        <a href="ask.html">মতবিনিময়</a>
-        <a href="answers.html">উত্তর</a>
+        <a href="own-writing.html" class="on" aria-current="page">আরও লেখা</a>
+        <a href="submit-writing.html">নিজের লেখা যুক্তকরণ</a>
+        <a href="ask.html">প্রশ্ন করুন</a>
+        <a href="answers.html">প্রশ্নোত্তর</a>
         <a href="about.html">পরিচিতি</a>
       </nav>
       <div class="header-actions">
@@ -73,14 +74,14 @@
     <div id="own-writing-listing">
       <section class="phead">
         <div class="wrap">
-          <h1>নিজস্ব <span>লেখা</span></h1>
-          <p>অ্যাডমিন প্যানেল থেকে সরাসরি প্রকাশিত প্রবন্ধ ও তথ্যপাতা। প্রকাশিত নতুন লেখা এখানে এবং সাইট-সার্চে যুক্ত হয়।</p>
-          <p id="published-content-status" role="status" aria-live="polite">প্রকাশিত লেখা লোড হচ্ছে…</p>
+          <h1>তথ্যপাতা ও <span>পাঠকের লেখা</span></h1>
+          <p>প্রকাশিত তথ্যপাতা ও পাঠকের অনুমোদিত লেখা এখানে দেখুন। Admin-এ প্রকাশিত প্রবন্ধগুলো প্রবন্ধ সংকলনে স্বয়ংক্রিয়ভাবে যুক্ত হয়।</p>
+          <p id="published-content-status" role="status" aria-live="polite">তথ্যপাতা ও পাঠকের লেখা লোড হচ্ছে…</p>
         </div>
       </section>
       <section style="padding-top:18px;padding-bottom:48px">
         <div class="wrap">
-          <div class="title rv"><h2>প্রকাশিত কনটেন্ট</h2></div>
+          <div class="title rv"><h2>তথ্যপাতা ও পাঠকের লেখা</h2></div>
           <div class="article-list-grid" id="own-writing-page" hidden></div>
         </div>
       </section>
@@ -96,7 +97,7 @@
             <img class="logo-avatar" src="assets/img/logo-avatar.webp" alt="" aria-hidden="true" width="39" height="39" decoding="async" loading="lazy">
             <span class="logo-copy"><b>Ebrahim Ead</b><small>নাস্তিকতা · তুলনামূলক ধর্মতত্ত্ব</small></span>
           </a>
-          <p>সরাসরি প্রকাশিত প্রবন্ধ ও তথ্যপাতা।</p>
+          <p>প্রকাশিত তথ্যপাতা ও পাঠকের অনুমোদিত লেখা।</p>
       <div class="soc" role="group" aria-label="সামাজিক মাধ্যম">
         <a href="https://www.facebook.com/ebrahim.rahul" target="_blank" rel="noopener" aria-label="Facebook"><svg class="ic"><use href="#fb"/></svg></a>
         <a href="https://www.instagram.com/ead2212/" target="_blank" rel="noopener" aria-label="Instagram"><svg class="ic"><use href="#instagram"/></svg></a>
@@ -107,7 +108,7 @@
         </div>
         <div>
           <h2 class="footer-heading">দ্রুত লিংক</h2>
-          <ul><li><a href="index.html">হোম</a></li><li><a href="atheism.html">প্রবন্ধ সংকলন</a></li><li><a href="topics.html">বিষয়সমূহ</a></li><li><a href="ask.html">মতবিনিময়</a></li><li><a href="answers.html">উত্তর</a></li><li><a href="policy.html">উৎস ও সংশোধন নীতি</a></li></ul>
+          <ul><li><a href="index.html">হোম</a></li><li><a href="atheism.html">প্রবন্ধ সংকলন</a></li><li><a href="submit-writing.html">নিজের লেখা যুক্তকরণ</a></li><li><a href="topics.html">বিষয়সমূহ</a></li><li><a href="ask.html">প্রশ্ন করুন</a></li><li><a href="answers.html">প্রশ্নোত্তর</a></li><li><a href="policy.html">উৎস ও সংশোধন নীতি</a></li></ul>
         </div>
       </div>
       <div class="copy">© <span id="yr"></span> <b>Ebrahim Ead</b></div>
@@ -118,7 +119,7 @@
   <script src="assets/nav-motion.js" defer></script>
   <script src="assets/site-search.js" defer></script>
   <script src="assets/article-feedback.js?v=1" defer></script>
-  <script src="assets/own-writing.js?v=2" defer></script>
+  <script src="assets/own-writing.js?v=4" defer></script>
   <script src="assets/pwa.js" defer></script>
 </body>
 </html>

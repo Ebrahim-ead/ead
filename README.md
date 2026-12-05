@@ -3,7 +3,7 @@
 ## পেজসমূহ
 - `index.html` — হোমপেজ ও বিষয়-পরিচিতি
 - `topics.html` — নাস্তিকতা, তুলনামূলক ধর্মতত্ত্ব ও সংশ্লিষ্ট প্রশ্ন
-- `atheism.html` — নিজস্ব প্রবন্ধের বিভাগ; প্রতি পৃষ্ঠায় ৮টি কার্ড (`?page=N`, `assets/article-pages.js`)। `atheism-2.html` এখন পুরোনো লিংকের জন্য রিডাইরেক্ট-পাতা (noindex, `atheism.html`-এ canonical)
+- `atheism.html` — প্রকাশিত প্রবন্ধের সংকলন; Admin-এ প্রকাশিত article স্বয়ংক্রিয়ভাবে এই paginated grid-এ যুক্ত হয় (প্রতি পৃষ্ঠায় ৮টি, `?page=N`, `assets/article-pages.js`)। `atheism-2.html` এখন পুরোনো লিংকের জন্য রিডাইরেক্ট-পাতা (noindex, `atheism.html`-এ canonical)
 - `contingency-argument.html` — “মহাবিশ্ব কেন অস্তিত্বশীল?” পূর্ণ প্রবন্ধ
 - `four-pillars-logic.html` — যুক্তিবিদ্যায় দক্ষ হতে চারটি বিষয়
 - `quran-compilation-history.html` — কুরআনের উৎস ও সংকলনের ইতিহাস
@@ -24,7 +24,9 @@
 - `files/islam-science-selection.pdf` — ইসলাম ও বিজ্ঞান সংকলনের PDF (৫৯৬ পৃষ্ঠা, ৫২১ অধ্যায়, ৬ গ্রন্থ, ১২ পর্ব)। সাইটের সব লিংক এই একই ফাইলনাম ব্যবহার করে।
 - `files/islam-opponents-response.pdf` — ইসলাম বিরোধীদের জবাব বইয়ের PDF (১২০৩ পৃষ্ঠা)।
 - `assets/islam-opponents-response-cover.jpg`, `assets/islam-opponents-response-wrap.jpg` — নতুন বইয়ের সামনের প্রচ্ছদ ও পূর্ণ প্রচ্ছদ
-- `ask.html` — নাস্তিকতা ও তুলনামূলক ধর্মতত্ত্ব-সম্পর্কিত মতবিনিময়
+- `ask.html` — “প্রশ্ন করুন” ফর্ম; পাঠকের প্রশ্ন Admin অনুমোদনের আগে private থাকে
+- `answers.html` — অনুমোদিত প্রশ্নোত্তরের public archive
+- `own-writing.html`, `submit-writing.html` — প্রকাশিত তথ্যপাতা ও পাঠকের লেখা পড়ুন, অথবা Admin review-এর জন্য নিজের লেখা জমা দিন
 - `about.html`, `contact.html` — সাইটের পরিসর ও যোগাযোগ
 - `policy.html` — উৎস ও সংশোধন নীতি (ধর্মীয় গ্রন্থ, প্রবন্ধ ও বইয়ের প্রাথমিক উৎস, অনুমান-বর্জন মানদণ্ড ও সংশোধন প্রক্রিয়া)
 - `hadith.html` — হাদিস-পাঠক: সিহাহ সিত্তাহর ছয় কিতাব + **মিশকাতুল মাসাবিহ** (মোট ৪০,৩৪৯ হাদিস · ৩৬১ অধ্যায়), আরবি মূল ও বাংলা অনুবাদসহ
@@ -33,7 +35,7 @@
 - `.github/workflows/fetch-mishkat.yml` — ওই ফেচ Actions-এ চালানোর ওয়ার্কফ্লো (ফল `bot/mishkat-data` ব্রাঞ্চে)
 
 ## পরিসর
-প্রবন্ধ বিভাগে Ebrahim Ead-এর নিজস্ব প্রবন্ধগুলো রয়েছে।
+প্রবন্ধ বিভাগে নাস্তিকতা, দর্শন, তুলনামূলক ধর্মতত্ত্ব ও বিজ্ঞান-সম্পর্কিত প্রবন্ধ একসঙ্গে প্রকাশিত হয়।
 
 নাস্তিকতার পাশাপাশি তুলনামূলক ধর্মতত্ত্বও সাইটের আলোচ্য বিষয়। বইয়ের পাতায় তিনটি সংকলনের PDF পড়া ও ডাউনলোড করা যায়।
 
@@ -257,5 +259,5 @@ ZIP extract করে `ebrahim-ead-website/` ফোল্ডারের সব 
 
 ## কনটেন্ট অ্যাডমিন (ঐচ্ছিক)
 
-Admin panel-এর স্থায়ী URL `https://ebrahim-ead.github.io/ead/admin.html`; এটি বর্তমান `ead-content-admin` Cloudflare Worker-এর password-protected API ব্যবহার করে। নতুন লেখা GitHub token/Pull Request ছাড়াই Worker-এর D1 database-এ draft হিসেবে রাখা বা সরাসরি publish করা যায়। ১৬টি static article ও প্রকাশিত D1 article-এ pending মন্তব্য Admin অনুমোদনের পরে দেখায়; `ask.html`-এর প্রশ্ন আগের FormSubmit email-এর পাশাপাশি Admin inbox-এও যায় এবং উত্তর Admin লিখে অনুমোদন করলেই [public উত্তর পাতায়](answers.html) প্রকাশিত হয়। Public reader URL হলো `own-writing.html?slug=...`; D1 content-এর per-article static `.html`/sitemap generation বা offline caching নেই। `wrangler.toml`-এ নির্বাচিত `eadd1` database-এর binding আছে; production migration বা Worker deployment এখনো চালানো হয়নি। Setup, moderation ও architecture সীমার জন্য [কনটেন্ট অ্যাডমিন guide](cloudflare-admin/README.md) দেখুন।
+Admin panel-এর স্থায়ী URL `https://ebrahim-ead.github.io/ead/admin.html`; এটি বর্তমান `ead-content-admin` Cloudflare Worker-এর password-protected API ব্যবহার করে। নতুন লেখা GitHub token/Pull Request ছাড়াই Worker-এর D1 database-এ draft হিসেবে রাখা বা সরাসরি publish করা যায়। ১৬টি static article ও প্রকাশিত D1 article-এ pending মন্তব্য Admin অনুমোদনের পরে দেখায়; `ask.html`-এর প্রশ্ন আগের FormSubmit email-এর পাশাপাশি Admin inbox-এও যায় এবং উত্তর Admin লিখে অনুমোদন করলেই [প্রশ্নোত্তর পাতায়](answers.html) প্রকাশিত হয়। Public reader URL হলো `own-writing.html?slug=...`; D1 content-এর per-article static `.html`/sitemap generation বা offline caching নেই। `wrangler.toml`-এ নির্বাচিত `eadd1` database-এর binding আছে; production migration বা Worker deployment এখনো চালানো হয়নি। Setup, moderation ও architecture সীমার জন্য [কনটেন্ট অ্যাডমিন guide](cloudflare-admin/README.md) দেখুন।
 

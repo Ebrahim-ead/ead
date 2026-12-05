@@ -2,7 +2,7 @@
 
 অ্যাডমিন প্যানেলের স্থায়ী ঠিকানা **`https://ebrahim-ead.github.io/ead/admin.html`**। এই ঠিকানাটি GitHub Pages-এর static `admin.html`; এটি password-protected API calls পাঠায় বর্তমান Cloudflare Worker **`ead-content-admin`**-এ। Admin password যাচাই হয় Worker-এ। লেখা সংরক্ষণ বা প্রকাশের জন্য **GitHub token, GitHub API, Pull Request, review বা merge লাগে না**।
 
-এই branch-এ Worker ও D1 implementation, migration, public reader, article listing, site-search integration, প্রবন্ধ-মন্তব্য এবং পাঠক-প্রশ্ন/উত্তর moderation প্রস্তুত। ব্যবহারকারীর দেওয়া database name `eadd1` ও ID `d63b188d-43d4-406f-9473-b0413217b2b3` দিয়ে repository root-এর `wrangler.toml`-এ `CONTENT_DB` binding ঘোষণা করা হয়েছে। **এই config এখনও deploy করা হয়নি; production D1-এ migration, secret বা setting পরিবর্তনও করা হয়নি।** বর্তমানে deployed Worker-এ binding না থাকলে content/feedback API `503` দেবে। Binding deploy করার আগে দুইটি D1 migration প্রয়োগ করতে হবে, নইলে table অনুপস্থিত থাকবে।
+এই branch-এ Worker ও D1 implementation, public reader/search, প্রবন্ধ-মন্তব্য, পাঠক-প্রশ্নোত্তর এবং পাঠকের নিজের লেখা জমা/preview/approval workflow প্রস্তুত। ব্যবহারকারীর দেওয়া database name `eadd1` ও ID `d63b188d-43d4-406f-9473-b0413217b2b3` দিয়ে repository root-এর `wrangler.toml`-এ `CONTENT_DB` binding ঘোষণা করা হয়েছে। **এই config এখনও deploy করা হয়নি; production D1-এ migration, secret বা setting পরিবর্তনও করা হয়নি।** বর্তমানে deployed Worker-এ binding না থাকলে content/feedback API `503` দেবে। Binding deploy করার আগে তিনটি D1 migration প্রয়োগ করতে হবে, নইলে table অনুপস্থিত থাকবে।
 
 ## প্রকাশনা কীভাবে কাজ করে
 
@@ -10,7 +10,7 @@
 2. আগের মতো article/page editor-এ শিরোনাম, slug, বিভাগ, লেখা, অধ্যায় ও HTTPS তথ্যসূত্র দিন।
 3. **খসড়া সংরক্ষণ** বেছে নিলে D1-এ `draft` হিসেবে থাকবে; public API এবং public site সেটি ফেরত দেয় না।
 4. **এখনই প্রকাশ করুন** বেছে নিলে একই Worker সরাসরি D1-এ `published` হিসেবে লেখে। সম্পাদনা, পুনঃপ্রকাশ ও slug rename-ও একই record-এ হয়।
-5. প্রকাশিত article `atheism.html`-এর dynamic section-এ এবং সাইট-সার্চে আসে। Article ও সাধারণ page দুটোই **`https://ebrahim-ead.github.io/ead/own-writing.html?slug=<slug>`**-এ পড়া যায়। `own-writing.html` থেকে প্রকাশিত সব লেখা/পাতার তালিকা পাওয়া যায়।
+5. প্রকাশিত Admin article `atheism.html`-এর স্বাভাবিক **প্রকাশিত প্রবন্ধ** তালিকায় স্বয়ংক্রিয়ভাবে যুক্ত হয়—আলাদা Admin/নিজস্ব-লেখা section নয়; site-search-এও আসে। Article ও সাধারণ page দুটোই **`https://ebrahim-ead.github.io/ead/own-writing.html?slug=<slug>`**-এ পড়া যায়। `own-writing.html` তালিকায় D1-এর সাধারণ তথ্যপাতা ও অনুমোদিত পাঠক-লেখা থাকে।
 
 Public `/api/public/content` GET endpoint শুধু `published` record দেয়, admin password চায় না, এবং browser CORS-এ configured GitHub Pages origin ছাড়া অন্য origin অনুমোদন করে না। Draft/list/write/admin API-তে আগের admin-password security বজায় থাকে।
 
@@ -32,25 +32,31 @@ Repository root-এর `wrangler.toml`-এ `CONTENT_DB`, `eadd1`, প্রদ�
 
 ### ৩. Schema migration একবার প্রয়োগ করুন
 
-`cloudflare-admin/migrations/0001_admin_content.sql`-এ `admin_content` table; `0002_reader_feedback.sql`-এ `article_comments` ও `reader_questions` tables, moderation-state checks এবং query indexes আছে। `reader_questions.contact` ও `religious_identity` শুধু Admin inbox-এ ফেরত আসে; public answers API এই দুটো field নির্বাচন করে না। Database/account মিলিয়ে নিন, তারপর `eadd1`-এ migrations প্রয়োগ করুন:
+`cloudflare-admin/migrations/0001_admin_content.sql`-এ `admin_content` table; `0002_reader_feedback.sql`-এ `article_comments` ও `reader_questions`; `0003_reader_submissions.sql`-এ আলাদা `reader_submissions` inbox আছে। নতুন লেখা শুরুতে `pending`; অনুমোদনের আগে public API-তে আসে না। `reader_submissions.contact` ঐচ্ছিক এবং শুধু Admin তালিকায় ফেরত আসে; public listing/detail-এ এটি নির্বাচনই করা হয় না। অনুমোদনের পরও লেখক-নাম ছাড়া ব্যক্তিগত যোগাযোগ প্রকাশিত হয় না। Database/account মিলিয়ে নিন। টার্মিনাল ছাড়াই Cloudflare Dashboard-এ migration চালাতে:
 
-```sh
-npx wrangler d1 migrations apply eadd1 --remote
-```
+1. Cloudflare Dashboard → **Storage & databases → D1 SQL Database** খুলুন।
+2. তালিকা থেকে নাম `eadd1` এবং ID `d63b188d-43d4-406f-9473-b0413217b2b3` মিলিয়ে নিন; অন্য database-এ SQL চালাবেন না।
+3. **Console / SQL** খুলে target table-গুলো এবং migration history পরীক্ষা করুন:
+   `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('admin_content', 'article_comments', 'reader_questions', 'reader_submissions', 'd1_migrations');`
+4. Database সম্পূর্ণ fresh এবং এতে এই project-এর table/data নেই নিশ্চিত হলে GitHub code থেকে প্রতিটি migration file খুলে সম্পূর্ণ SQL কপি করে Console-এ **Run / Execute** করুন—ক্রমে `0001_admin_content.sql`, `0002_reader_feedback.sql`, তারপর `0003_reader_submissions.sql`। একবারে একটি migration চালিয়ে সফল হওয়া নিশ্চিত করুন।
+5. `d1_migrations` history বা যাচাই করা schema থেকে কোনো migration আগে থেকেই প্রয়োগ হয়েছে বুঝলে সেটি আবার চালাবেন না; শুধু অনুপস্থিত পরের migration চালান। অচেনা/ভিন্ন schema বা data থাকলে থামুন—`IF NOT EXISTS` পুরোনো table-এর column/check/index যাচাই করে না।
+6. শেষে target table-গুলো যাচাই করুন এবং `PRAGMA table_info(reader_submissions);` চালিয়ে `reviewer_feedback` column-সহ schema মিলিয়ে নিন।
 
-এটি remote database-এ schema পরিবর্তন করে; **এই session-এ কোনো remote migration চালানো হয়নি**। Migration-এর আগে existing table/data যাচাই করুন। `IF NOT EXISTS` থাকলেও তা আগে থেকে থাকা schema/data যাচাইয়ের বিকল্প নয়।
+এতে remote database-এ schema পরিবর্তন হবে; **এই session-এ কোনো remote migration চালানো হয়নি**। Migration-এর আগে database নাম/ID ও existing table/data যাচাই করুন।
 
 ### ৪. তারপর Worker deploy ও যাচাই
 
 Migration সফল এবং `CONTENT_DB` binding সঠিক database-এ আছে নিশ্চিত করার পর বর্তমান `ead-content-admin` Worker-এ এই branch-এর config/code deploy করুন। **এই session-এ production Worker deploy করা হয়নি**, এবং `ADMIN_PASSWORD` secret পরিবর্তন করা হয়নি। Deploy-এর আগে Cloudflare-এর বর্তমান Worker, production binding ও secret মিলিয়ে নিন।
 
 - `https://ebrahim-ead.github.io/ead/admin.html`-এ password login করুন।
-- Dashboard-এ Worker/D1 connection, content library, draft/published filters, editor এবং মন্তব্য/প্রশ্ন inbox পরীক্ষা করুন।
+- Dashboard-এ Worker/D1 connection, content library, draft/published filters, editor, মন্তব্য/প্রশ্নোত্তর inbox এবং পাঠকের লেখা inbox পরীক্ষা করুন।
 - একটি draft save করে নিশ্চিত করুন public listing ও slug lookup সেটি ফেরত দেয় না।
 - সেটিকে publish করে `own-writing.html?slug=...`, `atheism.html` এবং site search পরীক্ষা করুন।
-- `ask.html` থেকে একটি test প্রশ্ন পাঠিয়ে FormSubmit email এবং Admin inbox—দুই পথেই জমা হয়েছে কি না যাচাই করুন। Admin-এ উত্তর লিখে অনুমোদন না করা পর্যন্ত public উত্তর পাতায় প্রশ্নটি থাকবে না; অনুমোদনের পরে `answers.html`-এ প্রশ্ন/উত্তর দেখাবে, contact বা ধর্মীয় পরিচয় নয়।
+- `ask.html` থেকে একটি test প্রশ্ন পাঠিয়ে FormSubmit email এবং Admin inbox—দুই পথেই জমা হয়েছে কি না যাচাই করুন। Admin-এ উত্তর লিখে অনুমোদন না করা পর্যন্ত public প্রশ্নোত্তর পাতায় প্রশ্নটি থাকবে না; অনুমোদনের পরে `answers.html`-এ প্রশ্ন/উত্তর দেখাবে, contact বা ধর্মীয় পরিচয় নয়।
 - একটি article-এ test comment দিন; pending অবস্থায় পাঠকের কাছে গোপন এবং Admin inbox-এ দৃশ্যমান থাকবে, approval-এর পর শুধু সেই article-এ দেখাবে।
-- দ্বিতীয় tab/window-এ public reader/answers খুলে দেখুন; password/API token লাগবে না।
+- `submit-writing.html` থেকে test লেখা জমা দিন—ব্যক্তিগত যোগাযোগ ফাঁকা রেখেও জমা হয় কি না দেখুন। Pending লেখা public feed-এ থাকবে না; Admin preview-তে যোগাযোগের তথ্য থাকলে তা কেবল protected inbox-এ দেখাবে। Admin লেখকের জন্য সর্বোচ্চ ২,০০০ অক্ষরের private মতামত সংরক্ষণ করতে পারেন। এটি নিজে থেকে পাঠানো বা public করা হয় না; যোগাযোগ email হলে সংরক্ষিত মতামত থেকে pre-filled email draft খোলা যায়।
+- লেখা অনুমোদন করলে `own-writing.html` ও search-এ লেখকের দেওয়া নামসহ প্রকাশিত হবে; public API-তে contact থাকবে না। প্রত্যাখ্যান করলে public listing ও detail থেকে সরবে।
+- দ্বিতীয় tab/window-এ public reader/প্রশ্নোত্তর খুলে দেখুন; password/API token লাগবে না।
 - Published record-কে draft করলে public listing/detail-এ আর থাকা উচিত নয়।
 
 Admin password ১০–২০ অক্ষরের inclusive সীমায় থাকে। Production `ADMIN_PASSWORD` secret সেটি ইতিমধ্যেই মেনে না চললে আলাদা, অনুমোদিত password update দরকার হবে; এই migration সেই secret পড়ে বা বদলায়নি।
@@ -62,10 +68,12 @@ Admin password ১০–২০ অক্ষরের inclusive সীমায�
 - `POST /api/content/submit` — auth-protected JSON; `article`, `status` (`draft` বা `published`) এবং edit/rename-এর `originalSlug` গ্রহণ করে। Server-side `validateArticle`-ই article schema, slug, category, HTTPS references ও size সীমা যাচাই করে।
 - `GET /api/public/content` — anonymous, lightweight published listing; card metadata ও compact search text ফেরত দেয়, পূর্ণ article body নয়।
 - `GET /api/public/content?slug=<slug>` — anonymous published detail; পূর্ণ article ফেরত দেয়, draft বা অজানা slug-এ 404।
+- `GET /api/public/submissions` এবং `GET /api/public/submissions?slug=<slug>` — কেবল approved পাঠক-লেখার listing/detail; public response-এ private contact, moderation ID বা consent flag থাকে না।
+- `POST /api/public/submissions` — site-origin-only public write; লেখক-নাম, লেখা ও প্রকাশের সম্মতি যাচাই করে আলাদা pending inbox-এ রাখে। Private contact ঐচ্ছিক।
 - `GET/POST /api/public/comments` — article slug-এর approved comments পড়ে; valid write pending অবস্থায় D1-এ থাকে। Static article allowlist, scheduled release gate এবং D1-এ `kind=article` ও `published` state access নিয়ন্ত্রণ করে।
 - `POST /api/public/questions` — reader questions pending Admin inbox-এ রাখে। `ask.html`-এর আগের FormSubmit email একই সঙ্গে চেষ্টা করা হয়; এক পথ ব্যর্থ হলে অন্যটি বাতিল হয় না।
 - `GET /api/public/answers` — শুধু approved প্রশ্ন ও non-empty Admin answer ফেরত দেয়; নাম, email/phone ও religious identity বাদ থাকে। Public route-গুলো শুধু configured site origin থেকে cross-origin browser access মঞ্জুর করে।
-- `GET /api/feedback/comments`, `POST /api/feedback/comments/moderate`, `GET /api/feedback/questions`, `POST /api/feedback/questions/moderate` — password-authenticated Admin inbox/list ও moderation। প্রশ্ন approved করতে উত্তর আবশ্যক; pending-এ answer draft রেখে public করা যায় না।
+- `GET /api/feedback/comments`, `POST /api/feedback/comments/moderate`, `GET /api/feedback/questions`, `POST /api/feedback/questions/moderate`, `GET /api/feedback/submissions`, `POST /api/feedback/submissions/moderate` — password-authenticated Admin inbox/list ও moderation। প্রশ্ন approved করতে উত্তর আবশ্যক; পাঠক-লেখা approved না হওয়া পর্যন্ত public হয় না। Submission moderation endpoint-এ `{id, feedback}` পাঠিয়ে সর্বোচ্চ ২,০০০ অক্ষরের private reviewer feedback save করা যায়; `{id, status, feedback}` একই সঙ্গে মতামত ও moderation state বদলায়। Admin-only `reviewer_feedback` public API-তে কখনো ফেরত আসে না।
 - D1 row-তে structured metadata, compact search field এবং সম্পাদনাযোগ্য সম্পূর্ণ article JSON থাকে। Slug primary key; rename-এ একই record update হয়, নতুন record-এর slug collision হলে 409 দেয়।
 
 ## Local checks
@@ -79,6 +87,7 @@ node tools/test_admin_worker.mjs
 node tools/test_admin_ui.mjs
 node tools/test_feedback.mjs
 node tools/test_feedback_ui.mjs
+node tools/test_reader_submissions.mjs
 node tools/test_own_writing.mjs
 node tools/test_search.mjs
 npx wrangler deploy --dry-run

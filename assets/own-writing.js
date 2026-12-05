@@ -2,10 +2,12 @@
   'use strict';
 
   var API = 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/public/content';
+  var SUBMISSIONS_API = 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/public/submissions';
   var SITE_BASE = 'https://ebrahim-ead.github.io/ead/';
-  var list = document.getElementById('published-content-list');
   var pageList = document.getElementById('own-writing-page');
   var listStatus = document.getElementById('published-content-status');
+  var articleCollection = document.getElementById('article-collection-list');
+  var collectionStatus = document.getElementById('article-collection-status');
   var articleRoot = document.getElementById('own-writing-article');
   var listingPage = document.getElementById('own-writing-listing');
   var ownWritingSlug = new URLSearchParams(window.location.search).get('slug') || '';
@@ -20,6 +22,22 @@
 
   function recordArticle(record) {
     if (!record || typeof record !== 'object' || !SLUG_RE.test(record.slug || '')) return null;
+    if (record.readerSubmission === true) {
+      return {
+        slug: record.slug,
+        kind: 'article',
+        title: record.title,
+        category: record.category,
+        subtitle: '',
+        excerpt: record.excerpt,
+        introduction: record.body,
+        sections: [],
+        conclusion: '',
+        references: [],
+        sources: record.sources || '',
+        authorName: record.authorName || ''
+      };
+    }
     var article = record.article && typeof record.article === 'object' ? record.article : record;
     if (article.slug !== record.slug || !['article', 'page'].includes(article.kind)) return null;
     return article;
@@ -44,6 +62,43 @@
     return data;
   }
 
+  async function fetchReaderSubmission(slug) {
+    var response = await fetch(SUBMISSIONS_API + '?slug=' + encodeURIComponent(slug), {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' }
+    });
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok || !data.submission) {
+      var error = new Error(data.error || 'প্রকাশিত পাঠকের লেখাটি পাওয়া যায়নি।');
+      error.status = response.status;
+      throw error;
+    }
+    data.submission.readerSubmission = true;
+    return data.submission;
+  }
+
+  async function fetchReaderSubmissions() {
+    var response = await fetch(SUBMISSIONS_API, {
+      method: 'GET',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' }
+    });
+    var data = await response.json().catch(function () { return {}; });
+    if (!response.ok) {
+      var error = new Error(data.error || 'পাঠকের প্রকাশিত লেখা লোড করা যায়নি।');
+      error.status = response.status;
+      throw error;
+    }
+    return (Array.isArray(data.submissions) ? data.submissions : []).map(function (record) {
+      return Object.assign({}, record, { readerSubmission: true });
+    });
+  }
+
   function articleHref(slug) {
     return SITE_BASE + 'own-writing.html?slug=' + encodeURIComponent(slug);
   }
@@ -54,11 +109,14 @@
     var card = element('article', 'article-card rv');
     var anchor = element('a', 'article-card-link');
     anchor.href = 'own-writing.html?slug=' + encodeURIComponent(record.slug);
-    var label = article.kind === 'article' ? 'নিজস্ব প্রবন্ধ' : 'নিজস্ব তথ্যপাতা';
+    var label = record.readerSubmission ? 'পাঠকের লেখা' : article.kind === 'article' ? 'প্রবন্ধ' : 'তথ্যপাতা';
     anchor.appendChild(element('span', 'article-card-kicker', label + ' · ' + article.category));
     anchor.appendChild(element('h3', '', article.title));
     if (article.subtitle) anchor.appendChild(element('p', 'article-card-subtitle', article.subtitle));
     anchor.appendChild(element('p', 'article-card-excerpt', article.excerpt));
+    if (record.readerSubmission && article.authorName) {
+      anchor.appendChild(element('p', 'article-card-subtitle', 'লেখক: ' + article.authorName));
+    }
     var more = element('span', 'article-card-more');
     more.appendChild(document.createTextNode('সম্পূর্ণ লেখা পড়ুন '));
     more.appendChild(element('b', '', '→'));
@@ -140,19 +198,21 @@
 
     var hero = element('section', 'article-heading');
     var heroWrap = element('div', 'wrap');
-    var back = element('a', 'article-back', '← সব নিজস্ব লেখা');
-    back.href = 'own-writing.html';
+    var isCollectionArticle = article.kind === 'article' && !record.readerSubmission;
+    var back = element('a', 'article-back', isCollectionArticle ? '← প্রবন্ধ সংকলন' : '← তথ্যপাতা ও পাঠকের লেখা');
+    back.href = isCollectionArticle ? 'atheism.html' : 'own-writing.html';
     heroWrap.appendChild(back);
     var kicker = element('span', 'article-kicker');
-    kicker.appendChild(document.createTextNode((article.kind === 'article' ? 'নিজস্ব প্রবন্ধ' : 'তথ্যপাতা') + ' '));
+    var articleLabel = record.readerSubmission ? 'পাঠকের লেখা' : article.kind === 'article' ? 'প্রবন্ধ' : 'তথ্যপাতা';
+    kicker.appendChild(document.createTextNode(articleLabel + ' '));
     kicker.appendChild(element('i', '', '·'));
     kicker.appendChild(document.createTextNode(' ' + article.category));
     heroWrap.appendChild(kicker);
     heroWrap.appendChild(element('h1', '', article.title));
     heroWrap.appendChild(element('p', 'article-subtitle', article.subtitle || article.excerpt));
     var metadata = element('div', 'article-meta');
-    metadata.appendChild(element('span', '', 'Ebrahim Ead'));
-    metadata.appendChild(element('span', '', (article.kind === 'article' ? 'নিজস্ব প্রবন্ধ' : 'তথ্যপাতা') + ' · ' + article.category));
+    metadata.appendChild(element('span', '', record.readerSubmission ? 'লেখক: ' + article.authorName : 'Ebrahim Ead'));
+    metadata.appendChild(element('span', '', articleLabel + ' · ' + article.category));
     metadata.appendChild(element('span', '', 'প্রকাশিত: ' + (record.publishedAt || record.updatedAt || '')));
     heroWrap.appendChild(metadata);
     hero.appendChild(heroWrap);
@@ -192,6 +252,13 @@
       references.appendChild(element('p', 'article-refs-note', 'প্রতিটি উৎসের বক্তব্য মূল প্রকাশনা বা নির্ভরযোগ্য সংস্করণের সঙ্গে মিলিয়ে দেখুন।'));
       body.appendChild(references);
     }
+    if (article.sources) {
+      var sourceSection = element('section', 'article-refs');
+      sourceSection.appendChild(element('h2', 'article-refs-title', 'লেখকের দেওয়া তথ্যসূত্র'));
+      appendTextBlocks(sourceSection, article.sources);
+      sourceSection.appendChild(element('p', 'article-refs-note', 'তথ্যসূত্রের বক্তব্য মূল উৎসের সঙ্গে মিলিয়ে দেখুন।'));
+      body.appendChild(sourceSection);
+    }
     contentWrap.appendChild(body);
     contentSection.appendChild(contentWrap);
 
@@ -199,8 +266,8 @@
     var endWrap = element('div', 'wrap');
     var end = element('div', 'article-end');
     end.appendChild(element('span', '', 'আরও লেখা পড়ুন'));
-    var all = element('a', '', 'সব নিজস্ব লেখা ');
-    all.href = 'own-writing.html';
+    var all = element('a', '', isCollectionArticle ? 'সব প্রবন্ধ ' : 'তথ্যপাতা ও পাঠকের লেখা ');
+    all.href = isCollectionArticle ? 'atheism.html' : 'own-writing.html';
     all.appendChild(element('b', '', '→'));
     end.appendChild(all);
     endWrap.appendChild(end);
@@ -212,45 +279,83 @@
     articleRoot.hidden = false;
   }
 
+  function insertAdminArticles(records) {
+    if (!articleCollection) return;
+    var existingCards = Array.prototype.slice.call(articleCollection.querySelectorAll('[data-direct-admin-article]'));
+    existingCards.forEach(function (card) { card.remove(); });
+    var cards = [];
+    records.forEach(function (record) {
+      var article = recordArticle(record);
+      if (!article || record.readerSubmission || article.kind !== 'article') return;
+      var card = cardFor(record);
+      if (!card) return;
+      card.dataset.directAdminArticle = 'true';
+      cards.push(card);
+    });
+    if (cards.length) {
+      var fragment = document.createDocumentFragment();
+      cards.forEach(function (card) { fragment.appendChild(card); });
+      var firstUnscheduled = articleCollection.querySelector(':scope > .article-card:not([data-publish-at])');
+      articleCollection.insertBefore(fragment, firstUnscheduled || null);
+    }
+    if (collectionStatus) {
+      collectionStatus.textContent = '';
+      collectionStatus.hidden = true;
+    }
+    if (!cards.length && !existingCards.length) return;
+    try { if (typeof window.__reveal === 'function') window.__reveal(); } catch (error) {}
+    window.dispatchEvent(new window.Event('ead:article-list-updated'));
+  }
+
   async function start() {
-    if (!list && !pageList && !articleRoot) return;
+    if (!pageList && !articleCollection && !articleRoot) return;
     var showingArticle = Boolean(articleRoot && ownWritingSlug);
+    var isReaderSubmission = /^reader-[a-f0-9]{32}$/.test(ownWritingSlug);
     if (showingArticle && listingPage) listingPage.hidden = true;
-    if (showingArticle && !SLUG_RE.test(ownWritingSlug)) {
+    if (showingArticle && (!SLUG_RE.test(ownWritingSlug) || (ownWritingSlug.indexOf('reader-') === 0 && !isReaderSubmission))) {
       articleRoot.textContent = 'এই লেখার ঠিকানাটি সঠিক নয়।';
       articleRoot.hidden = false;
       return;
     }
     try {
       if (showingArticle) {
-        var one = await fetchContent(ownWritingSlug);
-        var record = one.record;
+        var record = isReaderSubmission
+          ? await fetchReaderSubmission(ownWritingSlug)
+          : (await fetchContent(ownWritingSlug)).record;
         if (!recordArticle(record)) throw new Error('প্রকাশিত লেখাটি পাওয়া যায়নি।');
         buildReader(record);
         return;
       }
       var result = await fetchContent('');
       var records = Array.isArray(result.records) ? result.records : [];
-      if (list) {
-        var articleCount = renderCards(list, records, { articlesOnly: true });
-        var section = document.getElementById('published-content-section');
-        if (section) section.hidden = articleCount === 0;
-        if (listStatus) listStatus.textContent = articleCount ? '' : 'এখনো অ্যাডমিন প্যানেল থেকে কোনো প্রবন্ধ প্রকাশিত হয়নি।';
-      }
+      insertAdminArticles(records);
       if (pageList) {
-        var count = renderCards(pageList, records);
+        var submissionLoadError = null;
+        var listingRecords = records.slice();
+        try {
+          listingRecords = listingRecords.concat(await fetchReaderSubmissions());
+        } catch (error) {
+          submissionLoadError = error;
+        }
+        var auxiliaryRecords = listingRecords.filter(function (record) {
+          var article = recordArticle(record);
+          return article && (record.readerSubmission === true || article.kind === 'page');
+        });
+        var count = renderCards(pageList, auxiliaryRecords);
         pageList.hidden = false;
-        if (listStatus) listStatus.textContent = count ? '' : 'এখনো অ্যাডমিন প্যানেল থেকে কোনো কনটেন্ট প্রকাশিত হয়নি।';
+        if (listStatus) listStatus.textContent = submissionLoadError
+          ? 'তথ্যপাতা দেখানো হয়েছে; পাঠকের লেখা এই মুহূর্তে লোড করা যাচ্ছে না।'
+          : count ? '' : 'এখনো কোনো তথ্যপাতা বা পাঠকের লেখা প্রকাশিত হয়নি।';
       }
     } catch (error) {
       if (showingArticle && articleRoot) {
         articleRoot.replaceChildren(element('p', 'own-writing-error', error.message || 'প্রকাশিত কনটেন্ট এই মুহূর্তে লোড করা যাচ্ছে না।'));
         articleRoot.hidden = false;
       }
-      if (listStatus) {
-        listStatus.textContent = error.message || 'প্রকাশিত কনটেন্ট এই মুহূর্তে লোড করা যাচ্ছে না।';
-        var section = document.getElementById('published-content-section');
-        if (section) section.hidden = Boolean(list);
+      if (listStatus) listStatus.textContent = error.message || 'প্রকাশিত কনটেন্ট এই মুহূর্তে লোড করা যাচ্ছে না।';
+      if (collectionStatus && articleCollection) {
+        collectionStatus.textContent = 'নতুন প্রকাশিত প্রবন্ধগুলো এই মুহূর্তে লোড করা যাচ্ছে না।';
+        collectionStatus.hidden = false;
       }
       if (!showingArticle && pageList) pageList.hidden = false;
     }

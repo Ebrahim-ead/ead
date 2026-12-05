@@ -1,0 +1,66 @@
+.submission-kicker {
+  margin: 0 0 5px;
+  color: var(--gold2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+.submission-section { padding: 12px 0 56px; }
+.submission-policy {
+  max-width: 900px;
+  margin: 0 auto 15px;
+  padding: 15px 18px;
+  border: 1px solid rgba(245,184,28,.28);
+  border-radius: 14px;
+  color: var(--text);
+  background: linear-gradient(115deg, rgba(245,184,28,.09), rgba(255,255,255,.025));
+}
+.submission-policy strong { display: block; margin-bottom: 3px; color: var(--gold2); font-size: 14px; }
+.submission-policy p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+.submission-form { max-width: 900px; }
+.submission-form > label:not(.submission-consent):not(.submission-trap) { margin-top: 14px; }
+.submission-form .two { margin-bottom: 0; }
+.submission-form .two label { margin-top: 0; }
+.submission-form .submission-help { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.submission-form .submission-optional { margin-left: 5px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.submission-form .submission-count { display: block; margin-top: 4px; color: var(--muted); text-align: right; font-size: 11px; }
+.submission-form .submission-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 20px 0 4px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.035);
+  color: var(--text);
+  line-height: 1.7;
+}
+.submission-form .submission-consent input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--gold);
+}
+.submission-form .submission-consent span { font-size: 13px; }
+.submission-form .submission-consent .req { color: var(--gold2); }
+.submission-form .submission-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.submission-status { min-height: 1.6em; margin-top: 12px; color: var(--gold2); font-size: 13px; line-height: 1.7; }
+.submission-status:empty { display: none; }
+.submission-status[data-tone="success"] { color: #83dda6; }
+.submission-status[data-tone="error"] { color: #ff9e94; }
+.submission-status[data-tone="info"] { color: var(--muted); }
+.submission-form .askbtn:disabled { opacity: .65; cursor: wait; transform: none; }
+html[data-theme="light"] .submission-kicker { color: #815700; }
+html[data-theme="light"] .submission-policy { border-color: rgba(139,92,0,.25); background: linear-gradient(115deg, rgba(196,143,37,.10), rgba(255,255,255,.7)); }
+html[data-theme="light"] .submission-policy strong { color: #674b12; }
+html[data-theme="light"] .submission-consent { background: rgba(255,255,255,.55); }
+html[data-theme="light"] .submission-status[data-tone="success"] { color: #14633c; }
+html[data-theme="light"] .submission-status[data-tone="error"] { color: #a0352c; }
+@media (max-width: 640px) {
+  .submission-section { padding-top: 8px; }
+  .submission-policy { padding: 12px 13px; }
+  .submission-policy p { font-size: 12px; }
+}

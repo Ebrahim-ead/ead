@@ -30,6 +30,13 @@ const feedbackQuestion = {
   religiousIdentity: 'ব্যক্তিগত পরিচয়', question: 'একটি বিস্তারিত পাঠক-প্রশ্ন।', answer: '',
   status: 'pending', createdAt: '2026-10-30T12:00:00.000Z',
 };
+const feedbackSubmission = {
+  id: '12345678-1234-4234-8234-123456789abc', slug: `reader-${'b'.repeat(32)}`,
+  authorName: 'পাঠক লেখক', contact: 'reader.private@example.org', title: 'পাঠকের জমা লেখা',
+  category: 'দর্শন', excerpt: 'একটি পরিষ্কার সংক্ষিপ্ত পরিচিতি।',
+  body: 'একটি দীর্ঘ পাঠক-লেখার preview এখানে দেখা যাবে।', sources: 'একটি ব্যক্তিগত উৎস-নোট।',
+  publicationConsent: true, status: 'pending', reviewerFeedback: '', createdAt: '2026-10-30T12:00:00.000Z',
+};
 const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const { window } = dom;
 window.matchMedia = () => ({ matches: true });
@@ -51,10 +58,23 @@ window.fetch = async (url, options = {}) => {
     result = { comments: [{ ...feedbackComment }] };
   } else if (fullUrl.pathname === '/api/feedback/questions') {
     result = { questions: [{ ...feedbackQuestion }] };
+  } else if (fullUrl.pathname === '/api/feedback/submissions') {
+    result = { submissions: [{ ...feedbackSubmission }] };
   } else if (fullUrl.pathname === '/api/feedback/comments/moderate') {
     result = { ok: true, comment: JSON.parse(options.body) };
   } else if (fullUrl.pathname === '/api/feedback/questions/moderate') {
     result = { ok: true, question: { ...JSON.parse(options.body), updatedAt: '2026-10-31T00:00:00.000Z' } };
+  } else if (fullUrl.pathname === '/api/feedback/submissions/moderate') {
+    const submitted = JSON.parse(options.body);
+    result = { ok: true, submission: {
+      ...feedbackSubmission,
+      ...submitted,
+      status: submitted.status || feedbackSubmission.status,
+      reviewerFeedback: submitted.feedback ?? feedbackSubmission.reviewerFeedback,
+      updatedAt: '2026-10-31T00:00:00.000Z',
+      moderatedAt: submitted.status ? '2026-10-31T00:00:00.000Z' : null,
+      publishedAt: submitted.status === 'approved' ? '2026-10-31T00:00:00.000Z' : null,
+    } };
   } else if (fullUrl.pathname === '/api/content/submit') {
     const submitted = JSON.parse(options.body);
     result = {
@@ -79,6 +99,11 @@ assert.equal(window.document.querySelector('#login-screen').hidden, false);
 assert.equal(window.document.querySelector('#admin-app').hidden, true);
 assert.equal(window.document.documentElement.dataset.apiOrigin, 'https://ead-content-admin.www-mdrazu55555.workers.dev');
 assert.match(html, /name="robots" content="noindex,nofollow,noarchive"/);
+assert.match(html, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Admin explains that published articles join the regular collection');
+assert.doesNotMatch(html, /public site-এর নিজস্ব লেখা পাতায়/, 'The Admin no longer describes published articles as a separate own-writing section');
+assert.match(html, /name="color-scheme" content="dark"/, 'The Admin document forces a dark color scheme');
+assert.match(html, /data-theme="dark"/, 'The Admin document does not read a browser theme preference');
+assert.match(readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8'), /Permanent Night theme/);
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.js/);
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.css/);
 assert.equal(new URL('cloudflare-admin/public/admin/admin.js', 'https://ebrahim-ead.github.io/ead/admin.html').pathname, '/ead/cloudflare-admin/public/admin/admin.js');
@@ -178,6 +203,55 @@ window.document.querySelector('#question-filter').value = 'approved';
 window.document.querySelector('#question-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Approved answers remain visible in the Admin status filter');
 
+assert.equal(window.document.querySelector('#overview-submission-count').textContent, '১', 'The dashboard reports pending reader writing');
+window.document.querySelector('[data-view="submissions"]').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#submissions-view').hidden, false, 'Admin can open reader-writing moderation');
+assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 1, 'Pending reader writing appears in Admin only');
+assert.equal(window.document.querySelector('#submission-pending-count').textContent, '১', 'The sidebar shows pending reader-writing count');
+let submissionCard = window.document.querySelector('.submission-review-card');
+assert.match(submissionCard.querySelector('.feedback-private-meta').textContent, /reader\.private@example\.org/);
+assert.match(submissionCard.querySelector('.feedback-privacy-note').textContent, /কখনো public API/);
+assert.equal(submissionCard.querySelector('.feedback-message').textContent, feedbackSubmission.excerpt, 'Admin sees the submission excerpt as literal text');
+assert.equal(submissionCard.querySelector('img'), null, 'Submitted text cannot inject Admin markup');
+const submissionPreview = submissionCard.querySelector('.submission-preview');
+submissionPreview.open = true;
+assert.equal(submissionPreview.querySelector('.submission-body').textContent, feedbackSubmission.body, 'Admin can expand a complete text-only preview');
+assert.equal(submissionCard.querySelector('.submission-sources').textContent, feedbackSubmission.sources, 'Admin can review submitted source notes');
+const reviewerFeedback = 'প্রতিটি দাবির পাশে নির্দিষ্ট উৎস যোগ করুন।';
+submissionCard.querySelector('.submission-reviewer-feedback').value = reviewerFeedback;
+[...submissionCard.querySelectorAll('button')].find((button) => button.textContent.includes('মতামত সংরক্ষণ')).click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const feedbackSaveCall = calls.find((call) => {
+  if (!call.url.endsWith('/api/feedback/submissions/moderate')) return false;
+  const body = JSON.parse(call.options.body);
+  return body.feedback === reviewerFeedback && !Object.hasOwn(body, 'status');
+});
+assert.equal(feedbackSaveCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'Saving writer feedback remains authenticated');
+assert.deepEqual(JSON.parse(feedbackSaveCall.options.body), { id: feedbackSubmission.id, feedback: reviewerFeedback });
+assert.match(window.document.querySelector('#submissions-status').textContent, /private নোট হিসেবে সংরক্ষিত/);
+submissionCard = window.document.querySelector('.submission-review-card');
+assert.equal(submissionCard.querySelector('.submission-reviewer-feedback').value, reviewerFeedback, 'Saved reviewer feedback persists in the Admin preview');
+assert.equal(submissionCard.querySelector('.feedback-actions a[href^="mailto:"]').textContent, 'ইমেইলে মতামত পাঠান ↗', 'Admin can open a prefilled writer-feedback email when contact is an email address');
+const submissionApprove = [...submissionCard.querySelectorAll('button')].find((button) => button.textContent.includes('অনুমোদন'));
+submissionApprove.click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const submissionModerationCall = calls.find((call) => {
+  if (!call.url.endsWith('/api/feedback/submissions/moderate')) return false;
+  return JSON.parse(call.options.body).status === 'approved';
+});
+assert.equal(submissionModerationCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'Reader-writing approval remains authenticated');
+assert.deepEqual(JSON.parse(submissionModerationCall.options.body), { id: feedbackSubmission.id, status: 'approved', feedback: reviewerFeedback });
+assert.match(window.document.querySelector('#submissions-status').textContent, /লেখকের দেওয়া নামসহ public পাতায় প্রকাশিত/);
+assert.equal(window.document.querySelector('#submission-pending-count').textContent, '০', 'Approving reader writing clears its pending badge');
+window.document.querySelector('#submission-filter').value = 'approved';
+window.document.querySelector('#submission-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 1, 'Approved reader writing is retained in its status filter');
+assert.equal(window.document.querySelector('.submission-review-card .submission-public-link').href, `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${feedbackSubmission.slug}`, 'Admin can open the published reader-writing page');
+window.document.querySelector('#submission-search').value = 'no-match';
+window.document.querySelector('#submission-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Reader-writing moderation supports searching');
+
 window.document.querySelector('[data-view="records"]').click();
 assert.equal(window.document.querySelectorAll('.record-card').length, 1);
 assert.equal(window.document.querySelector('.record-card h2').textContent, record.title);
@@ -251,12 +325,15 @@ assert.equal(window.document.querySelector('#admin-app').hidden, true);
 assert.equal(window.document.querySelector('#login-screen').hidden, false);
 assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 0, 'Logout clears private record details from the in-memory dashboard');
 assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-item').length, 0, 'Logout clears private drafts from the in-memory dashboard');
+assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Logout clears private reader-submission details from memory');
+assert.equal(window.document.querySelector('#submission-pending-count').textContent, '০', 'Logout clears the private submission badge');
 loginInput.value = 'wrong-after-logout';
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.equal(calls.at(-1).headers.get('X-Ead-Admin-Token'), encodeURIComponent('wrong-after-logout'), 'Logout forgets the prior password and requires a fresh login');
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
+assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
 const workerWindow = workerDom.window;
 workerWindow.matchMedia = () => ({ matches: true });
@@ -347,6 +424,6 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=5/, 'Admin UI styles use a fresh cache-busting version for feedback moderation');
-assert.match(html, /admin\.js\?v=7/, 'Feedback moderation uses a fresh admin-script cache version');
+assert.match(html, /admin\.css\?v=6/, 'Admin UI styles use a fresh cache-busting version for reader-writing moderation');
+assert.match(html, /admin\.js\?v=9/, 'Reader feedback moderation uses a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

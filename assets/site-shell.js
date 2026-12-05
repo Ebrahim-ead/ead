@@ -39,15 +39,31 @@
   /* ---- header, menu, progress, to-top ---- */
   function shell() {
     var nav = document.querySelector(".nav");
-    if (nav && !nav.querySelector('a[href$="answers.html"]')) {
-      var askLink = Array.prototype.find.call(nav.querySelectorAll("a[href]"), function (link) {
-        return /(?:^|\/)ask\.html(?:[?#].*)?$/.test(link.getAttribute("href") || "");
-      });
-      if (askLink) {
-        var answersLink = document.createElement("a");
+    if (nav) {
+      var navLinks = Array.prototype.slice.call(nav.querySelectorAll("a[href]"));
+      var findLink = function (file) {
+        return navLinks.find(function (link) {
+          return new RegExp("(?:^|/)" + file.replace(".", "\\.") + "(?:[?#].*)?$").test(link.getAttribute("href") || "");
+        }) || null;
+      };
+      var ownWritingLink = findLink("own-writing.html");
+      var submitWritingLink = findLink("submit-writing.html");
+      var askLink = findLink("ask.html");
+      if (!submitWritingLink) {
+        submitWritingLink = document.createElement("a");
+        submitWritingLink.href = "submit-writing.html";
+        submitWritingLink.textContent = "নিজের লেখা যুক্তকরণ";
+        var writingInsertionPoint = ownWritingLink || askLink;
+        if (writingInsertionPoint) nav.insertBefore(submitWritingLink, writingInsertionPoint.nextSibling);
+      }
+      var answersLink = findLink("answers.html");
+      if (!answersLink && askLink) {
+        answersLink = document.createElement("a");
         answersLink.href = "answers.html";
-        answersLink.textContent = "উত্তর";
+        answersLink.textContent = "প্রশ্নোত্তর";
         nav.insertBefore(answersLink, askLink.nextSibling);
+      } else if (answersLink) {
+        answersLink.textContent = "প্রশ্নোত্তর";
       }
     }
     var prog = document.querySelector(".prog");

@@ -44,7 +44,9 @@ export async function onRequestPost(context) {
     const saved = await saveAdminContent(context.env, { article, status, originalSlug });
     const contentUrl = `${SITE_BASE}own-writing.html?slug=${encodeURIComponent(article.slug)}`;
     const message = status === "published"
-      ? "প্রকাশিত হয়েছে—এখনই আপনার সাইটের নিজস্ব লেখার পাতায় দেখা যাবে।"
+      ? article.kind === "article"
+        ? "প্রকাশিত হয়েছে—প্রবন্ধটি প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হয়েছে।"
+        : "প্রকাশিত হয়েছে—সাধারণ তথ্যপাতাটি এখন পাঠকের জন্য উপলভ্য।"
       : "খসড়া সংরক্ষিত হয়েছে—প্রকাশ না করা পর্যন্ত এটি পাঠকেরা দেখতে পারবেন না।";
     return jsonResponse({
       ok: true,
