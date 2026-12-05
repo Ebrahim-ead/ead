@@ -14,7 +14,7 @@ const expectedUrl = 'https://embed.tawk.to/6b131585a00da33cffcaf91e/1k918o548';
 
 function htmlFiles(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'assets') continue;
+    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'assets' || entry.name === 'cloudflare-admin') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) htmlFiles(full, out);
     else if (entry.name.endsWith('.html') && !/^google[0-9a-f]+\.html$/i.test(entry.name)) out.push(full);

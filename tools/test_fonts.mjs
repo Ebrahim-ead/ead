@@ -51,7 +51,7 @@ console.log('\nবাইরের নির্ভরতা');
 /* সব পাতা — গ্রন্থ-পাতাও (grantho/*.html) ধরা পড়ুক */
 function allPages(dir = ROOT, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === 'node_modules' || e.name === '.git' || e.name === '_debug') continue;
+    if (e.name === 'node_modules' || e.name === '.git' || e.name === '_debug' || e.name === 'cloudflare-admin') continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) allPages(p, out);
     else if (e.name.endsWith('.html') && !/^google[0-9a-f]+\.html$/i.test(e.name)) out.push(path.relative(ROOT, p));
