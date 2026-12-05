@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - 'tools/**'
+      - 'cloudflare-admin/**'
       - 'assets/**'
       - 'grantho/**'
       - '*.html'            # প্রবন্ধ-পাতা যোগ/সম্পাদনা হলেও অডিট চলবে
@@ -23,6 +24,7 @@ on:
     branches: [main]
     paths:
       - 'tools/**'
+      - 'cloudflare-admin/**'
       - 'assets/**'
       - 'grantho/**'
       - '*.html'
@@ -62,6 +64,12 @@ jobs:
       - name: সাইট-অডিট
         run: |
           node tools/audit_site.mjs 2>&1 | tee /tmp/audit.txt
+
+      - name: অ্যাডমিন কনটেন্ট builder ও UI
+        run: |
+          node tools/test_admin_builder.mjs
+          node tools/test_admin_ui.mjs
+          node tools/test_admin_github.mjs
 
       # রিডার চালিয়ে দেখা: পাতার নিজের data-base থেকে ডেটা লোড করে অধ্যায়-তালিকা,
       # অধ্যায়-শিরোনাম ও প্রথম খণ্ডের পাঠ সেই গ্রন্থের চ্যাপ্টার-ফাইলের সাথে মেলে কি না।
