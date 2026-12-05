@@ -1,5 +1,6 @@
 import { verifyAdminPasswordRequest } from "../../_shared/admin-auth.mjs";
 import { saveAdminContent } from "../../_shared/content-store.mjs";
+import { recordAdminActivitySafely } from "../../_shared/activity-store.mjs";
 import { validateArticle } from "../../_shared/article.mjs";
 import { assertAdminOrigin, errorResponse, jsonResponse, methodNotAllowed } from "../../_shared/http.mjs";
 
@@ -44,6 +45,16 @@ export async function onRequestPost(context) {
     if (originalUpdatedAt !== null && typeof originalUpdatedAt !== "string") return errorResponse("সম্পাদনার ভিত্তি-সংস্করণ সঠিক নয়।", 400);
 
     const saved = await saveAdminContent(context.env, { article, status, originalSlug, originalUpdatedAt });
+    const action = saved.created
+      ? status === "published" ? "content.published" : "content.created"
+      : saved.previousStatus !== status
+        ? status === "published" ? "content.published" : "content.unpublished"
+        : "content.updated";
+    const activityLogged = await recordAdminActivitySafely(context.env, {
+      action,
+      entityType: "content",
+      entityKey: article.slug,
+    });
     const contentUrl = `${SITE_BASE}own-writing.html?slug=${encodeURIComponent(article.slug)}`;
     const message = status === "published"
       ? article.kind === "article"
@@ -53,6 +64,7 @@ export async function onRequestPost(context) {
     return jsonResponse({
       ok: true,
       record: saved.record,
+      activityLogged,
       ...(status === "published" ? { contentUrl } : {}),
       message,
     }, saved.created ? 201 : 200);

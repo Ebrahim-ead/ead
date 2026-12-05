@@ -32,11 +32,12 @@ chmod 700 "$BACKUP_DIR"
 umask 077
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 OUTPUT="$BACKUP_DIR/eadd1-$STAMP.sql"
+MANIFEST="$OUTPUT.manifest.json"
 
 cleanup_failed_export() {
   status=$?
   if (( status != 0 )); then
-    rm -f "$OUTPUT" "$OUTPUT.sha256"
+    rm -f "$OUTPUT" "$OUTPUT.sha256" "$MANIFEST"
   fi
 }
 trap cleanup_failed_export EXIT
@@ -53,5 +54,24 @@ chmod 600 "$OUTPUT"
   sha256sum "$(basename "$OUTPUT")" > "$(basename "$OUTPUT").sha256"
 )
 chmod 600 "$OUTPUT.sha256"
+BACKUP_HASH="$(sha256sum "$OUTPUT" | awk '{print $1}')"
+BACKUP_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+python3 - "$MANIFEST" "$EXPECTED_ID" "$(basename "$OUTPUT")" "$BACKUP_HASH" "$BACKUP_CREATED" <<'PY'
+import json
+import sys
+
+path, database_id, filename, digest, created_at = sys.argv[1:]
+with open(path, "w", encoding="utf-8") as manifest:
+    json.dump({
+        "database_name": "eadd1",
+        "database_id": database_id,
+        "backup_file": filename,
+        "sha256": digest,
+        "created_at": created_at,
+    }, manifest, ensure_ascii=False, sort_keys=True)
+    manifest.write("\n")
+PY
+chmod 600 "$MANIFEST"
 printf 'D1 backup created: %s\n' "$OUTPUT"
+printf 'SHA-256 manifest created: %s\n' "$MANIFEST"
 printf 'This export may contain private reader contact details; keep it outside Git and protect its storage.\n'

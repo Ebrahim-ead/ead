@@ -13,6 +13,8 @@ const env = {
   ADMIN_PASSWORD: password,
   ADMIN_ALLOWED_ORIGINS: origin,
   CONTENT_DB: db,
+  CONTENT_DB_EXPECTED_NAME: 'eadd1',
+  CONTENT_DB_EXPECTED_ID: 'd63b188d-43d4-406f-9473-b0413217b2b3',
   ASSETS: {
     async fetch(request) {
       assetRequests.push(new URL(request.url).pathname);
@@ -71,7 +73,15 @@ equal(recordsBefore.status, 200, 'Authenticated content-library reads use D1');
 equal((await recordsBefore.json()).records.length, 0, 'The initial D1 library is empty');
 const schemaHealth = await call('/api/content/health');
 equal(schemaHealth.status, 200, 'The Worker routes authenticated schema-health checks');
-equal((await schemaHealth.json()).status, 'ready', 'The Worker reports a complete D1 schema');
+const schemaData = await schemaHealth.json();
+equal(schemaData.status, 'ready', 'The Worker reports a complete D1 schema and matching configured database identity');
+equal(schemaData.schemaVersion, '0006', 'The health contract identifies the alias and activity-log migration');
+equal(schemaData.database.expectedId, 'd63b188d-43d4-406f-9473-b0413217b2b3', 'Health shows the expected non-secret D1 identifier for operator cross-checking');
+const activityRoute = await call('/api/content/activity');
+equal(activityRoute.status, 200, 'The Worker routes authenticated Admin activity requests');
+equal((await activityRoute.json()).events.length, 0, 'An empty Admin activity feed is returned as a valid list');
+const unauthenticatedActivity = await call('/api/content/activity', { token: null });
+equal(unauthenticatedActivity.status, 401, 'The Worker never exposes the Admin activity log anonymously');
 const unauthenticatedSchemaHealth = await call('/api/content/health', { token: null });
 equal(unauthenticatedSchemaHealth.status, 401, 'Worker schema health requires the admin password');
 const unsupportedHealthMethod = await call('/api/content/health', { method: 'POST' });
@@ -193,5 +203,10 @@ const migration = readFileSync(new URL('../cloudflare-admin/migrations/0001_admi
 ok(migration.includes('CREATE TABLE IF NOT EXISTS admin_content'), 'The D1 schema migration creates the EAD content table');
 ok(migration.includes('subtitle TEXT NOT NULL') && migration.includes('search_text TEXT NOT NULL'), 'The public feed can return compact card and search metadata');
 ok(migration.includes("CHECK (status IN ('draft', 'published'))"), 'The D1 schema prevents unsupported publication states');
+const activityMigration = readFileSync(new URL('../cloudflare-admin/migrations/0006_admin_activity_and_slug_aliases.sql', import.meta.url), 'utf8');
+ok(activityMigration.includes('CREATE TABLE IF NOT EXISTS admin_content_slug_aliases'), 'Migration 0006 adds public URL aliases for old slugs');
+ok(activityMigration.includes('CREATE TABLE IF NOT EXISTS admin_activity_log'), 'Migration 0006 adds an Admin activity log');
+ok(activityMigration.includes('LIMIT 1000'), 'The audit log retains only its latest 1000 events');
+ok(activityMigration.includes('entity_key TEXT NOT NULL') && !activityMigration.includes('article_json'), 'The audit log stores action identifiers rather than article bodies');
 
 console.log(`Admin Worker: ${checks} checks passed.`);

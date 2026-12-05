@@ -13,6 +13,19 @@ function database(env) {
   return env.CONTENT_DB;
 }
 
+async function hasSlugAliasTable(db) {
+  const table = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1")
+    .bind("admin_content_slug_aliases")
+    .first();
+  return table?.name === "admin_content_slug_aliases";
+}
+
+async function findSlugAlias(db, slug) {
+  return db.prepare("SELECT alias_slug, target_slug FROM admin_content_slug_aliases WHERE alias_slug = ? LIMIT 1")
+    .bind(slug)
+    .first();
+}
+
 function parseRecord(row) {
   let article;
   try {
@@ -73,11 +86,19 @@ export async function listPublishedContent(env) {
 }
 
 export async function getPublishedContent(env, slug) {
-  const row = await database(env)
+  const db = database(env);
+  const selectPublished = (value) => db
     .prepare(`SELECT slug, kind, title, category, excerpt, status, article_json, updated_at, published_at
       FROM ${TABLE} WHERE slug = ? AND status = 'published' LIMIT 1`)
-    .bind(slug)
+    .bind(value)
     .first();
+  let row = await selectPublished(slug);
+  if (!row && await hasSlugAliasTable(db)) {
+    const alias = await findSlugAlias(db, slug);
+    if (alias && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(alias.target_slug || "")) {
+      row = await selectPublished(alias.target_slug);
+    }
+  }
   return row ? parseRecord(row) : null;
 }
 
@@ -171,13 +192,17 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
 
   const db = database(env);
   const existing = originalSlug === null ? null : await db
-    .prepare(`SELECT slug, kind, created_at, published_at, updated_at FROM ${TABLE} WHERE slug = ? LIMIT 1`)
+    .prepare(`SELECT slug, kind, status, created_at, published_at, updated_at FROM ${TABLE} WHERE slug = ? LIMIT 1`)
     .bind(originalSlug)
     .first();
   const target = await db
     .prepare(`SELECT slug, kind FROM ${TABLE} WHERE slug = ? LIMIT 1`)
     .bind(article.slug)
     .first();
+  const aliasTableAvailable = await hasSlugAliasTable(db);
+  const targetAlias = aliasTableAvailable && article.slug !== originalSlug
+    ? await findSlugAlias(db, article.slug)
+    : null;
 
   if (originalSlug !== null && !existing) {
     const error = new Error("সম্পাদনার জন্য আগের কনটেন্টটি পাওয়া যায়নি; লাইব্রেরি রিফ্রেশ করে আবার চেষ্টা করুন।");
@@ -191,6 +216,11 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
   }
   if (target && target.slug !== originalSlug) {
     const error = new Error("এই slug-এ অন্য কনটেন্ট আছে; আলাদা slug বেছে নিন।");
+    error.status = 409;
+    throw error;
+  }
+  if (targetAlias) {
+    const error = new Error("এই slug আগে প্রকাশিত কনটেন্টের পুরোনো ঠিকানা। অন্য slug বেছে নিন।");
     error.status = 409;
     throw error;
   }
@@ -221,13 +251,30 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
 
   try {
     if (existing) {
-      const update = await db.prepare(`UPDATE ${TABLE} SET
+      const updateStatement = db.prepare(`UPDATE ${TABLE} SET
         slug = ?, kind = ?, title = ?, category = ?, subtitle = ?, excerpt = ?, search_text = ?,
         article_json = ?, status = ?, created_at = ?, updated_at = ?, published_at = ?
         WHERE slug = ? AND updated_at = ?`)
-        .bind(...values, originalSlug, existing.updated_at)
-        .run();
-      const changes = Number(update?.meta?.changes ?? update?.changes ?? 0);
+        .bind(...values, originalSlug, existing.updated_at);
+      let changes = 0;
+      if (aliasTableAvailable && article.slug !== originalSlug) {
+        if (typeof db.batch !== "function") throw new Error("D1 batch transaction is unavailable for a safe slug rename.");
+        const results = await db.batch([
+          updateStatement,
+          db.prepare(`UPDATE admin_content_slug_aliases SET target_slug = ?
+            WHERE target_slug = ? AND EXISTS (
+              SELECT 1 FROM ${TABLE} WHERE slug = ? AND updated_at = ?
+            )`).bind(article.slug, originalSlug, article.slug, now),
+          db.prepare(`INSERT INTO admin_content_slug_aliases (alias_slug, target_slug, created_at)
+            SELECT ?, ?, ? WHERE EXISTS (
+              SELECT 1 FROM ${TABLE} WHERE slug = ? AND updated_at = ?
+            )`).bind(originalSlug, article.slug, now, article.slug, now),
+        ]);
+        changes = Number(results?.[0]?.meta?.changes ?? results?.[0]?.changes ?? 0);
+      } else {
+        const update = await updateStatement.run();
+        changes = Number(update?.meta?.changes ?? update?.changes ?? 0);
+      }
       if (changes !== 1) {
         const error = new Error("এই কনটেন্টটি একই সময়ে বদলে গেছে। লাইব্রেরি হালনাগাদ করে সর্বশেষ সংস্করণ দেখুন; আপনার browser-এর অটো-সেভ অক্ষত আছে।");
         error.status = 409;
@@ -251,6 +298,8 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
 
   return {
     created: !existing,
+    previousStatus: existing?.status || null,
+    previousSlug: existing?.slug || null,
     record: {
       slug: article.slug,
       kind: article.kind,
@@ -291,10 +340,24 @@ export async function deleteAdminContent(env, slug) {
 
   // Match both the version and status observed above. A concurrent edit,
   // unpublish, or publish cannot be deleted from a stale Admin screen.
-  const result = await db
-    .prepare(`DELETE FROM ${TABLE} WHERE slug = ? AND status = ? AND updated_at = ?`)
-    .bind(slug, existing.status, existing.updated_at)
-    .run();
+  let result;
+  if (await hasSlugAliasTable(db)) {
+    if (typeof db.batch !== "function") throw new Error("D1 batch transaction is unavailable for a safe content delete.");
+    const results = await db.batch([
+      db.prepare(`DELETE FROM admin_content_slug_aliases
+        WHERE (target_slug = ? OR alias_slug = ?)
+          AND EXISTS (SELECT 1 FROM ${TABLE} WHERE slug = ? AND status = ? AND updated_at = ?)`)
+        .bind(slug, slug, slug, existing.status, existing.updated_at),
+      db.prepare(`DELETE FROM ${TABLE} WHERE slug = ? AND status = ? AND updated_at = ?`)
+        .bind(slug, existing.status, existing.updated_at),
+    ]);
+    result = results?.[1];
+  } else {
+    result = await db
+      .prepare(`DELETE FROM ${TABLE} WHERE slug = ? AND status = ? AND updated_at = ?`)
+      .bind(slug, existing.status, existing.updated_at)
+      .run();
+  }
   const changes = Number(result?.meta?.changes ?? result?.changes ?? 0);
   if (changes !== 1) {
     const error = new Error("কনটেন্টটির অবস্থা বা সংস্করণ বদলে গেছে; লাইব্রেরি হালনাগাদ করে আবার চেষ্টা করুন।");

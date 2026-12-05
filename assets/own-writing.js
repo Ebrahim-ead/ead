@@ -139,6 +139,10 @@
 
   function updateMeta(selector, attribute, name, value) {
     var meta = document.querySelector(selector);
+    if (!value) {
+      if (meta) meta.remove();
+      return;
+    }
     if (!meta) {
       meta = document.createElement('meta');
       if (attribute === 'property') meta.setAttribute('property', name);
@@ -148,7 +152,58 @@
     meta.setAttribute('content', value);
   }
 
-  function updatePageMeta(article, slug) {
+  function updateStructuredData(article, record, url) {
+    var script = document.getElementById('ead-schema');
+    var schema = { '@context': 'https://schema.org', '@graph': [] };
+    try {
+      var current = script ? JSON.parse(script.textContent) : null;
+      if (current && Array.isArray(current['@graph'])) schema = current;
+    } catch (error) {}
+    var graph = schema['@graph'];
+    var page = graph.find(function (node) { return node && node['@type'] === 'WebPage'; });
+    if (!page) {
+      page = { '@type': 'WebPage' };
+      graph.unshift(page);
+    }
+    page.name = article.title + ' — Ebrahim Ead';
+    page.description = article.excerpt || '';
+    page.url = url;
+    page.inLanguage = 'bn';
+    var breadcrumb = graph.find(function (node) { return node && node['@type'] === 'BreadcrumbList'; });
+    if (breadcrumb && Array.isArray(breadcrumb.itemListElement) && breadcrumb.itemListElement[1]) {
+      breadcrumb.itemListElement[1].name = page.name;
+      breadcrumb.itemListElement[1].item = url;
+    }
+    graph = graph.filter(function (node) { return !(node && node['@type'] === 'Article'); });
+    if (article.kind === 'article') {
+      var published = record.publishedAt && Number.isFinite(Date.parse(record.publishedAt)) ? new Date(record.publishedAt).toISOString() : '';
+      var modified = record.updatedAt && Number.isFinite(Date.parse(record.updatedAt)) ? new Date(record.updatedAt).toISOString() : '';
+      var authorName = record.readerSubmission ? article.authorName : 'Ebrahim Ead';
+      var articleNode = {
+        '@type': 'Article',
+        '@id': url + '#article',
+        headline: article.title,
+        description: article.excerpt || '',
+        articleSection: article.category || '',
+        inLanguage: 'bn',
+        mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+        author: { '@type': 'Person', name: authorName || 'পাঠক' },
+      };
+      if (published) articleNode.datePublished = published;
+      if (modified) articleNode.dateModified = modified;
+      graph.push(articleNode);
+    }
+    schema['@graph'] = graph;
+    if (!script) {
+      script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.id = 'ead-schema';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(schema).replace(/</g, '\\u003c');
+  }
+
+  function updatePageMeta(article, record, slug) {
     var title = article.title + ' — Ebrahim Ead';
     var url = articleHref(slug);
     document.title = title;
@@ -157,6 +212,8 @@
     updateMeta('meta[property="og:description"]', 'property', 'og:description', article.excerpt);
     updateMeta('meta[property="og:url"]', 'property', 'og:url', url);
     updateMeta('meta[property="og:type"]', 'property', 'og:type', article.kind === 'article' ? 'article' : 'website');
+    updateMeta('meta[property="article:published_time"]', 'property', 'article:published_time', article.kind === 'article' ? record.publishedAt : '');
+    updateMeta('meta[property="article:modified_time"]', 'property', 'article:modified_time', article.kind === 'article' ? record.updatedAt : '');
     updateMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
     updateMeta('meta[name="twitter:description"]', 'name', 'twitter:description', article.excerpt);
     var canonical = document.querySelector('link[rel="canonical"]');
@@ -166,6 +223,7 @@
       document.head.appendChild(canonical);
     }
     canonical.href = url;
+    updateStructuredData(article, record, url);
   }
 
   function appendTextBlocks(target, value) {
@@ -194,7 +252,7 @@
   function buildReader(record) {
     var article = recordArticle(record);
     if (!article) throw new Error('প্রকাশিত লেখার তথ্য সঠিক নয়।');
-    updatePageMeta(article, record.slug);
+    updatePageMeta(article, record, record.slug);
 
     var hero = element('section', 'article-heading');
     var heroWrap = element('div', 'wrap');
@@ -312,17 +370,29 @@
     var showingArticle = Boolean(articleRoot && ownWritingSlug);
     var isReaderSubmission = /^reader-[a-f0-9]{32}$/.test(ownWritingSlug);
     if (showingArticle && listingPage) listingPage.hidden = true;
-    if (showingArticle && (!SLUG_RE.test(ownWritingSlug) || (ownWritingSlug.indexOf('reader-') === 0 && !isReaderSubmission))) {
+    if (showingArticle && !SLUG_RE.test(ownWritingSlug)) {
       articleRoot.textContent = 'এই লেখার ঠিকানাটি সঠিক নয়।';
       articleRoot.hidden = false;
       return;
     }
     try {
       if (showingArticle) {
-        var record = isReaderSubmission
-          ? await fetchReaderSubmission(ownWritingSlug)
-          : (await fetchContent(ownWritingSlug)).record;
+        var record;
+        if (isReaderSubmission) {
+          try {
+            record = await fetchReaderSubmission(ownWritingSlug);
+          } catch (error) {
+            if (error.status !== 404) throw error;
+            record = (await fetchContent(ownWritingSlug)).record;
+          }
+        } else {
+          record = (await fetchContent(ownWritingSlug)).record;
+        }
         if (!recordArticle(record)) throw new Error('প্রকাশিত লেখাটি পাওয়া যায়নি।');
+        if (!record.readerSubmission && record.slug !== ownWritingSlug) {
+          ownWritingSlug = record.slug;
+          window.history.replaceState(window.history.state, '', window.location.pathname + '?slug=' + encodeURIComponent(record.slug));
+        }
         buildReader(record);
         return;
       }

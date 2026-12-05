@@ -1,4 +1,5 @@
 import { dismissSiteSuggestion } from "../../../_shared/feedback-store.mjs";
+import { recordAdminActivitySafely } from "../../../_shared/activity-store.mjs";
 import { validateSuggestionDismissal } from "../../../_shared/feedback-validation.mjs";
 import { readJsonObject } from "../../../_shared/request-json.mjs";
 import { assertAdminOrigin, errorResponse, jsonResponse, methodNotAllowed } from "../../../_shared/http.mjs";
@@ -12,7 +13,12 @@ export async function onRequestPost(context) {
       label: "পরামর্শ বাতিলের অনুরোধ",
     }));
     const suggestion = await dismissSiteSuggestion(context.env, input);
-    return jsonResponse({ ok: true, suggestion });
+    const activityLogged = await recordAdminActivitySafely(context.env, {
+      action: "suggestion.dismissed",
+      entityType: "suggestion",
+      entityKey: suggestion.id,
+    });
+    return jsonResponse({ ok: true, suggestion, activityLogged });
   } catch (error) {
     const status = Number.isInteger(error.status) ? error.status : 502;
     return errorResponse(error.message || "পরামর্শটি বাতিল করা যায়নি।", status);

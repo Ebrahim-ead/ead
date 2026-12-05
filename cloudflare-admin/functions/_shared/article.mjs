@@ -35,7 +35,7 @@ export function validateArticle(input) {
   if (!kind) throw new Error("ধরন article অথবা page হতে হবে।");
 
   const slug = text(input.slug, "Slug", { required: true, max: 64 }).toLowerCase();
-  if (!SLUG_RE.test(slug) || RESERVED_SLUGS.has(slug)) {
+  if (!SLUG_RE.test(slug) || RESERVED_SLUGS.has(slug) || /^reader-[a-f0-9]{32}$/.test(slug)) {
     throw new Error("Slug ইংরেজি ছোট হাতের অক্ষর ও hyphen দিয়ে লিখুন; যেমন: new-article।");
   }
 

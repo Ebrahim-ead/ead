@@ -1,4 +1,5 @@
 import { moderateReaderSubmission } from "../../../_shared/submission-store.mjs";
+import { recordAdminActivitySafely } from "../../../_shared/activity-store.mjs";
 import { validateModerationInput } from "../../../_shared/feedback-validation.mjs";
 import { readJsonObject } from "../../../_shared/request-json.mjs";
 import { assertAdminOrigin, errorResponse, jsonResponse, methodNotAllowed } from "../../../_shared/http.mjs";
@@ -12,7 +13,12 @@ export async function onRequestPost(context) {
       label: "লেখা moderation অনুরোধ",
     }), { submission: true });
     const result = await moderateReaderSubmission(context.env, input);
-    return jsonResponse({ ok: true, submission: result });
+    const activityLogged = await recordAdminActivitySafely(context.env, {
+      action: input.status === undefined ? "submission.reviewed" : `submission.${result.status}`,
+      entityType: "submission",
+      entityKey: result.id,
+    });
+    return jsonResponse({ ok: true, submission: result, activityLogged });
   } catch (error) {
     const status = Number.isInteger(error.status) ? error.status : 502;
     return errorResponse(error.message || "লেখাটির অবস্থা বদলানো যায়নি।", status);

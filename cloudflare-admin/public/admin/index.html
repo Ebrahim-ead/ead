@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="admin.css?v=12">
+  <link rel="stylesheet" href="admin.css?v=13">
   <link rel="stylesheet" href="login.css?v=3">
-  <script src="admin.js?v=15" defer></script>
+  <script src="admin.js?v=16" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -63,6 +63,7 @@
         <button class="nav-link" type="button" data-view="questions"><span class="nav-icon" aria-hidden="true">?</span><span>প্রশ্নোত্তর</span><span class="nav-count" id="question-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="submissions"><span class="nav-icon" aria-hidden="true">✎</span><span>পাঠকের লেখা</span><span class="nav-count" id="submission-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="suggestions"><span class="nav-icon" aria-hidden="true">✧</span><span>পরামর্শ ইনবক্স</span><span class="nav-count" id="suggestion-pending-count">০</span></button>
+        <button class="nav-link" type="button" data-view="activity"><span class="nav-icon" aria-hidden="true">◷</span><span>কার্যকলাপের লগ</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
       <section class="workflow-card" aria-labelledby="workflow-title">
@@ -226,7 +227,7 @@
                   </label>
                   <label class="field">পাতার URL slug <span class="required-mark">*</span>
                     <div class="slug-input"><span>…/own-writing.html?slug=</span><input name="slug" type="text" maxlength="64" minlength="1" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="new-topic" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
-                    <small>ইংরেজি ছোট হাতের অক্ষর ও hyphen। slug বদলালে আগের শেয়ার করা লিংক আর কাজ করবে না।</small>
+                    <small>ইংরেজি ছোট হাতের অক্ষর ও hyphen। slug বদলালে আগের লিংক নতুন ঠিকানায় নিয়ে যাবে।</small>
                   </label>
                   <label class="field">বিভাগ <span class="required-mark">*</span>
                     <select name="category" required>
@@ -301,7 +302,7 @@
                   <li>তথ্য ও উদ্ধৃতির মূল উৎস যাচাই করুন।</li>
                   <li>মতামত ও প্রতিষ্ঠিত তথ্য আলাদা করে লিখুন।</li>
                   <li>Slug, বানান ও তথ্যসূত্র আবার পড়ুন।</li>
-                  <li>PR-এর Site Tests সফল হলে merge করুন।</li>
+                  <li>প্রকাশের পর reader URL, তথ্যসূত্র ও slug alias পরীক্ষা করুন।</li>
                 </ul>
               </section>
             </aside>
@@ -422,6 +423,21 @@
           <p class="feedback-status" id="suggestions-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="suggestions-list" aria-live="polite"></div>
           <div class="empty-state" id="suggestions-empty" hidden><span class="empty-icon" aria-hidden="true">✧</span><h2>এই তালিকায় কোনো পরামর্শ নেই</h2><p>অন্য অবস্থা বেছে নিন বা নতুন বার্তা এলে তালিকা হালনাগাদ করুন।</p></div>
+        </section>
+
+        <section class="view-panel activity-view" id="activity-view" aria-labelledby="activity-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> নিরাপদ পরিবর্তন-রেকর্ড</p>
+              <h1 id="activity-title">অ্যাডমিন <span>কার্যকলাপ</span></h1>
+              <p class="page-lede">প্রকাশনা, সম্পাদনা, মুছে ফেলা ও পাঠক-প্রতিক্রিয়া moderation-এর সাম্প্রতিক কাজ দেখুন।</p>
+            </div>
+            <button class="button button-outline" id="activity-refresh" type="button">তালিকা হালনাগাদ</button>
+          </div>
+          <p class="activity-privacy-note" role="note">এখানে কেবল কাজের ধরন, সময় ও slug/রেকর্ড-আইডি রাখা হয়—লেখার বিষয়বস্তু বা পাঠকের যোগাযোগের তথ্য নয়। শেয়ার করা Admin password ব্যবহৃত হয়, তাই নির্দিষ্ট ব্যক্তির নাম আলাদা করে শনাক্ত করা যায় না। সর্বশেষ ১,০০০টি event রাখা হয়।</p>
+          <p class="feedback-status" id="activity-status" role="status" aria-live="polite">কার্যকলাপ লোড করতে “তালিকা হালনাগাদ” চাপুন।</p>
+          <ol class="activity-list" id="activity-list" aria-live="polite"></ol>
+          <div class="empty-state" id="activity-empty" hidden><span class="empty-icon" aria-hidden="true">◷</span><h2>এখনো কোনো কার্যকলাপ নেই</h2><p>নতুন লেখা সংরক্ষণ বা moderation হলে এখানে দেখাবে।</p></div>
         </section>
       </main>
 

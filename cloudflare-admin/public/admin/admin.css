@@ -1057,3 +1057,39 @@ body { background-image: radial-gradient(ellipse at 83% 0, rgba(31, 83, 73, .14)
   .bulk-actions .button, .version-item-actions .button { min-height: 48px; }
   .editor-tool-actions .button { min-height: 44px; }
 }
+
+.activity-privacy-note {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #38515a;
+  border-radius: 10px;
+  color: #b2c2c5;
+  background: #0d1b24;
+  font-size: 10px;
+  line-height: 1.8;
+}
+.activity-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.activity-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid #2b414b;
+  border-radius: 10px;
+  background: #0a1820;
+}
+.activity-item-main { display: grid; gap: 3px; min-width: 0; }
+.activity-item-title { color: #deebe4; font-size: 11px; font-weight: 700; }
+.activity-item-entity { color: #a8bbc0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; overflow-wrap: anywhere; }
+.activity-item-actor { color: #93a8ad; font-size: 9px; }
+.activity-item time { color: #a3b4b8; font-size: 9px; text-align: right; white-space: nowrap; }
+#activity-status[data-tone="error"] { color: #ffaaa1; }
+#activity-status[data-tone="warning"] { color: #f0d492; }
+#activity-status[data-tone="success"] { color: #9be2b2; }
+#activity-status[data-tone="info"] { color: #b0c1c5; }
+@media (max-width: 600px) {
+  .activity-item { grid-template-columns: minmax(0, 1fr); }
+  .activity-item time { text-align: left; }
+}

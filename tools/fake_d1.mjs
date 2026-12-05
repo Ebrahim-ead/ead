@@ -10,13 +10,46 @@ export class FakeD1 {
     this.submissions = new Map();
     this.suggestions = new Map();
     this.versions = new Map();
+    this.aliases = new Map();
+    this.activities = [];
     this.nextVersionId = 1;
-    this.schemaTables = new Set(['admin_content', 'article_comments', 'reader_questions', 'reader_submissions', 'site_suggestions', 'admin_content_versions']);
-    this.schemaTriggers = new Set(['admin_content_versions_after_update', 'admin_content_versions_after_delete']);
+    this.nextActivityId = 1;
+    this.schemaTables = new Set([
+      'admin_content', 'article_comments', 'reader_questions', 'reader_submissions', 'site_suggestions',
+      'admin_content_versions', 'admin_content_slug_aliases', 'admin_activity_log',
+    ]);
+    this.schemaTriggers = new Set([
+      'admin_content_versions_after_update', 'admin_content_versions_after_delete',
+      'admin_activity_log_retain_latest_1000',
+    ]);
   }
 
   prepare(sql) {
     return new FakeStatement(this, sql);
+  }
+
+  async batch(statements) {
+    const snapshot = {
+      rows: clone([...this.rows.entries()]),
+      versions: clone([...this.versions.entries()]),
+      aliases: clone([...this.aliases.entries()]),
+      activities: clone(this.activities),
+      nextVersionId: this.nextVersionId,
+      nextActivityId: this.nextActivityId,
+    };
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    } catch (error) {
+      this.rows = new Map(snapshot.rows || []);
+      this.versions = new Map(snapshot.versions || []);
+      this.aliases = new Map(snapshot.aliases || []);
+      this.activities = snapshot.activities || [];
+      this.nextVersionId = snapshot.nextVersionId;
+      this.nextActivityId = snapshot.nextActivityId;
+      throw error;
+    }
   }
 }
 
@@ -34,6 +67,20 @@ class FakeStatement {
 
   async first() {
     if (!this.sql.startsWith('SELECT')) throw new Error(`Unexpected first() query: ${this.sql}`);
+    if (this.sql.includes('FROM sqlite_master')) {
+      const name = this.values[0];
+      return this.database.schemaTables.has(name) ? { name } : null;
+    }
+    if (this.sql.includes('FROM admin_content_slug_aliases')) {
+      if (!this.database.schemaTables.has('admin_content_slug_aliases')) throw new Error('no such table: admin_content_slug_aliases');
+      const [aliasSlug] = this.values;
+      return clone(this.database.aliases.get(aliasSlug) || null);
+    }
+    if (this.sql.includes('FROM admin_activity_log')) {
+      if (!this.database.schemaTables.has('admin_activity_log')) throw new Error('no such table: admin_activity_log');
+      const [id] = this.values;
+      return clone(this.database.activities.find((row) => row.id === Number(id)) || null);
+    }
     if (this.sql.includes('FROM admin_content_versions')) {
       const [slug, id] = this.values;
       const row = [...this.database.versions.values()].find((version) => version.slug === slug && version.id === Number(id));
@@ -58,6 +105,7 @@ class FakeStatement {
     const row = this.database.rows.get(slug);
     if (!row || (this.sql.includes("status = 'published'") && row.status !== 'published')) return null;
     if (this.sql.includes('article_json')) return clone(row);
+    if (this.sql.includes('created_at') && this.sql.includes('kind') && this.sql.includes('status')) return clone(row);
     if (this.sql.includes('status')) return clone({
       slug: row.slug,
       status: row.status,
@@ -79,6 +127,18 @@ class FakeStatement {
       const tables = [...this.database.schemaTables].map((name) => ({ type: 'table', name }));
       const triggers = [...this.database.schemaTriggers].map((name) => ({ type: 'trigger', name }));
       return { results: [...tables, ...triggers] };
+    }
+    if (this.sql.includes('FROM admin_activity_log')) {
+      if (!this.database.schemaTables.has('admin_activity_log')) throw new Error('no such table: admin_activity_log');
+      const limit = Number(this.values[0]) || 50;
+      return { results: [...this.database.activities]
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)
+        .slice(0, limit)
+        .map(clone) };
+    }
+    if (this.sql.includes('FROM admin_content_slug_aliases')) {
+      if (!this.database.schemaTables.has('admin_content_slug_aliases')) throw new Error('no such table: admin_content_slug_aliases');
+      return { results: [...this.database.aliases.values()].map(clone) };
     }
     if (this.sql.includes('FROM admin_content_versions')) return this.allVersions();
     if (this.sql.includes('FROM article_comments')) return this.allFeedback(this.database.comments, 'article_comments');
@@ -184,6 +244,54 @@ class FakeStatement {
   }
 
   async run() {
+    if (this.sql.startsWith('UPDATE admin_content_slug_aliases SET target_slug = ?')) {
+      if (!this.database.schemaTables.has('admin_content_slug_aliases')) throw new Error('no such table: admin_content_slug_aliases');
+      const [targetSlug, oldTargetSlug, guardSlug, expectedUpdatedAt] = this.values;
+      const guardedRecord = this.database.rows.get(guardSlug);
+      if (!guardedRecord || guardedRecord.updated_at !== expectedUpdatedAt) return { success: true, meta: { changes: 0 } };
+      let changes = 0;
+      for (const [aliasSlug, alias] of this.database.aliases) {
+        if (alias.target_slug === oldTargetSlug) {
+          this.database.aliases.set(aliasSlug, { ...alias, target_slug: targetSlug });
+          changes++;
+        }
+      }
+      return { success: true, meta: { changes } };
+    }
+    if (this.sql.startsWith('INSERT INTO admin_content_slug_aliases')) {
+      if (!this.database.schemaTables.has('admin_content_slug_aliases')) throw new Error('no such table: admin_content_slug_aliases');
+      const [aliasSlug, targetSlug, createdAt, guardSlug, expectedUpdatedAt] = this.values;
+      const guardedRecord = this.database.rows.get(guardSlug);
+      if (!guardedRecord || guardedRecord.updated_at !== expectedUpdatedAt) return { success: true, meta: { changes: 0 } };
+      if (this.database.aliases.has(aliasSlug)) throw new Error('UNIQUE constraint failed: admin_content_slug_aliases.alias_slug');
+      this.database.aliases.set(aliasSlug, { alias_slug: aliasSlug, target_slug: targetSlug, created_at: createdAt });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith('DELETE FROM admin_content_slug_aliases')) {
+      if (!this.database.schemaTables.has('admin_content_slug_aliases')) throw new Error('no such table: admin_content_slug_aliases');
+      const [slug, aliasSlug, guardSlug, expectedStatus, expectedUpdatedAt] = this.values;
+      const guardedRecord = this.database.rows.get(guardSlug);
+      if (!guardedRecord || guardedRecord.status !== expectedStatus || guardedRecord.updated_at !== expectedUpdatedAt) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      let changes = 0;
+      for (const [key, alias] of this.database.aliases) {
+        if (alias.target_slug === slug || key === aliasSlug) {
+          this.database.aliases.delete(key);
+          changes++;
+        }
+      }
+      return { success: true, meta: { changes } };
+    }
+    if (this.sql.startsWith('INSERT INTO admin_activity_log')) {
+      if (!this.database.schemaTables.has('admin_activity_log')) throw new Error('no such table: admin_activity_log');
+      const [action, entity_type, entity_key, created_at] = this.values;
+      const id = this.database.nextActivityId++;
+      this.database.activities.push({ id, action, entity_type, entity_key, actor: 'admin', created_at });
+      this.database.activities.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+      this.database.activities = this.database.activities.slice(0, 1000);
+      return { success: true, meta: { changes: 1 } };
+    }
     if (this.sql.startsWith('INSERT INTO admin_content')) {
       const [slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at] = this.values;
       if (this.database.rows.has(slug)) throw new Error('UNIQUE constraint failed: admin_content.slug');

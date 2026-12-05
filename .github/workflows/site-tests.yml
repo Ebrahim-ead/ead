@@ -18,6 +18,7 @@ on:
       - 'sw.js'
       - 'manifest.json'
       - '.github/workflows/site-tests.yml'
+      - '.github/workflows/update-d1-sitemap.yml'
       - 'wrangler.toml'
     # ci-diagnostics/ ইচ্ছে করেই বাদ — ব্যর্থতার ডায়াগনস্টিক সেখানে প্রকাশ হয়,
     # তাই সেটি ট্রিগারে থাকলে নিজেরই আবার রান হতো (লুপ)।
@@ -32,6 +33,7 @@ on:
       - 'sw.js'
       - 'manifest.json'
       - '.github/workflows/site-tests.yml'
+      - '.github/workflows/update-d1-sitemap.yml'
       - 'wrangler.toml'
   workflow_dispatch:
 
@@ -73,6 +75,7 @@ jobs:
           node tools/test_admin_auth.mjs
           node tools/test_admin_content.mjs
           node --disable-warning=ExperimentalWarning tools/test_admin_content_versions.mjs
+          node --disable-warning=ExperimentalWarning tools/test_admin_slug_aliases.mjs
           node tools/test_admin_worker.mjs
           node tools/test_admin_ui.mjs
           node tools/test_feedback.mjs
@@ -80,6 +83,9 @@ jobs:
           node tools/test_suggestions.mjs
           node tools/test_suggestions_ui.mjs
           node tools/test_own_writing.mjs
+          node tools/test_own_writing_browser.mjs
+          node --disable-warning=ExperimentalWarning tools/test_d1_backup.mjs
+          python3 -m unittest tools/test_d1_sitemap.py
 
       # রিডার চালিয়ে দেখা: পাতার নিজের data-base থেকে ডেটা লোড করে অধ্যায়-তালিকা,
       # অধ্যায়-শিরোনাম ও প্রথম খণ্ডের পাঠ সেই গ্রন্থের চ্যাপ্টার-ফাইলের সাথে মেলে কি না।
