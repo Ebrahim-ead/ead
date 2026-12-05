@@ -66,7 +66,7 @@ console.log('\nপাতা-সংযোগ');
 const pages = [];
 (function walkHtml(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-    if (e.name === 'node_modules' || e.name === '.git' || e.name === '_debug') continue;
+    if (e.name === 'node_modules' || e.name === '.git' || e.name === '_debug' || e.name === 'cloudflare-admin') continue;
     const fp = path.join(d, e.name);
     if (e.isDirectory()) walkHtml(fp);
     else if (e.name.endsWith('.html') && e.name !== 'atheism-2.html' && !/^google[0-9a-f]+\.html$/i.test(e.name)) {
@@ -105,7 +105,7 @@ console.log('\nসোশ্যাল (Threads)');
   const all = [];
   (function walk(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      if (e.name === 'node_modules' || e.name === '.git' || e.name === '_debug') continue;
+      if (e.name === 'node_modules' || e.name === '.git' || e.name === '_debug' || e.name === 'cloudflare-admin') continue;
       const fp = path.join(d, e.name);
       if (e.isDirectory()) walk(fp);
       else if (e.name.endsWith('.html') && !/^google[0-9a-f]+\.html$/i.test(e.name)) all.push(fp);

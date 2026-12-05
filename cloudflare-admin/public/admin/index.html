@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="/admin/admin.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="অ্যাডমিন নেভিগেশন">
+      <a class="brand" href="/admin/" aria-label="Ebrahim Ead অ্যাডমিন হোম">
+        <span class="brand-mark" aria-hidden="true">E</span>
+        <span class="brand-copy"><strong>Ebrahim Ead</strong><small>কনটেন্ট স্টুডিও</small></span>
+      </a>
+      <div class="side-label">কাজ</div>
+      <nav class="side-nav">
+        <button class="nav-link is-active" type="button" data-view="editor"><span class="nav-icon" aria-hidden="true">＋</span><span>নতুন কনটেন্ট</span></button>
+        <button class="nav-link" type="button" data-view="records"><span class="nav-icon" aria-hidden="true">▤</span><span>আমার কনটেন্ট</span><span class="nav-count" id="record-count">০</span></button>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <section class="workflow-card" aria-labelledby="workflow-title">
+        <span class="workflow-icon" aria-hidden="true">↗</span>
+        <h2 id="workflow-title">প্রকাশের ধাপ</h2>
+        <ol>
+          <li><span>১</span> এখানে প্রস্তাব লিখুন</li>
+          <li><span>২</span> GitHub PR পর্যালোচনা করুন</li>
+          <li><span>৩</span> Merge হলে GitHub Pages-এ প্রকাশ</li>
+        </ol>
+      </section>
+      <p class="sidebar-foot">সাইটের প্রকাশিত ফাইল অপরিবর্তিত থাকবে—পর্যালোচনা ছাড়া কিছুই লাইভ হবে না।</p>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>ওয়েবসাইট</span><span aria-hidden="true">/</span><strong>অ্যাডমিন</strong></div>
+        <div class="account-area">
+          <span class="secure-indicator"><i aria-hidden="true"></i> নিরাপদ সংযোগ</span>
+          <span class="account-avatar" id="account-avatar" aria-hidden="true">E</span>
+          <span class="account-email" id="account-email">যাচাই হচ্ছে…</span>
+          <a class="logout-link" href="/cdn-cgi/access/logout" aria-label="অ্যাডমিন থেকে লগ আউট">লগ আউট</a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="view-panel" id="editor-view" aria-labelledby="editor-title">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> কনটেন্ট ওয়ার্কস্পেস</p>
+              <h1 id="editor-title">নতুন কনটেন্ট <span>তৈরি করুন</span></h1>
+              <p class="page-lede">বাংলায় লিখুন, তথ্যসূত্র যোগ করুন, তারপর GitHub-এ review-এর জন্য প্রস্তাব পাঠান।</p>
+            </div>
+            <a class="site-link" href="https://ebrahim-ead.github.io/ead/" target="_blank" rel="noopener noreferrer">প্রকাশিত সাইট <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <div class="notice-bar" role="note">
+            <span class="notice-icon" aria-hidden="true">i</span>
+            <p><strong>এখানে Save করলে সরাসরি প্রকাশ হয় না।</strong> একটি Pull Request তৈরি হবে; review ও merge-এর পরেই GitHub Pages-এ পরিবর্তন দেখা যাবে।</p>
+          </div>
+
+          <div class="editor-grid">
+            <form class="editor-form" id="content-form" novalidate>
+              <section class="form-card" aria-labelledby="kind-title">
+                <div class="card-heading"><div><span class="step-index">01</span><div><h2 id="kind-title">কনটেন্টের ধরন</h2><p>প্রবন্ধ তালিকা ও সাধারণ তথ্যপাতার মধ্যে বেছে নিন।</p></div></div></div>
+                <div class="kind-switch" role="group" aria-label="কনটেন্টের ধরন">
+                  <button class="kind-option is-selected" type="button" data-kind="article" aria-pressed="true"><span class="kind-icon" aria-hidden="true">¶</span><span><strong>প্রবন্ধ</strong><small>প্রবন্ধ সংকলনে দেখাবে</small></span><span class="radio-dot" aria-hidden="true"></span></button>
+                  <button class="kind-option" type="button" data-kind="page" aria-pressed="false"><span class="kind-icon page-icon" aria-hidden="true">▱</span><span><strong>সাধারণ পৃষ্ঠা</strong><small>স্বতন্ত্র তথ্যপাতা</small></span><span class="radio-dot" aria-hidden="true"></span></button>
+                </div>
+                <p class="kind-hint" id="kind-hint">প্রবন্ধটি প্রবন্ধ তালিকায় যুক্ত হবে।</p>
+              </section>
+
+              <section class="form-card" aria-labelledby="identity-title">
+                <div class="card-heading"><div><span class="step-index">02</span><div><h2 id="identity-title">পরিচিতি ও সার্চ</h2><p>শিরোনাম, ঠিকানা ও সংক্ষিপ্ত পরিচিতি লিখুন।</p></div></div></div>
+                <div class="field-grid two-col">
+                  <label class="field field-wide">প্রবন্ধ/পাতার শিরোনাম <span class="required-mark">*</span>
+                    <input name="title" type="text" maxlength="180" required placeholder="যেমন: একটি নতুন বিষয়ের পরিচিতি" autocomplete="off">
+                    <small>সাইটে বড় শিরোনাম হিসেবে দেখাবে।</small>
+                  </label>
+                  <label class="field">পাতার URL slug <span class="required-mark">*</span>
+                    <div class="slug-input"><span>…/ead/</span><input name="slug" type="text" maxlength="64" minlength="1" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="new-topic" autocomplete="off" autocapitalize="none" spellcheck="false"><span>.html</span></div>
+                    <small>ইংরেজি ছোট হাতের অক্ষর ও hyphen; পরে বদলালে পুরোনো URL বদলাবে।</small>
+                  </label>
+                  <label class="field">বিভাগ <span class="required-mark">*</span>
+                    <select name="category" required>
+                      <option value="দর্শন">দর্শন</option>
+                      <option value="ইতিহাস">ইতিহাস</option>
+                      <option value="বিজ্ঞান">বিজ্ঞান</option>
+                      <option value="তুলনামূলক ধর্মতত্ত্ব">তুলনামূলক ধর্মতত্ত্ব</option>
+                      <option value="ধর্মগ্রন্থ ও বিজ্ঞান">ধর্মগ্রন্থ ও বিজ্ঞান</option>
+                      <option value="ইসলামের ইতিহাস">ইসলামের ইতিহাস</option>
+                      <option value="অন্যান্য">অন্যান্য</option>
+                    </select>
+                    <small>প্রবন্ধের কার্ড ও পাতার পরিচিতিতে দেখাবে।</small>
+                  </label>
+                  <label class="field field-wide">উপশিরোনাম
+                    <input name="subtitle" type="text" maxlength="220" placeholder="শিরোনামের নিচে ঐচ্ছিক সংক্ষিপ্ত লাইন">
+                  </label>
+                  <label class="field field-wide">সার্চ ও SEO-র সংক্ষিপ্ত পরিচিতি <span class="required-mark">*</span>
+                    <textarea name="excerpt" rows="3" maxlength="280" required placeholder="পাঠক এই লেখা থেকে কী জানতে পারবেন? (সর্বোচ্চ ২৮০ অক্ষর)"></textarea>
+                    <small class="field-foot"><span>সংক্ষিপ্ত, নির্ভুল ও তথ্যভিত্তিক রাখুন।</span><span data-count-for="excerpt">০ / ২৮০</span></small>
+                  </label>
+                </div>
+              </section>
+
+              <section class="form-card" aria-labelledby="body-title">
+                <div class="card-heading"><div><span class="step-index">03</span><div><h2 id="body-title">মূল লেখা</h2><p>পাঠযোগ্য অনুচ্ছেদ, স্পষ্ট শিরোনাম ও যাচাইযোগ্য দাবি ব্যবহার করুন।</p></div></div></div>
+                <label class="field">ভূমিকা <span class="required-mark">*</span>
+                  <textarea name="introduction" rows="7" maxlength="7000" required placeholder="বিষয়টির প্রেক্ষাপট, মূল প্রশ্ন ও লেখার পরিধি লিখুন। প্রতিটি নতুন অনুচ্ছেদের মাঝে একটি খালি লাইন দিন।"></textarea>
+                  <small>সাধারণ লেখা হিসেবে লিখুন—HTML বা code paste করার দরকার নেই।</small>
+                </label>
+                <div class="repeat-heading"><div><h3>অধ্যায় ও উপশিরোনাম</h3><p>প্রতিটি অধ্যায় আলাদা শিরোনাম ও লেখার অংশ।</p></div><button class="button button-outline button-small" id="add-section" type="button"><span aria-hidden="true">＋</span> অধ্যায় যোগ</button></div>
+                <div class="repeat-list" id="sections-list" aria-live="polite"></div>
+                <label class="field conclusion-field">উপসংহার <span class="optional-label">ঐচ্ছিক</span>
+                  <textarea name="conclusion" rows="4" maxlength="5000" placeholder="মূল আলোচনার সংক্ষিপ্ত সার বা সতর্ক উপসংহার"></textarea>
+                </label>
+              </section>
+
+              <section class="form-card" aria-labelledby="references-title">
+                <div class="card-heading"><div><span class="step-index">04</span><div><h2 id="references-title">তথ্যসূত্র</h2><p>প্রকাশিত উৎস দিন; প্রতিটি URL HTTPS হতে হবে।</p></div></div></div>
+                <div class="repeat-list references-list" id="references-list"></div>
+                <button class="button button-outline button-small" id="add-reference" type="button"><span aria-hidden="true">＋</span> তথ্যসূত্র যোগ</button>
+                <p class="reference-note"><span aria-hidden="true">↗</span> জমা দেওয়ার আগে মূল উৎস, অনুবাদ ও পৃষ্ঠা/অধ্যায় নম্বর নিজে যাচাই করুন।</p>
+              </section>
+
+              <div class="form-actions">
+                <p>এই পরিবর্তন GitHub-এ একটি পর্যালোচনাযোগ্য PR হিসেবে যাবে।</p>
+                <button class="button button-primary" id="submit-button" type="submit"><span class="submit-icon" aria-hidden="true">↗</span><span>Pull Request তৈরি করুন</span></button>
+              </div>
+              <div class="toast" id="form-message" role="status" aria-live="polite" hidden></div>
+            </form>
+
+            <aside class="editor-aside" aria-label="লেখার সহায়তা">
+              <section class="preview-card">
+                <div class="preview-top"><span class="preview-label"><i></i> লাইভ সারাংশ</span><span class="preview-type" id="preview-type">প্রবন্ধ</span></div>
+                <div class="preview-paper">
+                  <span class="preview-kicker" id="preview-category">দর্শন</span>
+                  <h2 id="preview-title">আপনার শিরোনাম এখানে</h2>
+                  <p class="preview-subtitle" id="preview-subtitle">উপশিরোনাম যোগ করলে এখানে দেখা যাবে।</p>
+                  <div class="preview-divider"></div>
+                  <p class="preview-excerpt" id="preview-excerpt">সংক্ষিপ্ত পরিচিতি যোগ করলে এখানে দেখাবে।</p>
+                  <div class="preview-meta"><span>EBRAHIM EAD</span><span id="preview-sections">১টি অধ্যায়</span></div>
+                </div>
+                <p class="preview-caption">এটি একটি সরল preview। চূড়ান্ত HTML GitHub PR-এ যাচাই করুন।</p>
+              </section>
+              <section class="writing-card">
+                <div class="writing-heading"><span aria-hidden="true">✳</span><h2>প্রকাশের আগে</h2></div>
+                <ul>
+                  <li>তথ্য ও উদ্ধৃতির মূল উৎস যাচাই করুন।</li>
+                  <li>মতামত ও প্রতিষ্ঠিত তথ্য আলাদা করে লিখুন।</li>
+                  <li>Slug, বানান ও তথ্যসূত্র আবার পড়ুন।</li>
+                  <li>PR-এর Site Tests সফল হলে merge করুন।</li>
+                </ul>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view-panel records-view" id="records-view" aria-labelledby="records-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> কনটেন্ট লাইব্রেরি</p>
+              <h1 id="records-title">আমার <span>কনটেন্ট</span></h1>
+              <p class="page-lede">এই অ্যাডমিন প্যানেলে তৈরি পৃষ্ঠা ও পর্যালোচনাধীন Pull Request।</p>
+            </div>
+            <button class="button button-primary" id="new-content" type="button"><span aria-hidden="true">＋</span> নতুন কনটেন্ট</button>
+          </div>
+          <div class="library-toolbar">
+            <label class="search-field"><span aria-hidden="true">⌕</span><input id="record-search" type="search" placeholder="শিরোনাম বা slug খুঁজুন" aria-label="কনটেন্ট তালিকায় খুঁজুন"></label>
+            <span class="library-total" id="library-total">লোড হচ্ছে…</span>
+          </div>
+          <div class="records-list" id="records-list" aria-live="polite"></div>
+          <div class="empty-state" id="records-empty" hidden><span class="empty-icon" aria-hidden="true">▤</span><h2>এখনো কনটেন্ট নেই</h2><p>প্রথম প্রবন্ধ বা সাধারণ পৃষ্ঠা তৈরি করলে এখানে দেখা যাবে।</p><button class="button button-primary" type="button" data-open-editor>নতুন কনটেন্ট লিখুন</button></div>
+        </section>
+      </main>
+
+      <footer class="app-footer"><span>কনটেন্ট স্টুডিও</span><span>প্রকাশনা: GitHub PR → review → GitHub Pages</span></footer>
+    </div>
+  </div>
+
+  <template id="section-template">
+    <fieldset class="repeat-card section-card">
+      <legend class="visually-hidden">অধ্যায়</legend>
+      <div class="repeat-card-head"><div class="repeat-title"><span class="repeat-number"></span><strong>অধ্যায়</strong></div><button class="icon-button" type="button" data-remove aria-label="অধ্যায় সরান">×</button></div>
+      <label class="field">অধ্যায়ের শিরোনাম <span class="required-mark">*</span><input data-field="heading" type="text" maxlength="160" required placeholder="যেমন: বিষয়টির ঐতিহাসিক প্রেক্ষাপট"></label>
+      <label class="field">অধ্যায়ের লেখা <span class="required-mark">*</span><textarea data-field="body" rows="6" maxlength="7000" required placeholder="অনুচ্ছেদ লিখুন। নতুন অনুচ্ছেদের মাঝে একটি খালি লাইন দিন।"></textarea></label>
+    </fieldset>
+  </template>
+  <template id="reference-template">
+    <fieldset class="repeat-card reference-card">
+      <legend class="visually-hidden">তথ্যসূত্র</legend>
+      <div class="repeat-card-head"><div class="repeat-title"><span class="repeat-number"></span><strong>উৎস</strong></div><button class="icon-button" type="button" data-remove aria-label="তথ্যসূত্র সরান">×</button></div>
+      <label class="field">উৎসের নাম <span class="required-mark">*</span><input data-field="title" type="text" maxlength="200" required placeholder="বই, প্রবন্ধ বা প্রতিষ্ঠানের নাম"></label>
+      <label class="field">নিরাপদ URL (HTTPS) <span class="required-mark">*</span><input data-field="url" type="url" maxlength="2048" required placeholder="https://example.org/source" inputmode="url" autocomplete="url"></label>
+    </fieldset>
+  </template>
+</body>
+</html>

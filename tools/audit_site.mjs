@@ -20,9 +20,9 @@ const ROOTDIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 import { JSDOM, VirtualConsole } from 'jsdom';
 const arg = process.argv.slice(2);
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory()
-  // assets/ বাদ (নিজস্ব HTML নয়), আর node_modules বাদ — নইলে npm-ইনস্টল করা
-  // প্যাকেজের ভেতরের পাতা স্ক্যান হয়ে ভুয়া «ত্রুটি» ওঠে
-  ? (e.name === 'assets' || e.name === 'node_modules' || e.name.startsWith('.')
+  // assets/ বাদ (নিজস্ব HTML নয়), node_modules বাদ, আর cloudflare-admin/ আলাদা
+  // অ্যাপ—তার HTML public GitHub Pages site audit-এর অংশ নয়।
+  ? (e.name === 'assets' || e.name === 'node_modules' || e.name === 'cloudflare-admin' || e.name.startsWith('.')
       ? [] : walk(path.join(d, e.name)))
   : (e.name.endsWith('.html') && !/^google[0-9a-f]+\.html$/i.test(e.name) ? [path.join(d, e.name)] : []));
 const files = arg.length ? arg : walk(ROOTDIR).map((p) => path.relative(ROOTDIR, p));

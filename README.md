@@ -255,3 +255,7 @@ ZIP extract করে `ebrahim-ead-website/` ফোল্ডারের সব 
 
 - `jesus-bible-quran.html` — যীশু সম্পর্কে বাইবেল ও কুরআনের তুলনামূলক প্রবন্ধ, আরবি উদ্ধৃতি ও সূত্রসহ; ছবি নেই।
 
+## কনটেন্ট অ্যাডমিন (ঐচ্ছিক)
+
+`cloudflare-admin/`-এ আলাদা Cloudflare Pages admin app-এর source ও setup guide আছে। এটি article/general page draft-কে GitHub Pull Request হিসেবে পাঠায়; review ও merge-এর পর public GitHub Pages site প্রকাশিত হয়। Cloudflare-এ deploy, Access, GitHub secret বা DNS পরিবর্তন করতে [setup guide](cloudflare-admin/README.md) অনুসরণ করুন—এই repository change নিজে কোনো live Cloudflare/DNS configuration করেনি।
+

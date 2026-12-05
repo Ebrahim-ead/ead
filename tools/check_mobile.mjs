@@ -19,7 +19,8 @@ import { join, relative, dirname } from 'node:path';
 import { JSDOM } from 'jsdom';
 
 const ROOT = process.cwd();
-const SKIP = new Set(['node_modules', '.git', '.github']);
+// cloudflare-admin/ আলাদা admin host-এর UI; public GitHub Pages নয়।
+const SKIP = new Set(['node_modules', '.git', '.github', 'cloudflare-admin']);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
