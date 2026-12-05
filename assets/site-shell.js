@@ -36,27 +36,35 @@
   }
   window.__reveal = revealObs;
 
+  function ensureAnswersLink() {
+    var nav = document.querySelector(".nav");
+    if (!nav) return;
+    var navLinks = Array.prototype.slice.call(nav.querySelectorAll("a[href]"));
+    var findLink = function (file) {
+      return navLinks.find(function (link) {
+        return new RegExp("(?:^|/)" + file.replace(".", "\\.") + "(?:[?#].*)?$").test(link.getAttribute("href") || "");
+      }) || null;
+    };
+    var askLink = findLink("ask.html");
+    var answersLink = findLink("answers.html");
+    if (!answersLink && askLink) {
+      answersLink = document.createElement("a");
+      answersLink.href = new URL("answers.html", askLink.href).href;
+      answersLink.innerHTML = '<span class="nav-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a7.8 7.8 0 0 1-8.3 7.3 9.8 9.8 0 0 1-3.5-.6L4 20l1.5-3.8a6.8 6.8 0 0 1-1.8-4.7c0-4 3.8-7.2 8.4-7.2s8.4 3.2 8.4 7.2Z"/><path d="M8 10.5h7M8 14h4.5"/></svg></span><span class="nav-label">প্রশ্নোত্তর</span><span class="nav-chevron" aria-hidden="true">›</span>';
+      nav.insertBefore(answersLink, askLink.nextSibling);
+    } else if (answersLink) {
+      var answerLabel = answersLink.querySelector(".nav-label");
+      if (answerLabel) answerLabel.textContent = "প্রশ্নোত্তর";
+      else answersLink.textContent = "প্রশ্নোত্তর";
+    }
+  }
+
+  /* Add the link before nav-motion.js binds pointer and keyboard behavior. */
+  ensureAnswersLink();
+
   /* ---- header, menu, progress, to-top ---- */
   function shell() {
-    var nav = document.querySelector(".nav");
-    if (nav) {
-      var navLinks = Array.prototype.slice.call(nav.querySelectorAll("a[href]"));
-      var findLink = function (file) {
-        return navLinks.find(function (link) {
-          return new RegExp("(?:^|/)" + file.replace(".", "\\.") + "(?:[?#].*)?$").test(link.getAttribute("href") || "");
-        }) || null;
-      };
-      var askLink = findLink("ask.html");
-      var answersLink = findLink("answers.html");
-      if (!answersLink && askLink) {
-        answersLink = document.createElement("a");
-        answersLink.href = "answers.html";
-        answersLink.textContent = "প্রশ্নোত্তর";
-        nav.insertBefore(answersLink, askLink.nextSibling);
-      } else if (answersLink) {
-        answersLink.textContent = "প্রশ্নোত্তর";
-      }
-    }
+    ensureAnswersLink();
     var prog = document.querySelector(".prog");
     var up = document.querySelector(".up");
     var ticking = false, scrolled = false;

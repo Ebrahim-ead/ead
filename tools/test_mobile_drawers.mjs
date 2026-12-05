@@ -44,6 +44,7 @@ function makeNarrowMatchMedia(maxW) {
     let matches = false;
     if (mMax) matches = maxW <= Number(mMax[1]);
     if (mMin) matches = maxW >= Number(mMin[1]);
+    if (/hover\s*:\s*hover/.test(query) && /pointer\s*:\s*fine/.test(query)) matches = maxW >= 1081;
     return { matches, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} };
   };
 }
@@ -103,6 +104,9 @@ console.log('\n১. CSS ও HTML স্ট্রাকচার');
   check('grantho.css: --g-stick-top ব্যবহৃত', /var\(--g-stick-top/.test(gCss));
   check('grantho.css: মোবাইলে 16px সার্চ', /\.g-search input\{font-size:16px\}/.test(g980));
   check('grantho.css: .g-mbh-ed-btn মোবাইলে >=44px টাচ টার্গেট', /\.g-mbh-ed-btn\{[^}]*min-height:44px/.test(g640));
+
+  const siteCss = fs.readFileSync(path.join(ROOT, 'assets/site.css'), 'utf8');
+  check('site.css: মোবাইল নেভ খোলা থাকলে body scroll lock হয়', /body\.menu-open\{overflow:hidden\}/.test(siteCss));
 
   const nCss = fs.readFileSync(path.join(ROOT, 'assets/nav-motion.css'), 'utf8');
   const n1080 = mediaBlock(nCss, '@media(max-width:1080px)');
@@ -235,16 +239,100 @@ console.log('\n৫. মোবাইল নেভ ও সার্চ ওভা�
   w.eval(fs.readFileSync(path.join(ROOT, 'assets/nav-motion.js'), 'utf8'));
   w.eval(fs.readFileSync(path.join(ROOT, 'assets/site-search.js'), 'utf8'));
   const burger = d.querySelector('.burger');
+  // The mobile breakpoint styles live in the linked stylesheet, which JSDOM
+  // does not load; expose the control so its focus behavior can be exercised.
+  burger.style.display = 'inline-grid';
   const nav = d.getElementById('site-nav');
+  const sendClick = (element) => element.dispatchEvent(new w.Event('click', { bubbles: true, cancelable: true }));
+  const footer = d.querySelector('footer');
   burger.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(25);
   check('মোবাইল নেভ মেনু খোলে', nav.classList.contains('open'));
+  check('মেনু খুললে কিবোর্ড ফোকাস প্রথম নেভ-লিংকে যায়', d.activeElement === nav.querySelector('a[href]'));
+  check('মোবাইল নেভ খোলা থাকলে পেছনের পেজ স্ক্রল-লক হয়', d.body.classList.contains('menu-open'));
+
+  const submenuToggle = nav.querySelector('.nav-sub-toggle');
+  const submenu = nav.querySelector('.nav-sub');
+  const submenuLink = nav.querySelector('.nav-sub-item:not(.is-soon)');
+  sendClick(submenuToggle);
+  check('ধর্মীয় সাবমেনু খুললেও মোবাইল নেভ খোলা থাকে', nav.classList.contains('open') && submenu.classList.contains('open'));
+  sendClick(submenuLink);
+  check('সাবমেনু লিংকে নেভ ও সাবমেনু দুটোই বন্ধ হয়', !nav.classList.contains('open') && !submenu.classList.contains('open'));
+  check('সাবমেনু বন্ধের পর পেছনের পেজ আবার স্ক্রল করা যায়', !d.body.classList.contains('menu-open'));
+  check('নেভে ক্লিকের পর ফুটার DOM-এ থাকে', footer && footer.isConnected && !footer.hasAttribute('hidden'));
+
+  burger.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  sendClick(nav.querySelector('a[href="ask.html"]'));
+  check('প্রধান মেনু-লিংকে নেভ বন্ধ ও স্ক্রল আনলক হয়', !nav.classList.contains('open') && !d.body.classList.contains('menu-open'));
+  check('প্রধান মেনু-লিংকের পরেও ফুটার অক্ষত থাকে', footer && footer.isConnected && !footer.hasAttribute('hidden'));
+
+  burger.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(25);
+  sendClick(submenuToggle);
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  check('প্রথম Escape শুধু ধর্মীয় সাবমেনু বন্ধ করে; মোবাইল মেনু খোলা থাকে', nav.classList.contains('open') && submenu.classList.contains('open') === false && submenuToggle.getAttribute('aria-expanded') === 'false' && d.body.classList.contains('menu-open'));
+  check('সাবমেনু বন্ধের পর ফোকাস টগল-বোতামে থাকে', d.activeElement === submenuToggle);
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  check('দ্বিতীয় Escape মোবাইল মেনু বন্ধ ও স্ক্রল আনলক করে', !nav.classList.contains('open') && !d.body.classList.contains('menu-open'));
+  check('মেনু বন্ধ হলে ফোকাস বার্গার বোতামে ফেরে', d.activeElement === burger && burger.getAttribute('aria-expanded') === 'false');
+
+  burger.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  await wait(25);
   d.querySelector('[data-search-open]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   check('সার্চ মোডাল খুললে খোলা মোবাইল নেভ বন্ধ হয়', d.documentElement.classList.contains('ss-open') && !nav.classList.contains('open'));
-  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(30);
+  check('সার্চ মোডাল খুললে ফোকাস সার্চ ইনপুটে যায়', d.activeElement === d.querySelector('.ss-input'));
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   check('Escape চাপলে সার্চ বন্ধ হয়', !d.documentElement.classList.contains('ss-open'));
+  check('সার্চ বন্ধ হলে ফোকাস বন্ধ হওয়া মোবাইল মেনুর বার্গারে ফেরে', d.activeElement === burger);
 }
 
-console.log('\n৬. সার্ভিস ওয়ার্কার ক্যাশ রাউটিং ও পুরোনো JS/CSS পরিষ্কার');
+console.log('\n৬. ডেস্কটপ নেভের বর্তমান-পাতা ও গ্লাইড');
+{
+  async function navGlide(relHtml, includeSharedShell = false) {
+    const { dom, w, d } = bootDom(relHtml, 1280, 800);
+    if (includeSharedShell) w.eval(fs.readFileSync(path.join(ROOT, 'assets/site-shell.js'), 'utf8'));
+    const nav = d.getElementById('site-nav');
+    nav.getBoundingClientRect = () => ({ left: 0, width: 1100, top: 0, bottom: 50, height: 50, right: 1100 });
+    [...nav.querySelectorAll('a')].forEach((link, index) => {
+      link.getBoundingClientRect = () => ({ left: 8 + index * 92, width: 84, top: 0, bottom: 40, height: 40, right: 92 + index * 92 });
+    });
+    w.eval(fs.readFileSync(path.join(ROOT, 'assets/nav-motion.js'), 'utf8'));
+    await wait(45);
+    return { dom, nav, w, d };
+  }
+
+  const errorNav = await navGlide('404.html');
+  check('৪০৪ পৃষ্ঠায় কোনো বর্তমান লিংক না থাকলে Home ভুলভাবে সক্রিয় দেখায় না', !errorNav.nav.hasAttribute('data-glide') && errorNav.nav.style.getPropertyValue('--nav-glide-o') === '0');
+  const religionItem = errorNav.nav.querySelector('#nav-item-grantho');
+  const religionToggle = religionItem.querySelector('.nav-sub-toggle');
+  const religionPanel = religionItem.querySelector('.nav-sub');
+  religionItem.dispatchEvent(new errorNav.w.Event('pointerenter'));
+  check('ডেস্কটপে ধর্মীয় মেনু হোভারে খোলে ও aria-expanded আপডেট হয়', religionPanel.classList.contains('open') && religionToggle.getAttribute('aria-expanded') === 'true');
+  errorNav.d.dispatchEvent(new errorNav.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  check('ডেস্কটপে Escape ধর্মীয় মেনু বন্ধ করে ফোকাস টগলে ফেরায়', !religionPanel.classList.contains('open') && religionToggle.getAttribute('aria-expanded') === 'false' && errorNav.w.document.activeElement === religionToggle);
+  const homeLink = errorNav.nav.querySelector('a[href]');
+  homeLink.dispatchEvent(new errorNav.w.Event('pointerenter'));
+  check('কারেন্ট পৃষ্ঠা নেই এমন নেভে হোভার করলে গ্লাইড দেখায়', errorNav.nav.hasAttribute('data-glide') && errorNav.nav.style.getPropertyValue('--nav-glide-o') === '1');
+  errorNav.nav.dispatchEvent(new errorNav.w.Event('pointerleave'));
+  check('হোভার ছাড়লে অনির্বাচিত নেভের গ্লাইড লুকায়', !errorNav.nav.hasAttribute('data-glide') && errorNav.nav.style.getPropertyValue('--nav-glide-o') === '0');
+  errorNav.dom.window.close();
+
+  const homeNav = await navGlide('index.html');
+  check('সক্রিয় Home-সহ সাধারণ পৃষ্ঠায় বর্তমান-লিংক গ্লাইড থাকে', homeNav.nav.hasAttribute('data-glide') && homeNav.nav.style.getPropertyValue('--nav-glide-o') === '1');
+  homeNav.dom.window.close();
+
+  const answersNav = await navGlide('index.html', true);
+  const answersLink = answersNav.nav.querySelector('a[href$="answers.html"]');
+  const navLinks = [...answersNav.nav.querySelectorAll('a')];
+  const answersIndex = navLinks.indexOf(answersLink);
+  const expectedAnswersX = `${14 + answersIndex * 92}px`;
+  answersLink.dispatchEvent(new answersNav.w.Event('pointerenter'));
+  check('ডাইনামিক প্রশ্নোত্তর লিংক nav-motion-এও pointer/focus ইন্টারঅ্যাকশন পায়', !!answersLink && answersIndex > 0 && answersNav.nav.style.getPropertyValue('--nav-glide-x') === expectedAnswersX);
+  answersNav.dom.window.close();
+}
+
+console.log('\n৭. সার্ভিস ওয়ার্কার ক্যাশ রাউটিং ও পুরোনো JS/CSS পরিষ্কার');
 {
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   const cachesMap = new Map();

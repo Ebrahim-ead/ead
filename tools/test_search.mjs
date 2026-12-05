@@ -79,6 +79,30 @@ modal ? ok('মোডাল তৈরি হয়েছে') : bad('মোড�
 const btn = d.querySelector('[data-search-open]');
 btn ? ok('সার্চ-বোতাম পাওয়া গেছে') : bad('সার্চ-বোতাম নেই');
 
+// Modal opening must trap focus immediately, even before its deferred focus
+// animation, and a close must not let that timer steal focus back afterward.
+btn.focus();
+btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+const earlyTab = new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+d.dispatchEvent(earlyTab);
+if (earlyTab.defaultPrevented && d.activeElement === d.querySelector('.ss-input')) ok('মোডাল খোলার পর প্রথম Tab ফোকাসকে সার্চ ইনপুটে ধরে');
+else bad('মোডাল খোলার পর প্রথম Tab ফোকাসকে সার্চ ইনপুটে ধরে না');
+d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 30));
+if (modal.hidden && d.activeElement === btn) ok('Esc চাপার পর দেরিতে আসা ফোকাস-টাইমার মোডাল বন্ধ করে আবার ফোকাস নেয় না');
+else bad('Esc-এর পর দেরিতে আসা ফোকাস-টাইমার বন্ধ মোডালে ফোকাস সরিয়েছে');
+const ctrlK = new w.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+d.dispatchEvent(ctrlK);
+if (ctrlK.defaultPrevented && !modal.hidden) ok('Ctrl+K সার্চ খোলে এবং ব্রাউজারের ডিফল্ট শর্টকাট থামায়');
+else bad('Ctrl+K সার্চ খোলেনি');
+d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+const slash = new w.KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+d.dispatchEvent(slash);
+if (slash.defaultPrevented && !modal.hidden) ok('/ শর্টকাট সার্চ খোলে');
+else bad('/ শর্টকাট সার্চ খোলেনি');
+d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 25));
+
 function run(query) {
   const input = d.querySelector('.ss-input');
   const root = d.querySelector('.ss');

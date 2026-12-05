@@ -40,7 +40,7 @@ check(/s1\.async\s*=\s*true/.test(widget), 'third-party widget loads asynchronou
 check(/setAttribute\("crossorigin",\s*"\*"\)/.test(widget), 'cross-origin attribute is preserved');
 check(/__eadTawkWidgetStarted/.test(widget), 'duplicate bootstrap is guarded');
 check(/new URL\("tawk-chat\.js",\s*shellScript\.src\)/.test(shell), 'shared site shell resolves the widget asset relative to itself');
-check(/SHELL_VERSION\s*=\s*'v38'/.test(sw), 'service-worker shell version is bumped to v38 for article-list integration');
+check(/SHELL_VERSION\s*=\s*'v40'/.test(sw), 'service-worker shell version is bumped to v40 for header navigation fixes');
 
 console.log('\nHTML coverage');
 for (const file of pages) {
