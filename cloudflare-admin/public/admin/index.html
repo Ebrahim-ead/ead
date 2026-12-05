@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="admin.css?v=8">
+  <link rel="stylesheet" href="admin.css?v=9">
   <link rel="stylesheet" href="login.css?v=2">
-  <script src="admin.js?v=11" defer></script>
+  <script src="admin.js?v=12" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -123,6 +123,34 @@
             <button class="dashboard-stat dashboard-stat-submissions" id="overview-submissions" type="button" data-view="submissions">
               <span class="dashboard-stat-icon" aria-hidden="true">✎</span><span class="dashboard-stat-copy"><small>পাঠকের লেখা</small><strong id="overview-submission-count">০</strong></span><span class="dashboard-stat-note">পর্যালোচনার অপেক্ষায়</span>
             </button>
+          </section>
+
+          <section class="dashboard-panel review-queue-panel" aria-labelledby="review-queue-title">
+            <div class="dashboard-panel-heading review-queue-heading">
+              <div><p class="eyebrow">পাঠকের অংশগ্রহণ</p><h2 id="review-queue-title">পর্যালোচনার সারি</h2></div>
+              <div class="review-queue-heading-actions">
+                <span class="review-queue-total" id="review-queue-total" data-tone="loading">ইনবক্স লোড হচ্ছে…</span>
+                <button class="button button-outline button-small" id="overview-refresh-feedback" type="button">ইনবক্স হালনাগাদ</button>
+              </div>
+            </div>
+            <p class="review-queue-status" id="review-queue-status" data-tone="info" role="status" aria-live="polite">মন্তব্য, প্রশ্ন ও পাঠকের লেখা পর্যালোচনা করুন।</p>
+            <div class="review-queue-grid" role="group" aria-label="অপেক্ষমাণ পাঠক-প্রতিক্রিয়া">
+              <button class="review-queue-item" type="button" data-review-view="comments">
+                <span class="review-queue-icon" aria-hidden="true">◉</span>
+                <span class="review-queue-copy"><span>মন্তব্য</span><strong id="overview-pending-comments">—</strong><small>অনুমোদনের অপেক্ষায়</small></span>
+                <span class="review-queue-action">খুলুন <span aria-hidden="true">→</span></span>
+              </button>
+              <button class="review-queue-item" type="button" data-review-view="questions">
+                <span class="review-queue-icon" aria-hidden="true">?</span>
+                <span class="review-queue-copy"><span>প্রশ্ন</span><strong id="overview-pending-questions">—</strong><small>উত্তর / প্রকাশ অপেক্ষায়</small></span>
+                <span class="review-queue-action">খুলুন <span aria-hidden="true">→</span></span>
+              </button>
+              <button class="review-queue-item" type="button" data-review-view="submissions">
+                <span class="review-queue-icon" aria-hidden="true">✎</span>
+                <span class="review-queue-copy"><span>পাঠকের লেখা</span><strong id="overview-pending-submissions">—</strong><small>পর্যালোচনার অপেক্ষায়</small></span>
+                <span class="review-queue-action">খুলুন <span aria-hidden="true">→</span></span>
+              </button>
+            </div>
           </section>
 
           <div class="dashboard-grid">

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 const html = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+const workerAdminHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 const script = readFileSync(new URL('../cloudflare-admin/public/admin/admin.js', import.meta.url), 'utf8');
 const adminPassword = 'বাংলা-পরীক্ষা-12';
 const encodedPassword = encodeURIComponent(adminPassword);
@@ -131,7 +132,15 @@ assert.match(html, /প্রবন্ধ সংকলনের নিয়ম�
 assert.doesNotMatch(html, /public site-এর নিজস্ব লেখা পাতায়/, 'The Admin no longer describes published articles as a separate own-writing section');
 assert.match(html, /name="color-scheme" content="dark"/, 'The Admin document forces a dark color scheme');
 assert.match(html, /data-theme="dark"/, 'The Admin document does not read a browser theme preference');
-assert.match(readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8'), /Permanent Night theme/);
+const adminStyles = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
+assert.match(adminStyles, /Permanent Night theme/);
+assert.match(adminStyles, /\.review-queue-grid[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/, 'The moderation queue uses a responsive three-card dashboard layout');
+assert.match(html, /id="review-queue-title"/);
+assert.match(html, /data-review-view="comments"/);
+assert.match(html, /data-review-view="questions"/);
+assert.match(html, /data-review-view="submissions"/);
+assert.match(html, /id="overview-refresh-feedback"/);
+assert.equal(html.replaceAll('cloudflare-admin/public/admin/', ''), workerAdminHtml, 'GitHub Pages and Worker Admin entry points keep identical UI markup');
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.js/);
 assert.match(html, /cloudflare-admin\/public\/admin\/admin\.css/);
 assert.equal(new URL('cloudflare-admin/public/admin/admin.js', 'https://ebrahim-ead.github.io/ead/admin.html').pathname, '/ead/cloudflare-admin/public/admin/admin.js');
@@ -183,8 +192,17 @@ assert.equal(window.document.querySelector('#connection-card').dataset.state, 'c
 assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 2);
 assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-item').length, 1, 'The dashboard exposes an unpublished draft');
 assert.equal(window.document.querySelector('#overview-drafts .overview-draft-item button:last-child').textContent, 'মুছুন', 'The dashboard draft card offers deletion');
-
-window.document.querySelector('[data-view="comments"]').click();
+assert.equal(window.document.querySelector('#overview-pending-comments').textContent, '১', 'The review queue shows pending comments');
+assert.equal(window.document.querySelector('#overview-pending-questions').textContent, '১', 'The review queue shows pending questions');
+assert.equal(window.document.querySelector('#overview-pending-submissions').textContent, '১', 'The review queue shows pending reader writing');
+assert.equal(window.document.querySelector('#review-queue-total').textContent, '৩টি অপেক্ষমাণ', 'The dashboard summarizes all pending review work');
+assert.match(window.document.querySelector('#review-queue-status').textContent, /৩টি পাঠক-প্রতিক্রিয়া/);
+const feedbackCallsBeforeRefresh = calls.filter((call) => /\/api\/feedback\/(comments|questions|submissions)\?status=all$/.test(new URL(call.url).pathname + new URL(call.url).search)).length;
+window.document.querySelector('#overview-refresh-feedback').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const feedbackCallsAfterRefresh = calls.filter((call) => /\/api\/feedback\/(comments|questions|submissions)\?status=all$/.test(new URL(call.url).pathname + new URL(call.url).search)).length;
+assert.equal(feedbackCallsAfterRefresh - feedbackCallsBeforeRefresh, 3, 'Dashboard refresh reloads all three review queues');
+window.document.querySelector('[data-review-view="comments"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
 assert.equal(window.document.querySelector('#comments-view').hidden, false, 'Admin can open comment moderation');
 assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 1, 'Pending comments appear in the moderation inbox');
@@ -201,13 +219,17 @@ assert.equal(commentModerationCall.headers.get('X-Ead-Admin-Token'), encodedPass
 assert.deepEqual(JSON.parse(commentModerationCall.options.body), { id: feedbackComment.id, status: 'approved' });
 assert.match(window.document.querySelector('#comments-status').textContent, /প্রকাশিত হয়েছে/);
 assert.equal(window.document.querySelector('#comment-pending-count').textContent, '০', 'Approving a comment decrements the pending count');
+assert.equal(window.document.querySelector('#overview-pending-comments').textContent, '০', 'The dashboard review queue updates after comment moderation');
+assert.equal(window.document.querySelector('#review-queue-total').textContent, '২টি অপেক্ষমাণ', 'The dashboard recalculates the total review count');
 window.document.querySelector('#comment-filter').value = 'approved';
 window.document.querySelector('#comment-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 1, 'Approved comments can be reviewed with the status filter');
 
-window.document.querySelector('[data-view="questions"]').click();
+window.document.querySelector('[data-view="overview"]').click();
+window.document.querySelector('[data-review-view="questions"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
-assert.equal(window.document.querySelector('#questions-view').hidden, false, 'Admin can open the reader-question inbox');
+assert.equal(window.document.querySelector('#questions-view').hidden, false, 'Dashboard review shortcuts open the reader-question inbox');
+assert.equal(window.document.querySelector('#question-filter').value, 'pending', 'Dashboard review shortcuts select pending questions');
 assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Pending questions appear in the moderation inbox');
 assert.equal(window.document.querySelector('#question-pending-count').textContent, '১', 'The sidebar reports the pending question count');
 assert.match(window.document.querySelector('.feedback-private-meta').textContent, /private@example\.org/);
@@ -229,14 +251,18 @@ assert.deepEqual(JSON.parse(questionModerationCall.options.body), {
 });
 assert.match(window.document.querySelector('#questions-status').textContent, /প্রকাশিত হয়েছে/);
 assert.equal(window.document.querySelector('#question-pending-count').textContent, '০', 'Publishing an answer decrements the pending count');
+assert.equal(window.document.querySelector('#overview-pending-questions').textContent, '০', 'The dashboard review queue updates after question moderation');
+assert.equal(window.document.querySelector('#review-queue-total').textContent, '১টি অপেক্ষমাণ', 'Only the remaining reader submission stays in the review total');
 window.document.querySelector('#question-filter').value = 'approved';
 window.document.querySelector('#question-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Approved answers remain visible in the Admin status filter');
 
 assert.equal(window.document.querySelector('#overview-submission-count').textContent, '১', 'The dashboard reports pending reader writing');
-window.document.querySelector('[data-view="submissions"]').click();
+window.document.querySelector('[data-view="overview"]').click();
+window.document.querySelector('[data-review-view="submissions"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
-assert.equal(window.document.querySelector('#submissions-view').hidden, false, 'Admin can open reader-writing moderation');
+assert.equal(window.document.querySelector('#submissions-view').hidden, false, 'Dashboard review shortcuts open reader-writing moderation');
+assert.equal(window.document.querySelector('#submission-filter').value, 'pending', 'Dashboard review shortcuts select pending reader writing');
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 1, 'Pending reader writing appears in Admin only');
 assert.equal(window.document.querySelector('#submission-pending-count').textContent, '১', 'The sidebar shows pending reader-writing count');
 let submissionCard = window.document.querySelector('.submission-review-card');
@@ -274,6 +300,9 @@ assert.equal(submissionModerationCall.headers.get('X-Ead-Admin-Token'), encodedP
 assert.deepEqual(JSON.parse(submissionModerationCall.options.body), { id: feedbackSubmission.id, status: 'approved', feedback: reviewerFeedback });
 assert.match(window.document.querySelector('#submissions-status').textContent, /লেখকের দেওয়া নামসহ public পাতায় প্রকাশিত/);
 assert.equal(window.document.querySelector('#submission-pending-count').textContent, '০', 'Approving reader writing clears its pending badge');
+assert.equal(window.document.querySelector('#overview-pending-submissions').textContent, '০', 'The dashboard review queue updates after submission moderation');
+assert.equal(window.document.querySelector('#review-queue-total').textContent, 'কোনো অপেক্ষমাণ কাজ নেই', 'The review queue shows a clear all-reviewed state');
+assert.equal(window.document.querySelector('#review-queue-status').dataset.tone, 'success');
 window.document.querySelector('#submission-filter').value = 'approved';
 window.document.querySelector('#submission-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 1, 'Approved reader writing is retained in its status filter');
@@ -402,10 +431,43 @@ loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: 
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.equal(calls.at(-1).headers.get('X-Ead-Admin-Token'), encodeURIComponent('wrong-after-logout'), 'Logout forgets the prior password and requires a fresh login');
 
+const regularFetch = window.fetch;
+const delayedFeedbackResponses = [];
+const delayedFeedbackPayloads = {
+  '/api/feedback/comments': { comments: [feedbackComment] },
+  '/api/feedback/questions': { questions: [feedbackQuestion] },
+  '/api/feedback/submissions': { submissions: [feedbackSubmission] },
+};
+window.fetch = (url, options = {}) => {
+  const path = new URL(url, window.location.href).pathname;
+  if (!Object.hasOwn(delayedFeedbackPayloads, path)) return regularFetch(url, options);
+  return new Promise((resolve) => delayedFeedbackResponses.push(() => resolve({
+    ok: true,
+    status: 200,
+    headers: { get: (name) => name.toLowerCase() === 'content-type' ? 'application/json' : null },
+    json: async () => delayedFeedbackPayloads[path],
+  })));
+};
+loginInput.value = adminPassword;
+loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#admin-app').hidden, false, 'A fresh login opens before slow inbox requests finish');
+assert.equal(delayedFeedbackResponses.length, 3, 'The slow-login test holds all three private inbox responses');
+window.document.querySelector('#logout-button').click();
+assert.equal(window.document.querySelector('#login-submit').disabled, false, 'Logout keeps the next login available during an in-flight request');
+assert.equal(window.document.querySelector('#overview-pending-comments').textContent, '—', 'Logout clears the in-flight review counts');
+delayedFeedbackResponses.forEach((release) => release());
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 0, 'A late response cannot repopulate private comments after logout');
+assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 0, 'A late response cannot repopulate private questions after logout');
+assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'A late response cannot repopulate private submissions after logout');
+assert.equal(window.document.querySelector('#review-queue-status').textContent, 'লগইন করলে পাঠক-প্রতিক্রিয়ার সারি দেখা যাবে।', 'A stale request cannot overwrite the logged-out dashboard state');
+
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=8/, 'Worker-hosted Admin uses the current deletion UI styles');
-assert.match(workerHtml, /admin\.js\?v=11/, 'Worker-hosted Admin uses the current deletion API behavior');
+assert.match(workerHtml, /admin\.css\?v=9/, 'Worker-hosted Admin uses the current review-queue styles');
+assert.match(workerHtml, /admin\.js\?v=12/, 'Worker-hosted Admin uses the current review-queue interactions');
+assert.match(workerHtml, /id="overview-pending-comments"/, 'Worker-hosted Admin includes the live moderation queue');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
 const workerWindow = workerDom.window;
 workerWindow.matchMedia = () => ({ matches: true });
@@ -496,6 +558,6 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=8/, 'Admin UI styles use a fresh cache-busting version for deletion actions');
-assert.match(html, /admin\.js\?v=11/, 'Published-content deletion uses a fresh admin-script cache version');
+assert.match(html, /admin\.css\?v=9/, 'Admin UI styles use a fresh cache-busting version for the review queue');
+assert.match(html, /admin\.js\?v=12/, 'The review-queue interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

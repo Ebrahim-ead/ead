@@ -135,6 +135,10 @@ for (const file of files) {
   check(answerLinks.length === 1, `${page}: header has exactly one working link to the answers page`);
   const answersLabel = answerLinks[0].querySelector('.nav-label')?.textContent.trim() || answerLinks[0].textContent.replace('›', '').trim();
   check(answersLabel === 'প্রশ্নোত্তর', `${page}: answers link has a consistent label`);
+  if (page === 'answers.html') {
+    check(answerLinks[0].classList.contains('on') && answerLinks[0].getAttribute('aria-current') === 'page', `${page}: Answers is the active header link`);
+    check(answerLinks[0].querySelector('.nav-symbol') && answerLinks[0].querySelector('.nav-label') && answerLinks[0].querySelector('.nav-chevron'), `${page}: Answers uses the shared header icon, label, and chevron structure`);
+  }
   const nonFooterPaths = [...document.querySelectorAll('a[href]')]
     .filter((anchor) => {
       const href = (anchor.getAttribute('href') || '').trim();
@@ -154,6 +158,22 @@ for (const file of files) {
     const matches = footerLinks.filter((anchor) => new URL(anchor.href, url).pathname === target);
     check(matches.length === 1, `${page}: footer contains exactly one working link to ${target}`);
     check(matches[0].textContent.trim() === label, `${page}: footer label for ${target} is “${label}”`);
+  }
+  if (page === 'answers.html') {
+    for (const [target, label] of [
+      ['/ead/about.html', 'পরিচিতি'],
+      ['/ead/contact.html', 'যোগাযোগ'],
+      ['/ead/atheism.html', 'প্রবন্ধ'],
+      ['/ead/books.html', 'বই'],
+      ['/ead/grantho.html', 'ধর্মীয় গ্রন্থ'],
+      ['/ead/hadith.html', 'হাদিস'],
+      ['/ead/quran.html', 'কুরআন'],
+    ]) {
+      const matches = footerLinks.filter((anchor) => new URL(anchor.href, url).pathname === target);
+      check(matches.length === 1 && matches[0].textContent.trim() === label, `${page}: shared footer includes one correctly labelled ${label} link`);
+    }
+    check(footer.querySelector('.footer-contact a[href^="tel:"]') && footer.querySelector('.footer-contact a[href^="https://wa.me/"]'), `${page}: shared footer includes phone and WhatsApp contacts`);
+    check(footer.querySelectorAll('.fgrid > div').length === 3 && [...footer.querySelectorAll('.footer-heading')].map((heading) => heading.textContent.trim()).join('|') === 'দ্রুত লিংক|পাঠ্য', `${page}: shared footer includes quick links and reading columns`);
   }
   window.close();
 }
