@@ -6,6 +6,7 @@ GitHub Pages-এ গোপন GitHub token বা admin password রাখা �
 
 ## কী করতে পারে
 
+- Login-এর পর overview dashboard-এ প্রবন্ধ/পৃষ্ঠা গণনা, review-এ থাকা PR, Worker/GitHub সংযোগের অবস্থা ও আবার যাচাই করার বোতাম দেখা; কনটেন্ট লাইব্রেরিতে ধরন ও review status দিয়ে filter করা।
 - প্রবন্ধ বা সাধারণ তথ্যপাতা তৈরি করা; এই প্যানেল দিয়ে তৈরি পৃষ্ঠা পরে সম্পাদনা করা।
 - সাধারণ লেখাকে নিরাপদ HTML-এ রূপান্তর; জমা দেওয়া HTML/JavaScript executable markup হিসেবে প্রকাশ হয় না।
 - প্রবন্ধ তালিকা, বাংলা search index, sitemap এবং service-worker shell version একই PR-এ আপডেট করা।

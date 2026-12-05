@@ -102,11 +102,27 @@ assert.equal(window.sessionStorage.length, 0, 'The password is not persisted in 
 assert.equal(window.localStorage.length, 0, 'The password is not persisted in localStorage');
 assert.equal(calls[2].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/records');
 assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
+assert.equal(window.document.querySelector('#overview-view').hidden, false, 'After login the admin opens on its dashboard');
+assert.equal(window.document.querySelector('#editor-view').hidden, true, 'The editor is not the initial dashboard screen');
+assert.equal(window.document.querySelector('#overview-total').textContent, '১');
+assert.equal(window.document.querySelector('#overview-articles').textContent, '১');
+assert.equal(window.document.querySelector('#overview-pending-count').textContent, '০');
+assert.equal(window.document.querySelector('#connection-card').dataset.state, 'connected');
+assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 1);
 
 window.document.querySelector('[data-view="records"]').click();
 assert.equal(window.document.querySelectorAll('.record-card').length, 1);
 assert.equal(window.document.querySelector('.record-card h2').textContent, record.title);
 assert.equal(window.document.querySelector('.record-card img'), null, 'stored title is rendered as text, not markup');
+const recordFilter = window.document.querySelector('#record-filter');
+recordFilter.value = 'pending';
+recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('.record-card').length, 0, 'The pending-review filter excludes published records');
+recordFilter.value = 'article';
+recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('.record-card').length, 1, 'The article filter shows article records');
+recordFilter.value = 'all';
+recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
 window.document.querySelector('.record-card .button-primary').click();
 assert.equal(window.document.querySelector('#editor-view').hidden, false);
 assert.equal(window.document.querySelector('#content-form [name="title"]').value, record.title);
@@ -196,12 +212,83 @@ staticWindow.document.querySelector('#login-form').dispatchEvent(new staticWindo
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.match(staticWindow.document.querySelector('#login-status').textContent, /Worker runtime deploy.*static assets/s, 'A static-only Worker response explains why the API login cannot work');
 
+const permissionDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
+const permissionWindow = permissionDom.window;
+permissionWindow.matchMedia = () => ({ matches: true });
+permissionWindow.scrollTo = () => {};
+permissionWindow.fetch = async (url) => {
+  const pathname = new URL(url, permissionWindow.location.href).pathname;
+  if (pathname === '/api/auth') {
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ email: 'অ্যাডমিন' }) };
+  }
+  if (pathname === '/api/content/records') {
+    return {
+      ok: false,
+      status: 502,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ error: 'GitHub API (403): Resource not accessible by personal access token' }),
+    };
+  }
+  assert.fail(`Unexpected permission-error API URL: ${url}`);
+};
+permissionWindow.eval(script);
+permissionWindow.document.querySelector('#login-password').value = adminPassword;
+permissionWindow.document.querySelector('#login-form').dispatchEvent(new permissionWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(permissionWindow.document.querySelector('#overview-view').hidden, false, 'A GitHub token error does not block the dashboard');
+assert.equal(permissionWindow.document.querySelector('#connection-card').dataset.state, 'error');
+assert.match(permissionWindow.document.querySelector('#connection-title').textContent, /token-এর অনুমতি/);
+assert.match(permissionWindow.document.querySelector('#connection-detail').textContent, /Contents ও Pull requests/);
+assert.match(permissionWindow.document.querySelector('#connection-detail').textContent, /Read and write/);
+assert.equal(permissionWindow.document.querySelector('[data-view="records"]').disabled, false, 'A GitHub permission error leaves admin navigation usable');
+assert.equal(permissionWindow.document.querySelector('#submit-button').disabled, false, 'A GitHub permission error does not permanently disable the editor');
+
+const submitPermissionDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
+const submitPermissionWindow = submitPermissionDom.window;
+submitPermissionWindow.matchMedia = () => ({ matches: true });
+submitPermissionWindow.scrollTo = () => {};
+submitPermissionWindow.fetch = async (url) => {
+  const pathname = new URL(url, submitPermissionWindow.location.href).pathname;
+  if (pathname === '/api/auth') {
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ email: 'অ্যাডমিন' }) };
+  }
+  if (pathname === '/api/content/records') {
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ records: [] }) };
+  }
+  if (pathname === '/api/content/submit') {
+    return {
+      ok: false,
+      status: 502,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ error: 'GitHub API (403): Resource not accessible by personal access token' }),
+    };
+  }
+  assert.fail(`Unexpected submit-permission API URL: ${url}`);
+};
+submitPermissionWindow.eval(script);
+submitPermissionWindow.document.querySelector('#login-password').value = adminPassword;
+submitPermissionWindow.document.querySelector('#login-form').dispatchEvent(new submitPermissionWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 10));
+submitPermissionWindow.document.querySelector('#overview-new-content').click();
+const submitPermissionForm = submitPermissionWindow.document.querySelector('#content-form');
+submitPermissionForm.elements.namedItem('title').value = 'অনুমতি পরীক্ষা';
+submitPermissionForm.elements.namedItem('slug').value = 'permission-check';
+submitPermissionForm.elements.namedItem('excerpt').value = 'GitHub permission test';
+submitPermissionForm.elements.namedItem('introduction').value = 'Test introduction';
+submitPermissionWindow.document.querySelector('.section-card [data-field="heading"]').value = 'Test section';
+submitPermissionWindow.document.querySelector('.section-card [data-field="body"]').value = 'Test body';
+submitPermissionForm.dispatchEvent(new submitPermissionWindow.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.match(submitPermissionWindow.document.querySelector('#form-message').textContent, /Contents ও Pull requests/);
+assert.match(submitPermissionWindow.document.querySelector('#form-message').textContent, /Production deployment/);
+assert.equal(submitPermissionWindow.document.querySelector('#connection-card').dataset.state, 'error', 'A submit-time GitHub permission failure is reflected in dashboard health');
+
 const adminCss = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
 for (const weight of ['400', '600', '700', '800']) {
   const fontFile = `../cloudflare-admin/public/admin/fonts/noto-sans-bengali-${weight}.woff2`;
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=2/, 'Admin UI styles use a cache-busting version after the redesign');
-assert.match(html, /admin\.js\?v=4/, 'The login policy update uses a fresh script cache version');
+assert.match(html, /admin\.css\?v=3/, 'Admin UI styles use a cache-busting version after the dashboard update');
+assert.match(html, /admin\.js\?v=5/, 'The dashboard update uses a fresh script cache version');
 console.log('Admin UI smoke checks passed.');

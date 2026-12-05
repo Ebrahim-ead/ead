@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="admin.css?v=2">
+  <link rel="stylesheet" href="admin.css?v=3">
   <link rel="stylesheet" href="login.css?v=2">
-  <script src="admin.js?v=4" defer></script>
+  <script src="admin.js?v=5" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -51,10 +51,11 @@
         <span class="brand-mark" aria-hidden="true">E</span>
         <span class="brand-copy"><strong>Ebrahim Ead</strong><small>কনটেন্ট স্টুডিও</small></span>
       </a>
-      <div class="side-label">কাজ</div>
+      <div class="side-label">ওভারভিউ ও কাজ</div>
       <nav class="side-nav">
-        <button class="nav-link is-active" type="button" data-view="editor"><span class="nav-icon" aria-hidden="true">＋</span><span>নতুন কনটেন্ট</span></button>
-        <button class="nav-link" type="button" data-view="records"><span class="nav-icon" aria-hidden="true">▤</span><span>আমার কনটেন্ট</span><span class="nav-count" id="record-count">০</span></button>
+        <button class="nav-link is-active" type="button" data-view="overview" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>ড্যাশবোর্ড</span></button>
+        <button class="nav-link" type="button" data-view="editor"><span class="nav-icon" aria-hidden="true">＋</span><span>নতুন কনটেন্ট</span></button>
+        <button class="nav-link" type="button" data-view="records"><span class="nav-icon" aria-hidden="true">▤</span><span>কনটেন্ট লাইব্রেরি</span><span class="nav-count" id="record-count">০</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
       <section class="workflow-card" aria-labelledby="workflow-title">
@@ -81,7 +82,77 @@
       </header>
 
       <main class="workspace">
-        <section class="view-panel" id="editor-view" aria-labelledby="editor-title">
+        <section class="view-panel dashboard-view" id="overview-view" aria-labelledby="overview-title">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> অ্যাডমিন ওভারভিউ</p>
+              <h1 id="overview-title">স্বাগতম, <span>কনটেন্ট স্টুডিও</span></h1>
+              <p class="page-lede">লেখা, পর্যালোচনার অপেক্ষায় থাকা প্রস্তাব ও প্রকাশনার অবস্থা এক জায়গায় দেখুন।</p>
+            </div>
+            <button class="button button-primary" id="overview-new-content" type="button"><span aria-hidden="true">＋</span> নতুন কনটেন্ট</button>
+          </div>
+
+          <section class="connection-card" id="connection-card" data-state="checking" role="status" aria-live="polite">
+            <span class="connection-mark" aria-hidden="true">↔</span>
+            <div class="connection-copy">
+              <strong id="connection-title">Worker ও GitHub সংযোগ যাচাই হচ্ছে</strong>
+              <p id="connection-detail">কনটেন্ট তালিকা লোড হলে সংযোগের অবস্থা এখানে দেখাবে।</p>
+            </div>
+            <div class="connection-actions">
+              <span id="connection-updated">এখনো যাচাই হয়নি</span>
+              <button class="button button-outline button-small" id="overview-refresh" type="button">আবার পরীক্ষা</button>
+            </div>
+          </section>
+
+          <section class="dashboard-stats" aria-label="কনটেন্টের সারাংশ">
+            <button class="dashboard-stat" type="button" data-dashboard-filter="all">
+              <span class="dashboard-stat-icon" aria-hidden="true">▤</span><span class="dashboard-stat-copy"><small>মোট কনটেন্ট</small><strong id="overview-total">০</strong></span><span class="dashboard-stat-note">লাইব্রেরি দেখুন</span>
+            </button>
+            <button class="dashboard-stat" type="button" data-dashboard-filter="article">
+              <span class="dashboard-stat-icon" aria-hidden="true">¶</span><span class="dashboard-stat-copy"><small>প্রবন্ধ</small><strong id="overview-articles">০</strong></span><span class="dashboard-stat-note">প্রবন্ধের তালিকা</span>
+            </button>
+            <button class="dashboard-stat" type="button" data-dashboard-filter="page">
+              <span class="dashboard-stat-icon" aria-hidden="true">▱</span><span class="dashboard-stat-copy"><small>সাধারণ পৃষ্ঠা</small><strong id="overview-pages">০</strong></span><span class="dashboard-stat-note">স্বতন্ত্র পৃষ্ঠা</span>
+            </button>
+            <button class="dashboard-stat dashboard-stat-pending" type="button" data-dashboard-filter="pending">
+              <span class="dashboard-stat-icon" aria-hidden="true">◷</span><span class="dashboard-stat-copy"><small>Review-এ</small><strong id="overview-pending-count">০</strong></span><span class="dashboard-stat-note">GitHub PR অপেক্ষায়</span>
+            </button>
+          </section>
+
+          <div class="dashboard-grid">
+            <section class="dashboard-panel" aria-labelledby="overview-library-title">
+              <div class="dashboard-panel-heading">
+                <div><p class="eyebrow">কনটেন্ট ব্যবস্থাপনা</p><h2 id="overview-library-title">আপনার কনটেন্ট</h2></div>
+                <button class="text-link" id="overview-open-library" type="button">সব দেখুন <span aria-hidden="true">→</span></button>
+              </div>
+              <div class="overview-record-list" id="overview-records" aria-live="polite"></div>
+              <p class="dashboard-empty-note" id="overview-empty" hidden>এখনো প্যানেলে তৈরি কনটেন্ট নেই। নতুন প্রবন্ধ বা পৃষ্ঠা দিয়ে শুরু করুন।</p>
+            </section>
+
+            <aside class="dashboard-aside" aria-label="পর্যালোচনা ও প্রকাশনা">
+              <section class="dashboard-panel" aria-labelledby="overview-review-title">
+                <div class="dashboard-panel-heading">
+                  <div><p class="eyebrow">GitHub Pull Request</p><h2 id="overview-review-title">Review-এর অপেক্ষায়</h2></div>
+                  <span class="review-count" id="overview-review-badge">০</span>
+                </div>
+                <div class="overview-pending-list" id="overview-pending"></div>
+                <button class="text-link" id="overview-open-pending" type="button">অপেক্ষমাণ প্রস্তাব দেখুন <span aria-hidden="true">→</span></button>
+              </section>
+
+              <section class="dashboard-panel dashboard-workflow" aria-labelledby="overview-workflow-title">
+                <p class="eyebrow">নিরাপদ প্রকাশনা</p>
+                <h2 id="overview-workflow-title">প্রকাশের ধাপ</h2>
+                <ol>
+                  <li><span>১</span><div><strong>প্রস্তাব লিখুন</strong><small>এখানে কনটেন্ট তৈরি বা সম্পাদনা করুন।</small></div></li>
+                  <li><span>২</span><div><strong>GitHub-এ review</strong><small>প্রতিটি পরিবর্তন Pull Request হিসেবে যায়।</small></div></li>
+                  <li><span>৩</span><div><strong>Merge হলে প্রকাশ</strong><small>অনুমোদনের আগে live সাইট বদলায় না।</small></div></li>
+                </ol>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view-panel" id="editor-view" aria-labelledby="editor-title" hidden>
           <div class="page-heading">
             <div>
               <p class="eyebrow"><span class="eyebrow-dot"></span> কনটেন্ট ওয়ার্কস্পেস</p>
@@ -204,6 +275,7 @@
           </div>
           <div class="library-toolbar">
             <label class="search-field"><span aria-hidden="true">⌕</span><input id="record-search" type="search" placeholder="শিরোনাম বা slug খুঁজুন" aria-label="কনটেন্ট তালিকায় খুঁজুন"></label>
+            <label class="filter-field"><span class="visually-hidden">কনটেন্টের ধরন বা অবস্থা</span><select id="record-filter" aria-label="কনটেন্টের ধরন বা অবস্থা"><option value="all">সব কনটেন্ট</option><option value="pending">Review-এ</option><option value="published">প্রকাশিত</option><option value="article">প্রবন্ধ</option><option value="page">সাধারণ পৃষ্ঠা</option></select></label>
             <span class="library-total" id="library-total">লোড হচ্ছে…</span>
           </div>
           <div class="records-list" id="records-list" aria-live="polite"></div>
