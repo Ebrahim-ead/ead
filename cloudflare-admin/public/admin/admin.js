@@ -6,6 +6,7 @@
     deleteContent: `${API_ORIGIN}/api/content/delete`,
     submit: `${API_ORIGIN}/api/content/submit`,
     health: `${API_ORIGIN}/api/content/health`,
+    activity: `${API_ORIGIN}/api/content/activity`,
     versions: `${API_ORIGIN}/api/content/versions`,
     comments: `${API_ORIGIN}/api/feedback/comments`,
     moderateComment: `${API_ORIGIN}/api/feedback/comments/moderate`,
@@ -76,6 +77,9 @@
   let questions = [];
   let submissions = [];
   let suggestions = [];
+  let activities = [];
+  let activityLoaded = false;
+  let activityLoadPromise = null;
   let busy = false;
 
   const bn = new Intl.NumberFormat("bn-BD");
@@ -159,6 +163,7 @@
       throw error;
     }
     const data = await response.json();
+    if (Object.prototype.hasOwnProperty.call(data, "activityLogged")) activityLoaded = false;
     if (session !== authSession) {
       const error = new Error("অ্যাডমিন সেশন শেষ হয়েছে।");
       error.name = "AbortError";
@@ -178,6 +183,12 @@
       : error?.message || "সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।";
   }
 
+  function activityLogWarning(result) {
+    return result?.activityLogged === false
+      ? " কাজটি হয়েছে, কিন্তু audit log-এ লেখা যায়নি—D1 health ও migration 0006 পরীক্ষা করুন।"
+      : "";
+  }
+
   function setConnectionState(state, error = null, health = d1Health) {
     const card = document.querySelector("#connection-card");
     if (!card) return;
@@ -189,14 +200,23 @@
       card.dataset.state = "warning";
       title.textContent = "D1 schema migration অসম্পূর্ণ";
       const missing = [...(health.missingTables || []), ...(health.missingTriggers || [])];
-      detail.textContent = `D1-এ ${bn.format(health.presentTableCount || 0)}/${bn.format(health.expectedTableCount || 0)}টি দরকারি table আছে। অনুপস্থিত: ${missing.join(", ") || "schema objects"}। Migration 0005 চালিয়ে আবার পরীক্ষা করুন।`;
+      detail.textContent = `D1-এ ${bn.format(health.presentTableCount || 0)}/${bn.format(health.expectedTableCount || 0)}টি দরকারি table আছে। অনুপস্থিত: ${missing.join(", ") || "schema objects"}। Migration list, verified backup ও checksum দেখে তারপর pending migration প্রয়োগ করুন।`;
       updated.textContent = "Migration দরকার";
+      return;
+    }
+    if (state === "connected" && ["database_config_mismatch", "database_config_unverified"].includes(health?.status)) {
+      card.dataset.state = "warning";
+      title.textContent = health.status === "database_config_mismatch" ? "D1 database config মেলেনি" : "D1 database identity যাচাই বাকি";
+      detail.textContent = health.status === "database_config_mismatch"
+        ? `প্রত্যাশিত ${health.database?.expectedName || "eadd1"} / ${health.database?.expectedId || ""}; Wrangler config-এ ${health.database?.configuredName || "নাম নেই"} / ${health.database?.configuredId || "ID নেই"}। Dashboard ও wrangler.toml মিল না হওয়া পর্যন্ত migration করবেন না।`
+        : "Worker config-এ CONTENT_DB_EXPECTED_NAME/ID নেই। Wrangler config ও Cloudflare Dashboard-এর database ID মিলিয়ে না দেখা পর্যন্ত migration করবেন না।";
+      updated.textContent = "পরিচয় যাচাই বাকি";
       return;
     }
     if (state === "connected") {
       title.textContent = "Worker ও D1 সংযোগ ঠিক আছে";
       detail.textContent = health?.status === "ready"
-        ? "D1 schema 0005 যাচাই হয়েছে। Backup-এর শেষ সময় স্বয়ংক্রিয়ভাবে track হয় না—নিরাপদ export নিয়মিত চালান।"
+        ? `D1 schema ${health.schemaVersion || "0006"} আছে; Wrangler config-এ ${health.database?.configuredName || "eadd1"} / ${health.database?.configuredId || ""} ঘোষিত। Runtime প্রকৃত binding ID introspect করতে পারে না। Local backup freshness Worker দেখে না—Admin README-র checksum checker ব্যবহার করুন।`
         : "কনটেন্ট লাইব্রেরি Cloudflare D1 থেকে হালনাগাদ হয়েছে। প্রকাশিত লেখা সরাসরি পাঠকের সাইটে দেখায়।";
       const formatter = new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium", timeStyle: "short" });
       updated.textContent = recordsUpdatedAt ? `সর্বশেষ যাচাই: ${formatter.format(recordsUpdatedAt)}` : "সংযোগ সক্রিয়";
@@ -313,6 +333,9 @@
     feedbackLoadPromise = null;
     suggestionsLoaded = false;
     suggestionsLoadPromise = null;
+    activities = [];
+    activityLoaded = false;
+    activityLoadPromise = null;
     dismissingSuggestions.clear();
     bulkModerationRunning.clear();
     Object.values(selectedFeedbackIds).forEach((selection) => selection.clear());
@@ -333,6 +356,9 @@
     document.querySelector("#questions-list").replaceChildren();
     document.querySelector("#submissions-list").replaceChildren();
     document.querySelector("#suggestions-list").replaceChildren();
+    document.querySelector("#activity-list").replaceChildren();
+    document.querySelector("#activity-status").textContent = "লগইন করলে কার্যকলাপের তালিকা দেখা যাবে।";
+    document.querySelector("#activity-status").dataset.tone = "info";
     document.querySelector("#comment-pending-count").textContent = "০";
     document.querySelector("#question-pending-count").textContent = "০";
     document.querySelector("#submission-pending-count").textContent = "০";
@@ -961,7 +987,7 @@
   }
 
   function setView(view, filter = "all") {
-    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions"].includes(view) ? view : "editor";
+    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions", "activity"].includes(view) ? view : "editor";
     if (nextView !== activeView && activeView === "editor" && busy) {
       setMessage("সংরক্ষণ চলমান—শেষ না হওয়া পর্যন্ত editor ছেড়ে যাবেন না।", "warning");
       return false;
@@ -976,6 +1002,7 @@
     document.querySelector("#questions-view").hidden = activeView !== "questions";
     document.querySelector("#submissions-view").hidden = activeView !== "submissions";
     document.querySelector("#suggestions-view").hidden = activeView !== "suggestions";
+    document.querySelector("#activity-view").hidden = activeView !== "activity";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const selected = button.dataset.view === activeView;
       button.classList.toggle("is-active", selected);
@@ -1006,6 +1033,7 @@
       if (suggestionsLoaded) renderSuggestions();
       else loadSuggestions().catch((error) => setSuggestionStatus(friendlyBackendError(error), "error"));
     }
+    if (activeView === "activity") loadActivity({ force: true }).catch(() => {});
     if (activeView === "overview") renderOverview();
     scrollToTop();
   }
@@ -1268,7 +1296,7 @@
       renderRecords();
       renderOverview();
       setConnectionState("connected");
-      setRecordActionStatus(result.message || "কনটেন্টটি স্থায়ীভাবে মুছে ফেলা হয়েছে।", "success");
+      setRecordActionStatus(`${result.message || "কনটেন্টটি স্থায়ীভাবে মুছে ফেলা হয়েছে।"}${activityLogWarning(result)}`, result.activityLogged === false ? "warning" : "success");
     } catch (error) {
       setRecordActionStatus(friendlyBackendError(error), "error");
     } finally {
@@ -1712,6 +1740,115 @@
     document.querySelector("#suggestion-pending-count").textContent = bn.format(pending);
   }
 
+  function activityActionLabel(action) {
+    const labels = {
+      "content.created": "খসড়া তৈরি",
+      "content.published": "কনটেন্ট প্রকাশ",
+      "content.updated": "কনটেন্ট সম্পাদনা",
+      "content.unpublished": "প্রকাশ থেকে খসড়া",
+      "content.deleted": "কনটেন্ট মুছে ফেলা",
+      "comment.pending": "মন্তব্য pending করা",
+      "comment.approved": "মন্তব্য অনুমোদন",
+      "comment.rejected": "মন্তব্য প্রত্যাখ্যান",
+      "question.pending": "প্রশ্নের উত্তর pending",
+      "question.approved": "প্রশ্নোত্তর প্রকাশ",
+      "question.rejected": "প্রশ্ন প্রত্যাখ্যান",
+      "submission.reviewed": "লেখকের জন্য private মতামত সংরক্ষণ",
+      "submission.pending": "পাঠকের লেখা pending করা",
+      "submission.approved": "পাঠকের লেখা প্রকাশ",
+      "submission.rejected": "পাঠকের লেখা প্রত্যাখ্যান",
+      "suggestion.dismissed": "পরামর্শ আর্কাইভ",
+    };
+    return labels[action] || "অ্যাডমিন কার্যকলাপ";
+  }
+
+  function activityEntityLabel(entityType) {
+    return ({
+      content: "কনটেন্ট",
+      comment: "মন্তব্য",
+      question: "প্রশ্ন",
+      submission: "পাঠকের লেখা",
+      suggestion: "পরামর্শ",
+    })[entityType] || "রেকর্ড";
+  }
+
+  function renderActivity() {
+    const list = document.querySelector("#activity-list");
+    const empty = document.querySelector("#activity-empty");
+    const status = document.querySelector("#activity-status");
+    const fragment = document.createDocumentFragment();
+    activities.forEach((event) => {
+      const item = document.createElement("li");
+      item.className = "activity-item";
+      const main = document.createElement("div");
+      main.className = "activity-item-main";
+      const title = document.createElement("strong");
+      title.className = "activity-item-title";
+      title.textContent = activityActionLabel(event.action);
+      const entity = document.createElement("code");
+      entity.className = "activity-item-entity";
+      entity.textContent = `${activityEntityLabel(event.entityType)} · ${String(event.entityKey || "")}`;
+      const actor = document.createElement("span");
+      actor.className = "activity-item-actor";
+      actor.textContent = event.actor === "admin" ? "শেয়ার করা Admin account" : "অ্যাডমিন অ্যাকাউন্ট";
+      const time = document.createElement("time");
+      const parsed = new Date(event.createdAt || "");
+      time.dateTime = Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
+      time.textContent = Number.isNaN(parsed.getTime()) ? "তারিখ নেই" : feedbackDate(event.createdAt);
+      main.append(title, entity, actor);
+      item.append(main, time);
+      fragment.append(item);
+    });
+    list.replaceChildren(fragment);
+    list.hidden = activities.length === 0;
+    empty.hidden = activities.length !== 0;
+    status.textContent = activities.length
+      ? `সর্বশেষ ${bn.format(activities.length)}টি কাজ দেখানো হচ্ছে।`
+      : "এখনো কোনো কার্যকলাপ নেই।";
+    status.dataset.tone = activities.length ? "success" : "info";
+  }
+
+  async function loadActivity({ force = false } = {}) {
+    if (activityLoaded && !force) return activities;
+    if (activityLoadPromise) return activityLoadPromise;
+    const session = authSession;
+    const pending = (async () => {
+      const status = document.querySelector("#activity-status");
+      status.textContent = "কার্যকলাপের তালিকা লোড হচ্ছে…";
+      status.dataset.tone = "info";
+      try {
+        const result = await requestJson(API.activity);
+        if (session !== authSession) return [];
+        activities = Array.isArray(result.events) ? result.events : [];
+        activityLoaded = true;
+        renderActivity();
+        return activities;
+      } catch (error) {
+        if (session !== authSession) return [];
+        status.textContent = friendlyBackendError(error);
+        status.dataset.tone = "error";
+        throw error;
+      }
+    })();
+    activityLoadPromise = pending;
+    try { return await pending; }
+    finally { if (activityLoadPromise === pending) activityLoadPromise = null; }
+  }
+
+  async function refreshActivity(button) {
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "হালনাগাদ হচ্ছে…";
+    try {
+      await loadActivity({ force: true });
+    } catch {
+      // The activity status contains the actionable error.
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
   async function loadSuggestions({ force = false } = {}) {
     if (suggestionsLoaded && !force) return suggestions;
     if (suggestionsLoadPromise) return suggestionsLoadPromise;
@@ -1792,7 +1929,8 @@
         ? { ...comment, status: result.comment?.status || status, moderatedAt: result.comment?.moderatedAt || "" }
         : comment);
       selectedFeedbackIds.comments.delete(String(id));
-      setFeedbackStatus("comments", status === "approved" ? "মন্তব্যটি প্রকাশিত হয়েছে।" : "মন্তব্যটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।", "success");
+      const commentMessage = status === "approved" ? "মন্তব্যটি প্রকাশিত হয়েছে।" : "মন্তব্যটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।";
+      setFeedbackStatus("comments", `${commentMessage}${activityLogWarning(result)}`, result.activityLogged === false ? "warning" : "success");
       renderComments();
     } catch (error) {
       setFeedbackStatus("comments", friendlyBackendError(error), "error");
@@ -1823,9 +1961,10 @@
         }
         : question);
       selectedFeedbackIds.questions.delete(String(id));
-      setFeedbackStatus("questions", status === "approved"
+      const questionMessage = status === "approved"
         ? "উত্তরটি প্রকাশিত হয়েছে; public প্রশ্নোত্তর পাতায় শুধু প্রশ্ন ও উত্তর দেখাবে।"
-        : status === "rejected" ? "প্রশ্নটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।" : "উত্তরটি pending খসড়া হিসেবে সংরক্ষিত হয়েছে।", "success");
+        : status === "rejected" ? "প্রশ্নটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।" : "উত্তরটি pending খসড়া হিসেবে সংরক্ষিত হয়েছে।";
+      setFeedbackStatus("questions", `${questionMessage}${activityLogWarning(result)}`, result.activityLogged === false ? "warning" : "success");
       renderQuestions();
     } catch (error) {
       setFeedbackStatus("questions", friendlyBackendError(error), "error");
@@ -1846,9 +1985,10 @@
       submissions = submissions.map((submission) => submission.id === id
         ? { ...submission, reviewerFeedback: update.reviewerFeedback ?? feedback, updatedAt: update.updatedAt || submission.updatedAt }
         : submission);
-      setFeedbackStatus("submissions", feedback
+      const feedbackMessage = feedback
         ? "মতামত Admin-এ private নোট হিসেবে সংরক্ষিত হয়েছে। চাইলে যোগাযোগের তথ্য ব্যবহার করে আলাদাভাবে পাঠান।"
-        : "সংরক্ষিত মতামত মুছে ফেলা হয়েছে।", "success");
+        : "সংরক্ষিত মতামত মুছে ফেলা হয়েছে।";
+      setFeedbackStatus("submissions", `${feedbackMessage}${activityLogWarning(result)}`, result.activityLogged === false ? "warning" : "success");
       renderSubmissions();
     } catch (error) {
       setFeedbackStatus("submissions", friendlyBackendError(error), "error");
@@ -1877,9 +2017,10 @@
         }
         : submission);
       selectedFeedbackIds.submissions.delete(String(id));
-      setFeedbackStatus("submissions", status === "approved"
+      const submissionMessage = status === "approved"
         ? "লেখাটি অনুমোদিত হয়েছে এবং লেখকের দেওয়া নামসহ public পাতায় প্রকাশিত হয়েছে।"
-        : "লেখাটি প্রত্যাখ্যাত/প্রকাশ থেকে সরানো হয়েছে; public API-তে আর দেখাবে না।", "success");
+        : "লেখাটি প্রত্যাখ্যাত/প্রকাশ থেকে সরানো হয়েছে; public API-তে আর দেখাবে না।";
+      setFeedbackStatus("submissions", `${submissionMessage}${activityLogWarning(result)}`, result.activityLogged === false ? "warning" : "success");
       renderSubmissions();
     } catch (error) {
       setFeedbackStatus("submissions", friendlyBackendError(error), "error");
@@ -1903,7 +2044,8 @@
         ? { ...suggestion, status: update.status || "dismissed", dismissedAt: update.dismissedAt || suggestion.dismissedAt }
         : suggestion);
       selectedFeedbackIds.suggestions.delete(String(id));
-      setSuggestionStatus("বার্তাটি আর্কাইভ হয়েছে; এটি মুছে ফেলা হয়নি এবং ‘বাতিল করা’ ফিল্টারে থাকবে।", "success");
+      const message = `বার্তাটি আর্কাইভ হয়েছে; এটি মুছে ফেলা হয়নি এবং ‘বাতিল করা’ ফিল্টারে থাকবে।${activityLogWarning(result)}`;
+      setSuggestionStatus(message, result.activityLogged === false ? "warning" : "success");
       renderSuggestions();
     } catch (error) {
       setSuggestionStatus(friendlyBackendError(error), "error");
@@ -1961,6 +2103,7 @@
     updateBulkToolbar(kind);
     const successIds = new Set();
     const failures = [];
+    let activityLogFailures = 0;
     const session = authSession;
     const statusNode = kind === "suggestions" ? null : document.querySelector(`#${kind}-status`);
     if (kind === "suggestions") setSuggestionStatus(`${bn.format(selected.length)}টি বার্তায় archive action চলছে…`, "info");
@@ -1999,6 +2142,7 @@
               ? { ...row, status: update.status || "dismissed", dismissedAt: update.dismissedAt || row.dismissedAt }
               : row);
           }
+          if (result.activityLogged === false) activityLogFailures++;
           successIds.add(String(item.id));
           selectedFeedbackIds[kind].delete(String(item.id));
         } catch (error) {
@@ -2013,8 +2157,12 @@
       const summary = failures.length
         ? `${bn.format(successIds.size)}টি সম্পন্ন; ${bn.format(failures.length)}টি ব্যর্থ—ব্যর্থগুলো এখনো নির্বাচিত আছে। ${friendlyBackendError(failures[0])}`
         : `${bn.format(successIds.size)}টি item-এ ${actionLabel} সম্পন্ন হয়েছে।`;
-      if (kind === "suggestions") setSuggestionStatus(summary, failures.length ? "error" : "success");
-      else setFeedbackStatus(kind, summary, failures.length ? "error" : "success");
+      const logNotice = activityLogFailures
+        ? ` ${bn.format(activityLogFailures)}টি action audit log-এ লেখা যায়নি—D1 health ও migration 0006 পরীক্ষা করুন।`
+        : "";
+      const tone = failures.length ? "error" : activityLogFailures ? "warning" : "success";
+      if (kind === "suggestions") setSuggestionStatus(`${summary}${logNotice}`, tone);
+      else setFeedbackStatus(kind, `${summary}${logNotice}`, tone);
     } finally {
       bulkModerationRunning.delete(kind);
       if (kind === "comments") renderComments();
@@ -2109,7 +2257,8 @@
       const publishedLink = status === "published" && result.contentUrl
         ? { url: result.contentUrl, label: "প্রকাশিত পাতা খুলুন ↗" }
         : null;
-      setMessage(result.message || (status === "published" ? "কনটেন্ট প্রকাশিত হয়েছে।" : "খসড়া সংরক্ষিত হয়েছে।"), "success", publishedLink);
+      const saveMessage = result.message || (status === "published" ? "কনটেন্ট প্রকাশিত হয়েছে।" : "খসড়া সংরক্ষিত হয়েছে।");
+      setMessage(`${saveMessage}${activityLogWarning(result)}`, result.activityLogged === false ? "warning" : "success", publishedLink);
       try { await loadRecords(); } catch { /* The successful save remains visible. */ }
     } catch (error) {
       if (error.status >= 500) setConnectionState("error", error);
@@ -2225,6 +2374,7 @@
   document.querySelector("#questions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#submissions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#suggestions-refresh").addEventListener("click", (event) => refreshSuggestions(event.currentTarget));
+  document.querySelector("#activity-refresh").addEventListener("click", (event) => refreshActivity(event.currentTarget));
   form.addEventListener("input", handleEditorChange);
   form.addEventListener("change", handleEditorChange);
   form.addEventListener("submit", (event) => submitForm(event, "published"));

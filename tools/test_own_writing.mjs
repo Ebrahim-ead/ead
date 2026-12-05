@@ -203,6 +203,30 @@ ok(reference.rel.includes('noopener') && reference.rel.includes('nofollow'), 'Ex
 equal(detailDocument.title, `${article.title} — Ebrahim Ead`, 'The reader updates the document title from published content');
 equal(detailDocument.querySelector('meta[name="description"]').content, article.excerpt, 'The reader updates its description metadata');
 equal(detailDocument.querySelector('link[rel="canonical"]').href, `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${article.slug}`, 'The canonical URL reflects the requested reader route');
+const articleSchema = JSON.parse(detailDocument.querySelector('#ead-schema').textContent);
+const schemaArticle = articleSchema['@graph'].find((node) => node['@type'] === 'Article');
+equal(schemaArticle.headline, article.title, 'The runtime Article structured data contains the published headline');
+equal(schemaArticle.mainEntityOfPage['@id'], `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${article.slug}`, 'Structured data points to the canonical GitHub Pages reader URL');
+equal(schemaArticle.datePublished, publishedRecord.publishedAt, 'Article structured data includes its publication timestamp');
+equal(schemaArticle.dateModified, publishedRecord.updatedAt, 'Article structured data includes its modification timestamp');
+
+const aliasSlug = 'legacy-public-article';
+const canonicalSlug = 'current-public-article';
+const aliasArticle = { ...article, slug: canonicalSlug, title: 'Canonical article after rename' };
+const aliasRecord = { ...publishedRecord, slug: canonicalSlug, title: aliasArticle.title, article: aliasArticle };
+const aliasDom = domFor(`https://ebrahim-ead.github.io/ead/own-writing.html?slug=${aliasSlug}`);
+const aliasWindow = aliasDom.window;
+const aliasCalls = [];
+aliasWindow.fetch = async (url) => {
+  aliasCalls.push(String(url));
+  return jsonResponse({ record: aliasRecord });
+};
+aliasWindow.eval(readerScript);
+await new Promise((resolve) => setTimeout(resolve, 0));
+equal(aliasCalls[0], `${api}?slug=${aliasSlug}`, 'Old shared URLs resolve through the public slug-alias API');
+equal(aliasWindow.location.search, `?slug=${canonicalSlug}`, 'The reader replaces an old slug URL with the current canonical slug');
+equal(aliasWindow.document.querySelector('link[rel="canonical"]').href, `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${canonicalSlug}`, 'Canonical metadata uses the destination slug after alias resolution');
+equal(aliasWindow.document.querySelector('#own-writing-article h1').textContent, aliasArticle.title, 'An old shared URL still displays the renamed article');
 
 const readerDetailDom = domFor(`https://ebrahim-ead.github.io/ead/own-writing.html?slug=${readerSubmission.slug}`);
 const readerDetailWindow = readerDetailDom.window;

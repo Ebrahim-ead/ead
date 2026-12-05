@@ -2,7 +2,7 @@
 
 অ্যাডমিন প্যানেলের স্থায়ী ঠিকানা **`https://ebrahim-ead.github.io/ead/admin.html`**। এই ঠিকানাটি GitHub Pages-এর static `admin.html`; এটি password-protected API calls পাঠায় বর্তমান Cloudflare Worker **`ead-content-admin`**-এ। Admin password যাচাই হয় Worker-এ। লেখা সংরক্ষণ বা প্রকাশের জন্য **GitHub token, GitHub API, Pull Request, review বা merge লাগে না**।
 
-এই branch-এ Worker ও D1 implementation, public reader/search, প্রবন্ধ-মন্তব্য, পাঠক-প্রশ্নোত্তর, পাঠকের নিজের লেখা জমা/preview/approval workflow এবং ব্যক্তিগত সাইট-পরামর্শ/সমস্যা inbox প্রস্তুত। ব্যবহারকারীর দেওয়া database name `eadd1` ও ID `d63b188d-43d4-406f-9473-b0413217b2b3` দিয়ে repository root-এর `wrangler.toml`-এ `CONTENT_DB` binding ঘোষণা করা হয়েছে। **এই config এখনও deploy করা হয়নি; production D1-এ migration, secret বা setting পরিবর্তনও করা হয়নি।** বর্তমানে deployed Worker-এ binding না থাকলে content/feedback API `503` দেবে। Binding deploy করার আগে পাঁচটি D1 migration প্রয়োগ করতে হবে, নইলে table অনুপস্থিত থাকবে।
+এই branch-এ Worker ও D1 implementation, public reader/search, প্রবন্ধ-মন্তব্য, পাঠক-প্রশ্নোত্তর, পাঠকের নিজের লেখা জমা/preview/approval workflow, ব্যক্তিগত সাইট-পরামর্শ/সমস্যা inbox, Admin activity log এবং পুরোনো D1 slug-এর alias সমর্থন প্রস্তুত। ব্যবহারকারীর দেওয়া database name `eadd1` ও ID `d63b188d-43d4-406f-9473-b0413217b2b3` দিয়ে repository root-এর `wrangler.toml`-এ `CONTENT_DB` binding ঘোষণা করা হয়েছে। **এই config এখনও deploy করা হয়নি; production D1-এ migration, secret বা setting পরিবর্তনও করা হয়নি।** বর্তমানে deployed Worker-এ binding না থাকলে content/feedback API `503` দেবে। পূর্ণ এই schema-র জন্য ছয়টি D1 migration লাগে; তবে production migration-এর কঠোর safety gate নিচে দেওয়া আছে—এটি অতিক্রম করে apply করা যাবে না।
 
 ## প্রকাশনা কীভাবে কাজ করে
 
@@ -18,7 +18,7 @@ Public `/api/public/content` GET endpoint শুধু `published` record দে
 
 EAD public website এখনও GitHub Pages-এর static site। GitHub-এর কোনো token ব্যবহার না করে Worker/D1-এ write করলে GitHub Pages-এ নতুন per-article `.html` file, listing source, search-index file বা sitemap file বদলানো যায় না। তাই direct-published content-এর URL হলো query-based reader route `own-writing.html?slug=...`; এটি `<slug>.html` নয়। আগের static page/URL-গুলো অপরিবর্তিত থাকে।
 
-নতুন পাঠক-পাতাটি static `sitemap.xml`-এ আছে, কিন্তু প্রতিটি D1 article-এর URL sitemap-এ স্বয়ংক্রিয়ভাবে যোগ হয় না। Reader page browser-এ D1 থেকে লেখা নিয়ে DOM তৈরি করে; page title/description/canonical JS-এ হালনাগাদ হয়। JavaScript চালায় না এমন crawler, social-card preview এবং server-rendered SEO-র আচরণ static article-এর সমতুল্য নয়। Site search D1-এর public listing থেকে runtime-এ direct-published লেখা যোগ করে; network/API না থাকলে D1 content search বা load হবে না। D1 content নতুন query URL-এ **offline cache করা হয় না**। এই implementation পুরোনো static article URL, sitemap coverage, SEO বা offline আচরণ সমান রেখেছে—এমন দাবি করে না।
+নতুন পাঠক-পাতাটি static `sitemap.xml`-এ থাকে। GitHub Actions-এর ছয়-ঘণ্টার public-only refresh job published D1 summaries ও approved reader-writing slugs নিয়ে query-based URL এবং record timestamp যোগ/হালনাগাদ করে; feed ব্যর্থ/অসঠিক হলে বিদ্যমান sitemap অক্ষত থাকে। Job private contact, article body বা Admin token পড়ে না। Reader page browser-এ D1 থেকে লেখা নিয়ে DOM তৈরি করে; page title, description, Open Graph/canonical metadata ও Article JSON-LD JS-এ হালনাগাদ হয়। JavaScript চালায় না এমন crawler, social-card preview এবং server-rendered SEO-র আচরণ static article-এর সমতুল্য নয়। Site search D1-এর public listing থেকে runtime-এ direct-published লেখা যোগ করে; network/API না থাকলে D1 content search বা load হবে না। D1 content নতুন query URL-এ **offline cache করা হয় না**। এই implementation পুরোনো static article URL ও query-route পছন্দ অক্ষুণ্ণ রাখে; sitemap coverage উন্নত হলেও server-rendered SEO বা offline আচরণ static article-এর সমতুল্য—এমন দাবি করে না।
 
 ## Production-এ চালুর আগে D1 migration ও deployment
 
@@ -37,24 +37,24 @@ D1 migration Worker deploy-এর সঙ্গে নিজে থেকে চ�
 #### Backup (প্রতি schema release ও নিয়মিত বিরতিতে)
 
 1. Cloudflare Dashboard-এ **Storage & databases → D1** খুলে database name `eadd1` এবং ID `d63b188d-43d4-406f-9473-b0413217b2b3` মিলিয়ে নিন। Repository root-এর `wrangler.toml`-এ একই ID bind আছে—দুটো না মিললে থামুন।
-2. Repository root থেকে `tools/backup_d1.sh` চালান। Script root Wrangler config-এ expected database ID না পেলে export করতে অস্বীকার করে; `wrangler d1 export eadd1 --remote` চালিয়ে schema/data-সহ SQL dump তৈরি করে `.private-d1-backups/`-এ রাখে। Directory/file permission restrictive (`0700`/`0600`), dump non-empty কি না পরীক্ষা হয় এবং SHA-256 sidecar লেখা হয়।
-3. Backup folder `.gitignore`-এ আছে। তবুও `git status`-এ কোনো dump/sidecar দেখা গেলে commit করবেন না। Export-এ পাঠকের private contact, প্রশ্ন ও অন্যান্য ব্যক্তিগত তথ্য থাকতে পারে—encrypted, access-limited storage-এ রাখুন; email/chat/issue/PR-এ পাঠাবেন না। আলাদা নিরাপদ storage-এ আরেক copy রাখুন এবং retention policy অনুযায়ী পুরোনো backup মুছুন।
-4. Backup-এর checksum সেই directory-তে গিয়ে `sha256sum -c <backup-basename>.sql.sha256` দিয়ে যাচাই করুন; sidecar-এ শুধু filename থাকে, তাই backup ও checksum আলাদা folder-এ সরালেও পরীক্ষা কাজ করে। এই script production export করে; এই কাজের সময় কোনো remote export চালানো হয়নি।
+2. Repository root থেকে `tools/backup_d1.sh` চালান। Script root Wrangler config-এ expected database ID না পেলে export করতে অস্বীকার করে; `wrangler d1 export eadd1 --remote` চালিয়ে schema/data-সহ SQL dump তৈরি করে `.private-d1-backups/`-এ রাখে। Directory/file permission restrictive (`0700`/`0600`), dump non-empty কি না পরীক্ষা হয়, এবং SHA-256 sidecar ও database identity manifest লেখা হয়।
+3. Backup folder `.gitignore`-এ আছে। Export-এ পাঠকের private contact, প্রশ্ন ও অন্যান্য ব্যক্তিগত তথ্য থাকতে পারে। **Backup কেবল local-only থাকবে**—Git, email/chat/issue/PR, GitHub Actions artifact, third-party/cloud/sync storage-এ copy/upload করবেন না; কোনো off-device backup এই workflow তৈরি বা দাবি করে না। Local disk-এর access সীমিত রাখুন।
+4. `tools/check_d1_backups.sh` সব SQL/checksum/manifest, database ID ও permission যাচাই করে এবং শেষ verified backup সাত দিনের বেশি পুরোনো হলে failure দেয় (পরিবর্তনযোগ্য: `EAD_D1_BACKUP_MAX_AGE_DAYS`)। `tools/verify_d1_backup.mjs <backup.sql>` checksum/identity যাচাইয়ের পর SQL-কে isolated in-memory SQLite-এ restore করে integrity, foreign keys, প্রয়োজনীয় tables/triggers পরীক্ষা করে—কোনো remote D1 বদলায় না। `tools/prune_d1_backups.sh` verified ৯০ দিনের পুরোনো set কেবল dry-run-এ দেখায়; সত্যিকারের delete-এ আলাদা `--apply` লাগে।
+5. এই monitoring local checker; GitHub/Worker-এ backup metadata বা file পাঠানো হয় না। কোনো OS scheduler এই repository থেকে স্বয়ংক্রিয়ভাবে install করা হয়নি—ব্যবহারকারী local machine-এ periodic schedule না করলে checker নিজে থেকে জাগবে না। Admin health তাই backup `not_monitored` দেখায়; freshness-এর autonomous monitoring চালু আছে—এমন দাবি করা হচ্ছে না। এই session-এ real remote export চালানো হয়নি।
 
 #### Migration (প্রয়োগের আগে backup ও database ID যাচাই আবশ্যক)
 
 1. `npx wrangler d1 migrations list eadd1 --remote` দিয়ে remote migration history ও pending তালিকা দেখুন। Dashboard-এও database ID যাচাই করুন। অচেনা schema/history, missing binding বা অন্য database দেখালে থামুন।
-2. Migrations repository-তে `cloudflare-admin/migrations/`-এ ক্রমানুসারে আছে: `0001_admin_content.sql`, `0002_reader_feedback.sql`, `0003_reader_submissions.sql`, `0004_private_suggestions.sql`, `0005_admin_content_versions.sql`। নতুন `0005` `admin_content_versions` table/index এবং update/delete triggers তৈরি করে; content পরিবর্তন বা publish-state বদলালে আগের পূর্ণ article JSON, title, status ও timestamp সংরক্ষণ করে, প্রতি slug-এ সর্বশেষ ২০টি সংস্করণ রাখে। Slug rename-এ history নতুন slug-এ স্থানান্তর হয়; record স্থায়ীভাবে delete করলে তার history-ও মুছে যায়।
-3. History ঠিক থাকলে এবং backup যাচাইয়ের পরেই `npx wrangler d1 migrations apply eadd1 --remote` চালান। Wrangler যে database/migration দেখায় তা পড়ে নিশ্চিত করুন; অচেনা pending SQL বা ভুল ID হলে prompt-এ এগোবেন না। Migration একবারে প্রয়োগ করুন, output সফল কি না দেখুন, তারপর আবার `migrations list` চালিয়ে pending শূন্য নিশ্চিত করুন।
-4. Apply ব্যর্থ হলে Worker deploy করবেন না। Migration-এর idempotent `IF NOT EXISTS` clauses পুরোনো table/column-এর schema-সমতা প্রমাণ করে না; নিজে হাতে schema rewrite বা production table drop করবেন না। Error ও backup ID নিয়ে schema যাচাই করে আলাদা repair plan করুন।
-5. Worker deploy/merge-এর পরে Admin dashboard-এর **Worker ও D1 সংযোগ** card-এ schema `ready` দেখুন। `needs_migration` হলে card অনুপস্থিত table/trigger-এর নাম ও migration 0005-এর নির্দেশ দেখায়। Health endpoint backup-কে monitor করে না; backup timestamp দেখানো হয় না।
+2. Repository migrations হলো `0001_admin_content.sql`, `0002_reader_feedback.sql`, `0003_reader_submissions.sql`, `0004_private_suggestions.sql`, `0005_admin_content_versions.sql` ও `0006_admin_activity_and_slug_aliases.sql`। `0005` bounded (প্রতি slug সর্বশেষ ২০) version history রাখে; `0006` পুরোনো slug alias, private metadata-বিহীন সর্বশেষ ১,০০০ Admin activity event এবং retention trigger যোগ করে।
+3. **এই release-এর বাধ্যতামূলক migration gate:** production `migrations list`-এ pending হিসেবে কেবল `0005_admin_content_versions.sql` থাকলেই এবং identity/backup/checksum সফলভাবে যাচাই হলেই শুধু `0005` apply করা অনুমোদিত। `0001–0004`, `0006` বা অন্য কোনো migration pending/অচেনা দেখা গেলে—অথবা তালিকা/ID নিশ্চিত করা না গেলে—কোনো migration apply বা Worker deploy করবেন না। Migration `0006` local branch-এ নতুন; remote list/ID/backup এখানে যাচাই করা যায়নি, তাই কোনো production migration বা deploy করা হয়নি। Local `0006` pending থাকলে strict gate পূরণ হয় না; সেটি apply করার অনুমতি এই workflow নেয় না।
+4. `0005` অনুমোদিত অবস্থায় apply করলে তার আগে independent local backup checksum ও `tools/verify_d1_backup.mjs` restore rehearsal pass নিশ্চিত করুন, Database Dashboard ID মিলিয়ে নিন, Wrangler যে একমাত্র migration apply করতে যাচ্ছে সেটি পড়ে নিন; তারপর একটিমাত্র migration চালিয়ে আবার remote list যাচাই করুন। এই তালিকা যাচাই করার মতো Cloudflare access না থাকলে থামুন—CLI-র অনুমান বা local schema দেখে production migration করবেন না।
+5. Apply ব্যর্থ হলে Worker deploy করবেন না। `IF NOT EXISTS` পুরোনো schema-র সমতা প্রমাণ করে না; নিজে হাতে production table drop/rewrite করবেন না। Migration প্রয়োগ সম্ভব ও অনুমোদিত না হওয়া পর্যন্ত নতুন Admin activity/alias endpoint production-ready নয়। Dashboard health-এ `needs_migration` এলে missing table/trigger দেখুন; health local-only backup দেখে না।
 
-#### Restore / disaster recovery
+#### Local restore rehearsal / disaster recovery
 
-1. Live D1-এ dump সরাসরি execute করে restore করবেন না: export SQL-এ existing rows, schema ও triggers থাকতে পারে; production database-এ চালালে conflict বা অনিচ্ছাকৃত data overwrite/duplicate হতে পারে। আগে writes বন্ধ/নিয়ন্ত্রিত করার plan, database ID double-check এবং incident backup ছাড়া live restore নয়।
-2. Recovery rehearsal-এ Cloudflare-এ **আলাদা disposable D1 database** তৈরি করুন; root `wrangler.toml`-এর production ID বদলাবেন না। Restore target-এর নিজস্ব ID-সহ temporary Wrangler config ব্যবহার করুন এবং সেটি production branch/config-এ commit করবেন না।
-3. Temporary config-এর database target Dashboard-এ যাচাই করে dump-টি isolated D1-এ import করুন (Wrangler D1 `execute --remote --file <backup.sql>`). Output, table/trigger counts, `admin_content_versions` history, feedback/submission/suggestion row counts এবং representative public/admin reads যাচাই করুন; private contact data নিরাপদ রাখুন। `sha256sum -c` pass না করলে import করবেন না।
-4. Rehearsal সফল হলে actual incident-এ নতুন isolated database-কে staging Worker-এ bind করে smoke-test করুন। Production cutover বা in-place import কেবল owner-এর অনুমোদন, write freeze, fresh pre-restore backup এবং যাচাই করা cutover/rollback plan নিয়ে করুন। GitHub Pages/Worker code merge নিজে D1 backup, migration বা restore চালায় না।
+1. Export SQL production D1-এ সরাসরি execute করবেন না: schema/rows/triggers conflict বা অনিচ্ছাকৃত data overwrite করতে পারে।
+2. Local-only rehearsal-এর জন্য `node --disable-warning=ExperimentalWarning tools/verify_d1_backup.mjs <backup.sql>` ব্যবহার করুন। এটি আগে `.sha256` ও identity manifest মিলিয়ে, trusted-schema বন্ধ রাখা in-memory SQLite-এ dump চালায়, integrity/FK checks এবং 0006 schema objects পরীক্ষা করে। Network/Cloudflare D1-এ কোনো data পাঠানো হয় না।
+3. এই rehearsal SQL parse/SQLite schema consistency যাচাই করে; Cloudflare D1-এ import/cutover, live data-র completeness বা production Worker compatibility প্রমাণ করে না। কোনো private backup তৃতীয় পক্ষের storage-এ পাঠানো, remote disposable D1-এ import, production restore/cutover—সবই local-only scope-এর বাইরে এবং এই কাজের অংশ নয়। বাস্তব incident-এ backup-টি local রাখুন; restore path আলাদা, explicit owner decision/authorization ছাড়া শুরু করবেন না।
 
 ### ৪. তারপর Worker deploy ও যাচাই
 
@@ -65,7 +65,8 @@ Migration সফল এবং `CONTENT_DB` binding ঠিক database-এ আছ
 - `GET /api/auth` — Worker-এ admin password যাচাইয়ের পর session identity ফেরত দেয়।
 - `GET /api/content/records` — auth-protected D1 library; সর্বোচ্চ ২০০ record।
 - `POST /api/content/submit` — auth-protected JSON; `article`, `status` (`draft` বা `published`) এবং edit/rename-এর `originalSlug` ও edit-এর `originalUpdatedAt` (আগের record-এর exact `updatedAt`) গ্রহণ করে; mismatch বা concurrent write হলে `409` দিয়ে stale edit থামায়। Server-side `validateArticle`-ই article schema, slug, category, HTTPS references ও size সীমা যাচাই করে।
-- `GET /api/content/health` — authenticated D1 schema health; `ready`/`needs_migration`, missing table/trigger এবং schema version ফেরত দেয়। Backup timestamp monitor করে না।
+- `GET /api/content/health` — authenticated D1 schema health; `ready`/`needs_migration`, configured-vs-expected database identity, missing table/trigger এবং schema version ফেরত দেয়। Runtime D1 binding-এর প্রকৃত ID introspect করতে পারে না; local backup timestamp Worker থেকে দেখা যায় না।
+- `GET /api/content/activity?limit=50` — authenticated Admin-only activity feed; action/entity type, slug বা opaque record ID, shared Admin actor label ও timestamp ফেরত দেয়; article body/contact/private suggestion text নয়। Migration 0006-এর trigger সর্বশেষ ১,০০০টি event রাখে। সফল content/feedback moderation mutation response-এ `activityLogged: false` থাকলে write সফল হলেও event সংরক্ষিত হয়নি।
 - `GET /api/content/versions?slug=<slug>` এবং `GET /api/content/versions?slug=<slug>&id=<versionId>` — authenticated saved-content history ও full snapshot. Admin থেকে আগের সংস্করণ preview/restore করা যায়; restore-ও optimistic `originalUpdatedAt` check মেনে চলে।
 - `POST /api/content/delete` — auth-protected JSON `{slug}`; Admin content `draft` বা `published`—দুই অবস্থাতেই স্থায়ীভাবে মুছে দেয়। Published record মুছে গেলে public listing/detail-এ আর ফেরত আসে না; অজানা slug নিরাপদে প্রত্যাখ্যান করে। এটি পাঠক-লেখা বা অন্য feedback row মুছতে পারে না।
 - `GET /api/public/content` — anonymous, lightweight published listing; card metadata ও compact search text ফেরত দেয়, পূর্ণ article body নয়।
@@ -77,7 +78,7 @@ Migration সফল এবং `CONTENT_DB` binding ঠিক database-এ আছ
 - `GET /api/public/answers` — শুধু approved প্রশ্ন ও non-empty Admin answer ফেরত দেয়; নাম, email/phone ও religious identity বাদ থাকে। Public route-গুলো শুধু configured site origin থেকে cross-origin browser access মঞ্জুর করে।
 - `GET /api/feedback/comments`, `POST /api/feedback/comments/moderate`, `GET /api/feedback/questions`, `POST /api/feedback/questions/moderate`, `GET /api/feedback/submissions`, `POST /api/feedback/submissions/moderate`, `GET /api/feedback/suggestions`, `POST /api/feedback/suggestions/moderate` — password-authenticated Admin inbox/list ও moderation। প্রশ্ন approved করতে উত্তর আবশ্যক; পাঠক-লেখা approved না হওয়া পর্যন্ত public হয় না। Submission moderation endpoint-এ `{id, feedback}` পাঠিয়ে সর্বোচ্চ ২,০০০ অক্ষরের private reviewer feedback save করা যায়; `{id, status, feedback}` একই সঙ্গে মতামত ও moderation state বদলায়। Admin-only `reviewer_feedback`, suggestions এবং contact data public API-তে কখনো ফেরত আসে না। Suggestion moderation-এ `{id}` পাঠালে বার্তাটি `dismissed` archive-এ যায়, delete হয় না।
 - `POST /api/public/suggestions` — configured site-origin-only public form; improvement/problem, সর্বোচ্চ ৫,০০০ অক্ষরের বিবরণ এবং ঐচ্ছিক নাম/যোগাযোগ নিয়ে নতুন pending row-কে D1 `site_suggestions` table-এ রাখে। Public suggestions GET/list/detail route নেই; private submissions ও suggestions শুধু Admin inbox-এ ফেরত আসে।
-- D1 row-তে structured metadata, compact search field এবং সম্পাদনাযোগ্য সম্পূর্ণ article JSON থাকে। Slug primary key; rename-এ একই record update হয়, নতুন record-এর slug collision হলে 409 দেয়।
+- D1 row-তে structured metadata, compact search field এবং সম্পাদনাযোগ্য সম্পূর্ণ article JSON থাকে। Slug primary key; rename-এ একই record update হয় ও পুরোনো public slug সরাসরি বর্তমান published record-এ resolve হয় (stale URL chain নয়)। পুরোনো alias অন্য content-এ পুনর্ব্যবহারযোগ্য নয়; target unpublished/deleted হলে alias কোনো private content প্রকাশ করে না।
 
 ## Local checks
 
@@ -87,6 +88,7 @@ Repository root থেকে:
 node tools/test_admin_auth.mjs
 node tools/test_admin_content.mjs
 node --disable-warning=ExperimentalWarning tools/test_admin_content_versions.mjs
+node --disable-warning=ExperimentalWarning tools/test_admin_slug_aliases.mjs
 node tools/test_admin_worker.mjs
 node tools/test_admin_ui.mjs
 node tools/test_feedback.mjs
@@ -95,6 +97,9 @@ node tools/test_reader_submissions.mjs
 node tools/test_suggestions.mjs
 node tools/test_suggestions_ui.mjs
 node tools/test_own_writing.mjs
+node tools/test_own_writing_browser.mjs
+node tools/test_d1_backup.mjs
+python3 tools/test_d1_sitemap.py
 node tools/test_search.mjs
 npx wrangler deploy --dry-run
 ```

@@ -167,6 +167,8 @@ html[data-theme="light"] .article-comment-submit{color:#fff;background:linear-gr
 html[data-theme="light"] .answer-card{background:rgba(255,255,255,.82);box-shadow:0 10px 26px rgba(31,59,76,.08)}
 html[data-theme="light"] .answer-card-topic{color:#765000}
 @media(max-width:600px){.article-feedback-shell{padding:16px;border-radius:14px}.article-comment-submit{width:100%}.answer-card h2{font-size:16px}}
+@media(max-width:600px){.header-actions{gap:4px}}
+@media(prefers-reduced-motion:reduce) and (max-width:1080px){.nav{transform:translate(-50%,-14px) scale(.98)!important}.nav.open{transform:translate(-50%,0) scale(.98)!important}}
 
 
 

@@ -77,6 +77,10 @@ const bulkSuggestion = {
   status: 'pending',
   dismissedAt: null,
 };
+const activityEvents = [{
+  id: 1, action: 'content.published', entityType: 'content', entityKey: '<img src=x onerror=alert(1)>',
+  actor: 'admin', createdAt: '2026-10-31T00:00:00.000Z',
+}];
 let includeBulkSuggestion = false;
 const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const { window } = dom;
@@ -102,9 +106,12 @@ window.fetch = async (url, options = {}) => {
     result = { records: libraryRecords.map((item) => ({ ...item, article: { ...item } })) };
   } else if (fullUrl.pathname === '/api/content/health') {
     result = {
-      status: 'ready', schemaVersion: '0005', expectedTableCount: 6, presentTableCount: 6,
+      status: 'ready', schemaVersion: '0006', expectedTableCount: 8, presentTableCount: 8,
       missingTables: [], missingTriggers: [], backup: { status: 'not_monitored' },
+      database: { expectedName: 'eadd1', expectedId: 'd63b188d-43d4-406f-9473-b0413217b2b3', configuredName: 'eadd1', configuredId: 'd63b188d-43d4-406f-9473-b0413217b2b3', identityStatus: 'configured' },
     };
+  } else if (fullUrl.pathname === '/api/content/activity') {
+    result = { events: activityEvents.map((event) => ({ ...event })) };
   } else if (fullUrl.pathname === '/api/content/versions') {
     result = fullUrl.searchParams.has('id')
       ? { version: { ...priorVersion } }
@@ -290,6 +297,21 @@ window.document.querySelector('#overview-refresh-feedback').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
 const feedbackCallsAfterRefresh = calls.filter((call) => /\/api\/feedback\/(comments|questions|submissions)\?status=all$/.test(new URL(call.url).pathname + new URL(call.url).search)).length;
 assert.equal(feedbackCallsAfterRefresh - feedbackCallsBeforeRefresh, 3, 'Dashboard refresh reloads all three review queues');
+const activityCallsBeforeOpen = calls.filter((call) => new URL(call.url).pathname === '/api/content/activity').length;
+window.document.querySelector('[data-view="activity"]').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#activity-view').hidden, false, 'Admin can open the private activity-log panel');
+assert.equal(calls.filter((call) => new URL(call.url).pathname === '/api/content/activity').length, activityCallsBeforeOpen + 1, 'Opening the activity panel fetches its protected event list');
+const activityCall = calls.filter((call) => new URL(call.url).pathname === '/api/content/activity').at(-1);
+assert.equal(activityCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'The activity endpoint uses the in-memory admin session');
+assert.equal(window.document.querySelectorAll('#activity-list .activity-item').length, 1, 'The Admin panel renders a recent activity event');
+assert.match(window.document.querySelector('.activity-item-title').textContent, /কনটেন্ট প্রকাশ/);
+assert.equal(window.document.querySelector('.activity-item img'), null, 'Untrusted activity identifiers are rendered as text, not markup');
+assert.match(window.document.querySelector('.activity-item-entity').textContent, /<img src=x/);
+const activityCallsBeforeRefresh = calls.filter((call) => new URL(call.url).pathname === '/api/content/activity').length;
+window.document.querySelector('#activity-refresh').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(calls.filter((call) => new URL(call.url).pathname === '/api/content/activity').length, activityCallsBeforeRefresh + 1, 'The activity refresh button reloads the protected list');
 window.document.querySelector('[data-review-view="comments"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
 assert.equal(window.document.querySelector('#comments-view').hidden, false, 'Admin can open comment moderation');
@@ -691,6 +713,7 @@ assert.equal(window.document.querySelectorAll('#overview-records .overview-recor
 assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-item').length, 0, 'Logout clears private drafts from the in-memory dashboard');
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Logout clears private reader-submission details from memory');
 assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 0, 'Logout clears private site suggestions from memory');
+assert.equal(window.document.querySelectorAll('#activity-list .activity-item').length, 0, 'Logout clears private activity events from memory');
 assert.equal(window.document.querySelector('#submission-pending-count').textContent, '০', 'Logout clears the private submission badge');
 assert.equal(window.document.querySelector('#suggestion-pending-count').textContent, '০', 'Logout clears the private suggestion badge');
 loginInput.value = 'wrong-after-logout';
@@ -732,10 +755,12 @@ assert.equal(window.document.querySelector('#review-queue-status').textContent, 
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=12/, 'Worker-hosted Admin uses the current responsive styles');
+assert.match(workerHtml, /admin\.css\?v=13/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
 assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
-assert.match(workerHtml, /admin\.js\?v=15/, 'Worker-hosted Admin uses the current responsive navigation interactions');
+assert.match(workerHtml, /admin\.js\?v=16/, 'Worker-hosted Admin busts the changed activity-log script cache');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
+assert.match(workerHtml, /data-view="activity"/, 'Worker-hosted Admin includes the activity-log navigation');
+assert.match(workerHtml, /id="activity-view"/, 'Worker-hosted Admin includes the protected activity-log panel');
 assert.match(workerHtml, /id="overview-pending-comments"/, 'Worker-hosted Admin includes the live moderation queue');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
 const workerWindow = workerDom.window;
@@ -821,6 +846,46 @@ assert.equal(d1SubmitBody.originalSlug, null, 'A new editor entry is distinguish
 assert.match(d1ErrorWindow.document.querySelector('#form-message').textContent, /CONTENT_DB D1 binding/);
 assert.equal(d1ErrorWindow.document.querySelector('#connection-card').dataset.state, 'error', 'A submit-time D1 error is reflected in dashboard health');
 
+async function adminWithHealth(health) {
+  const healthDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
+  const healthWindow = healthDom.window;
+  healthWindow.matchMedia = () => ({ matches: true });
+  healthWindow.scrollTo = () => {};
+  healthWindow.fetch = async (url) => {
+    const pathname = new URL(url, healthWindow.location.href).pathname;
+    const result = pathname === '/api/auth' ? { email: 'অ্যাডমিন' }
+      : pathname === '/api/content/records' ? { records: [] }
+        : pathname === '/api/content/health' ? health
+          : pathname === '/api/feedback/comments' ? { comments: [] }
+            : pathname === '/api/feedback/questions' ? { questions: [] }
+              : pathname === '/api/feedback/submissions' ? { submissions: [] }
+                : pathname === '/api/feedback/suggestions' ? { suggestions: [] }
+                  : { events: [] };
+    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => result };
+  };
+  healthWindow.eval(script);
+  healthWindow.document.querySelector('#login-password').value = adminPassword;
+  healthWindow.document.querySelector('#login-form').dispatchEvent(new healthWindow.Event('submit', { bubbles: true, cancelable: true }));
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  return healthWindow;
+}
+const mismatchHealthWindow = await adminWithHealth({
+  status: 'database_config_mismatch', schemaVersion: '0006', expectedTableCount: 8, presentTableCount: 8,
+  missingTables: [], missingTriggers: [], database: {
+    expectedName: 'eadd1', expectedId: 'expected-id', configuredName: 'other-db', configuredId: 'wrong-id',
+  },
+});
+assert.equal(mismatchHealthWindow.document.querySelector('#connection-card').dataset.state, 'warning', 'An expected/configured D1 identity mismatch is a visible health warning');
+assert.match(mismatchHealthWindow.document.querySelector('#connection-title').textContent, /D1 database config মেলেনি/);
+assert.match(mismatchHealthWindow.document.querySelector('#connection-detail').textContent, /Dashboard/);
+const migrationHealthWindow = await adminWithHealth({
+  status: 'needs_migration', schemaVersion: '0006', expectedTableCount: 8, presentTableCount: 6,
+  missingTables: ['admin_content_slug_aliases', 'admin_activity_log'], missingTriggers: ['admin_activity_log_retain_latest_1000'],
+});
+assert.equal(migrationHealthWindow.document.querySelector('#connection-card').dataset.state, 'warning', 'An incomplete D1 migration is visible without locking the Admin');
+assert.match(migrationHealthWindow.document.querySelector('#connection-detail').textContent, /admin_content_slug_aliases/);
+assert.match(migrationHealthWindow.document.querySelector('#connection-detail').textContent, /verified backup ও checksum/);
+
 const recoveryDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const recoveryWindow = recoveryDom.window;
 recoveryWindow.matchMedia = () => ({ matches: true });
@@ -845,7 +910,7 @@ recoveryWindow.fetch = async (url) => {
   const pathname = new URL(url, recoveryWindow.location.href).pathname;
   const result = pathname === '/api/auth' ? { email: 'অ্যাডমিন' }
     : pathname === '/api/content/records' ? { records: [{ ...record, article: { ...record } }] }
-      : pathname === '/api/content/health' ? { status: 'ready', schemaVersion: '0005', expectedTableCount: 6, presentTableCount: 6, missingTables: [], missingTriggers: [], backup: { status: 'not_monitored' } }
+      : pathname === '/api/content/health' ? { status: 'ready', schemaVersion: '0006', expectedTableCount: 8, presentTableCount: 8, missingTables: [], missingTriggers: [], backup: { status: 'not_monitored' } }
         : pathname === '/api/feedback/comments' ? { comments: [] }
           : pathname === '/api/feedback/questions' ? { questions: [] }
             : pathname === '/api/feedback/submissions' ? { submissions: [] }
@@ -911,7 +976,7 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=12/, 'Responsive Admin styles use a fresh cache-busting version');
+assert.match(html, /admin\.css\?v=13/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
 assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
-assert.match(html, /admin\.js\?v=15/, 'Responsive navigation interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.js\?v=16/, 'Activity-log interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

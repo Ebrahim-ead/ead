@@ -5,6 +5,7 @@ import { onRequestGet as recordsGet, onRequest as recordsFallback } from "./func
 import { onRequestPost as deleteContentPost, onRequest as deleteContentFallback } from "./functions/api/content/delete.js";
 import { onRequestPost as submitPost, onRequest as submitFallback } from "./functions/api/content/submit.js";
 import { onRequestGet as contentHealthGet, onRequest as contentHealthFallback } from "./functions/api/content/health.js";
+import { onRequestGet as contentActivityGet, onRequest as contentActivityFallback } from "./functions/api/content/activity.js";
 import { onRequestGet as contentVersionsGet, onRequest as contentVersionsFallback } from "./functions/api/content/versions.js";
 import { onRequestGet as publicContentGet, onRequest as publicContentFallback } from "./functions/api/public/content.js";
 import { onRequestGet as publicCommentsGet, onRequestPost as publicCommentsPost, onRequest as publicCommentsFallback } from "./functions/api/public/comments.js";
@@ -28,6 +29,7 @@ const ROUTES = new Map([
   ["/api/content/delete", { POST: deleteContentPost, fallback: deleteContentFallback }],
   ["/api/content/submit", { POST: submitPost, fallback: submitFallback }],
   ["/api/content/health", { GET: contentHealthGet, fallback: contentHealthFallback }],
+  ["/api/content/activity", { GET: contentActivityGet, fallback: contentActivityFallback }],
   ["/api/content/versions", { GET: contentVersionsGet, fallback: contentVersionsFallback }],
   ["/api/feedback/comments", { GET: feedbackCommentsGet, fallback: feedbackCommentsFallback }],
   ["/api/feedback/comments/moderate", { POST: feedbackCommentsModerate, fallback: feedbackCommentsModerateFallback }],

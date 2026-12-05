@@ -18,6 +18,7 @@ function ok(value, message) {
 try {
   db.exec(readFileSync(new URL('0001_admin_content.sql', root), 'utf8'));
   db.exec(readFileSync(new URL('0005_admin_content_versions.sql', root), 'utf8'));
+  db.exec(readFileSync(new URL('0006_admin_activity_and_slug_aliases.sql', root), 'utf8'));
   const article = (slug, title, body = title) => JSON.stringify({
     kind: 'article', slug, title, category: 'দর্শন', subtitle: '', excerpt: title,
     introduction: body, sections: [{ heading: 'অধ্যায়', body }], conclusion: '', references: [],
@@ -72,7 +73,15 @@ try {
   db.prepare('DELETE FROM admin_content WHERE slug = ?').run('history-renamed');
   equal(versionsFor('history-renamed').length, 0, 'Deleting a content record removes its retained versions');
   equal(db.prepare("SELECT count(*) AS count FROM sqlite_master WHERE type = 'trigger' AND name IN ('admin_content_versions_after_update', 'admin_content_versions_after_delete')").get().count, 2, 'Both version-history triggers are installed by migration 0005');
-  console.log(`Admin content version migration: ${checks} checks passed.`);
+  const logInsert = db.prepare(`INSERT INTO admin_activity_log (action, entity_type, entity_key, created_at)
+    VALUES ('content.updated', 'content', ?, ?)`);
+  for (let index = 0; index < 1005; index++) {
+    logInsert.run(`event-${index}`, new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString());
+  }
+  equal(db.prepare('SELECT count(*) AS count FROM admin_activity_log').get().count, 1000, 'Migration 0006 retains no more than 1,000 admin activity events');
+  equal(db.prepare('SELECT entity_key FROM admin_activity_log ORDER BY created_at DESC, id DESC LIMIT 1').get().entity_key, 'event-1004', 'The audit retention trigger keeps the most recent event');
+  equal(db.prepare("SELECT count(*) AS count FROM sqlite_master WHERE type = 'trigger' AND name = 'admin_activity_log_retain_latest_1000'").get().count, 1, 'Migration 0006 installs its bounded-retention trigger');
+  console.log(`Admin content version and activity migrations: ${checks} checks passed.`);
 } finally {
   db.close();
 }

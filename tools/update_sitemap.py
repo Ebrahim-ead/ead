@@ -66,6 +66,11 @@ def git_date(rel: str, today: dt.date) -> str | None:
     return d
 
 
+def is_dynamic_d1_reader_url(block: str) -> bool:
+    loc = re.search(r"<loc>([^<]+)</loc>", block)
+    return bool(loc and loc.group(1).startswith(BASE + "own-writing.html?slug="))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -84,6 +89,11 @@ def main() -> int:
             out_blocks.append(block)
             continue
         url = loc.group(1)
+        # D1 reader URLs carry their own record timestamp from the public feed;
+        # the shared own-writing.html git date must not overwrite it.
+        if url.startswith(BASE + "own-writing.html?slug="):
+            out_blocks.append(block.strip())
+            continue
         rel = url.replace(BASE, "").rstrip("/") or "index.html"
         rel = rel.split("#")[0].split("?")[0]
         path = ROOT / rel
@@ -107,13 +117,18 @@ def main() -> int:
     # ── shallow-clone সনাক্তকরণ: সব তারিখ একই হলে lastmod অর্থহীন ──
     stamps = []
     for block in out_blocks:
+        if is_dynamic_d1_reader_url(block):
+            continue
         m = re.search(r"<lastmod>([^<]*)</lastmod>", block)
         if m:
             stamps.append(m.group(1))
     if stamps and len(set(stamps)) == 1:
         print(f"\n⚠ সব ফাইলের তারিখ একই ({stamps[0]}) — shallow clone।")
         print("  lastmod বাদ দেওয়া হচ্ছে (বানানো তারিখের চেয়ে ভালো)।")
-        out_blocks = [re.sub(r"\s*<lastmod>[^<]*</lastmod>", "", b) for b in out_blocks]
+        out_blocks = [
+            b if is_dynamic_d1_reader_url(b) else re.sub(r"\s*<lastmod>[^<]*</lastmod>", "", b)
+            for b in out_blocks
+        ]
         changed = len([b for b in urls if "<lastmod>" in b])
 
     new_xml = (
