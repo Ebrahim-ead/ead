@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateArticle } from '../cloudflare-admin/functions/_shared/article.mjs';
-import { verifyAccessRequest } from '../cloudflare-admin/functions/_shared/access.mjs';
 import {
   buildSiteChanges,
   renderArticleHtml,
@@ -93,68 +92,5 @@ rejects(() => validateArticle({ ...fixture, slug: '../index' }), /Slug/, 'Path t
 rejects(() => validateArticle({ ...fixture, references: [{ title: 'unsafe', url: 'javascript:alert(1)' }] }), /HTTPS/, 'Non-HTTPS references are rejected');
 rejects(() => validateArticle({ ...fixture, sections: [] }), /অধ্যায়/, 'An empty section list is rejected');
 rejects(() => validateArticle({ ...fixture, category: 'অজানা বিভাগ' }), /বিভাগের তালিকা/, 'Unknown categories are rejected');
-
-const keyPair = await crypto.subtle.generateKey({
-  name: 'RSASSA-PKCS1-v1_5',
-  modulusLength: 2048,
-  publicExponent: new Uint8Array([1, 0, 1]),
-  hash: 'SHA-256',
-}, true, ['sign', 'verify']);
-const jwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
-jwk.kid = 'admin-builder-test-key';
-jwk.alg = 'RS256';
-jwk.use = 'sig';
-globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }), {
-  headers: { 'Content-Type': 'application/json' },
-});
-const base64url = (value) => Buffer.from(value).toString('base64url');
-async function accessToken(claims, signer = keyPair.privateKey) {
-  const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: jwk.kid }));
-  const payload = base64url(JSON.stringify(claims));
-  const signingInput = `${header}.${payload}`;
-  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', signer, new TextEncoder().encode(signingInput));
-  return `${signingInput}.${base64url(new Uint8Array(signature))}`;
-}
-const now = Math.floor(Date.now() / 1000);
-const accessEnv = {
-  CF_ACCESS_TEAM_DOMAIN: 'https://team.cloudflareaccess.com/',
-  CF_ACCESS_AUD: 'admin-audience-tag',
-  ADMIN_EMAILS: 'admin@example.com, editor@example.com',
-};
-const validToken = await accessToken({
-  iss: 'https://team.cloudflareaccess.com',
-  aud: ['admin-audience-tag'],
-  email: 'admin@example.com',
-  iat: now,
-  nbf: now - 1,
-  exp: now + 300,
-});
-const accessRequest = (token) => new Request('https://admin.example.com/api/auth', {
-  headers: { 'Cf-Access-Jwt-Assertion': token },
-});
-ok((await verifyAccessRequest(accessRequest(validToken), accessEnv)).email === 'admin@example.com', 'A valid Access JWT authenticates the allowlisted email');
-async function rejectsAsync(fn, pattern, message) {
-  await assert.rejects(fn, pattern, message);
-  checks++;
-}
-await rejectsAsync(() => accessToken({
-  iss: 'https://team.cloudflareaccess.com', aud: ['wrong-audience'], email: 'admin@example.com', exp: now + 300,
-}).then((token) => verifyAccessRequest(accessRequest(token), accessEnv)), /audience/, 'Wrong Access audience is rejected');
-await rejectsAsync(() => accessToken({
-  iss: 'https://team.cloudflareaccess.com', aud: ['admin-audience-tag'], email: 'admin@example.com', exp: now - 1,
-}).then((token) => verifyAccessRequest(accessRequest(token), accessEnv)), /মেয়াদ শেষ/, 'Expired Access tokens are rejected');
-await rejectsAsync(() => accessToken({
-  iss: 'https://attacker.example', aud: ['admin-audience-tag'], email: 'admin@example.com', exp: now + 300,
-}).then((token) => verifyAccessRequest(accessRequest(token), accessEnv)), /issuer/, 'Wrong Access issuer is rejected');
-await rejectsAsync(() => accessToken({
-  iss: 'https://team.cloudflareaccess.com', aud: ['admin-audience-tag'], email: 'intruder@example.com', exp: now + 300,
-}).then((token) => verifyAccessRequest(accessRequest(token), accessEnv)), /অনুমতিপ্রাপ্ত নয়/, 'Non-allowlisted emails are rejected');
-const badSignature = await accessToken({
-  iss: 'https://team.cloudflareaccess.com', aud: ['admin-audience-tag'], email: 'admin@example.com', exp: now + 300,
-}, await crypto.subtle.generateKey({
-  name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048,
-  publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256',
-}, true, ['sign', 'verify']).then((pair) => pair.privateKey));
-await rejectsAsync(() => verifyAccessRequest(accessRequest(badSignature), accessEnv), /signature যাচাই/, 'Invalid Access JWT signatures are rejected');
 
 console.log(`Admin builder: ${checks} checks passed.`);

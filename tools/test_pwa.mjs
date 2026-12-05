@@ -99,7 +99,7 @@ if (!fs.existsSync(pwaPath)) {
 
 /* ── ৪. প্রতিটি পাতায় pwa.js ── */
 console.log('\nপাতা-সংযোগ');
-const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'atheism-2.html' && !/^google[0-9a-f]+\.html$/i.test(f));
+const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'atheism-2.html' && f !== 'admin.html' && !/^google[0-9a-f]+\.html$/i.test(f));
 const without = pages.filter((f) => !/assets\/pwa\.js/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
 without.length === 0 ? ok(`${pages.length}টি পাতায় pwa.js`) : bad(`pwa.js নেই: ${without.join(', ')}`);
 const offHas = /assets\/pwa\.js/.test(fs.readFileSync(offPath, 'utf8'));
@@ -124,10 +124,10 @@ const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const htmlFiles = [];
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-    if (e.name === 'node_modules' || e.name === '.git') continue;
+    if (e.name === 'node_modules' || e.name === '.git' || e.name === 'cloudflare-admin') continue;
     const fp = path.join(d, e.name);
     if (e.isDirectory()) walk(fp);
-    else if (e.name.endsWith('.html')) htmlFiles.push(fp);
+    else if (e.name.endsWith('.html') && e.name !== 'admin.html') htmlFiles.push(fp);
   }
 })(ROOT);
 

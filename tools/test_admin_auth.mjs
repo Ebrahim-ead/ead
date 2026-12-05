@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { verifyAdminPasswordRequest, isAllowedAdminOrigin, assertAllowedAdminOrigin } from '../cloudflare-admin/functions/_shared/admin-auth.mjs';
+import { onRequest } from '../cloudflare-admin/functions/_middleware.js';
+
+const password = 'a-random-admin-password-longer-than-twenty-four-characters';
+const api = 'https://ead-content-admin.www-mdrazu55555.workers.dev';
+const siteOrigin = 'https://ebrahim-ead.github.io';
+const env = {
+  ADMIN_PASSWORD: password,
+  ADMIN_ALLOWED_ORIGINS: siteOrigin,
+};
+const request = (token = password, origin = siteOrigin, pathname = '/api/auth', method = 'GET', extra = {}) => {
+  const headers = new Headers({ Origin: origin, ...extra });
+  if (token !== null) headers.set('X-Ead-Admin-Token', encodeURIComponent(token));
+  return new Request(`${api}${pathname}`, { method, headers });
+};
+
+let checks = 0;
+function ok(value, message) {
+  assert.ok(value, message);
+  checks++;
+}
+async function rejects(fn, predicate, message) {
+  await assert.rejects(fn, predicate, message);
+  checks++;
+}
+
+const identity = await verifyAdminPasswordRequest(request(), env);
+ok(identity.email === 'অ্যাডমিন', 'A correct password is verified server-side');
+const unicodePassword = 'বাংলা-নিরাপদ-পাসওয়ার্ড-পরীক্ষা-২৪-অক্ষরের-উর্ধ্বে';
+const unicodeRequest = new Request(`${api}/api/auth`, {
+  headers: { Origin: siteOrigin, 'X-Ead-Admin-Token': encodeURIComponent(unicodePassword) },
+});
+ok((await verifyAdminPasswordRequest(unicodeRequest, { ...env, ADMIN_PASSWORD: unicodePassword })).email === 'অ্যাডমিন', 'URL-encoded Bengali passwords authenticate correctly');
+ok(isAllowedAdminOrigin(request(), env), 'The configured GitHub Pages origin is allowed');
+const wranglerConfig = readFileSync(new URL('../cloudflare-admin/wrangler.toml', import.meta.url), 'utf8');
+ok(wranglerConfig.includes('ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"'), 'The Wrangler-managed production variable allows GitHub Pages');
+ok(!isAllowedAdminOrigin(request(password, 'https://attacker.example'), env), 'An unlisted cross-origin site is rejected');
+ok(isAllowedAdminOrigin(request(password, api), env), 'Same-origin Worker UI requests do not need a CORS allowlist entry');
+assertAllowedAdminOrigin(request(), env);
+checks++;
+await rejects(
+  () => verifyAdminPasswordRequest(request('wrong-password'), env),
+  (error) => error.status === 401,
+  'A wrong password returns 401',
+);
+await rejects(
+  () => verifyAdminPasswordRequest(request(null), env),
+  (error) => error.status === 401,
+  'A missing password returns 401',
+);
+await rejects(
+  () => verifyAdminPasswordRequest(request(password), { ...env, ADMIN_PASSWORD: '' }),
+  (error) => error.status === 503,
+  'A missing server-side secret fails closed',
+);
+await rejects(
+  () => verifyAdminPasswordRequest(request('short'), { ...env, ADMIN_PASSWORD: 'short' }),
+  (error) => error.status === 503,
+  'A short configured secret fails closed',
+);
+await rejects(
+  async () => assertAllowedAdminOrigin(request(password, 'https://attacker.example'), env),
+  (error) => error.status === 403,
+  'The origin assertion rejects unlisted sites',
+);
+
+const callMiddleware = async (req, runtimeEnv = env) => {
+  const context = {
+    request: req,
+    env: runtimeEnv,
+    data: {},
+    next: async () => new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  };
+  const response = await onRequest(context);
+  return { response, context };
+};
+const successful = await callMiddleware(request());
+ok(successful.response.status === 200, 'An authenticated request reaches its API handler');
+ok(successful.context.data.adminIdentity?.email === 'অ্যাডমিন', 'Middleware exposes only the verified admin identity');
+ok(successful.response.headers.get('Access-Control-Allow-Origin') === siteOrigin, 'Allowed API responses include an exact CORS origin');
+const rejected = await callMiddleware(request('wrong-password'));
+ok(rejected.response.status === 401, 'The middleware rejects a wrong password before the route runs');
+ok(rejected.response.headers.get('Access-Control-Allow-Origin') === siteOrigin, 'Allowed clients can read authentication errors');
+
+const preflight = await callMiddleware(new Request(`${api}/api/content/submit`, {
+  method: 'OPTIONS',
+  headers: {
+    Origin: siteOrigin,
+    'Access-Control-Request-Method': 'POST',
+    'Access-Control-Request-Headers': 'content-type, x-ead-admin-token',
+  },
+}));
+ok(preflight.response.status === 204, 'Valid cross-origin preflight is answered without requiring a password');
+ok(preflight.response.headers.get('Access-Control-Allow-Methods').includes('POST'), 'Preflight allows only the admin API methods');
+ok(preflight.response.headers.get('Access-Control-Allow-Headers').includes('X-Ead-Admin-Token'), 'Preflight allows the password header');
+const badOrigin = await callMiddleware(request(password, 'https://attacker.example'));
+ok(badOrigin.response.status === 403, 'The middleware rejects unlisted browser origins');
+ok(!badOrigin.response.headers.has('Access-Control-Allow-Origin'), 'Untrusted origins never receive CORS permission');
+const badHeader = await callMiddleware(new Request(`${api}/api/auth`, {
+  method: 'OPTIONS',
+  headers: {
+    Origin: siteOrigin,
+    'Access-Control-Request-Method': 'GET',
+    'Access-Control-Request-Headers': 'x-untrusted-header',
+  },
+}));
+ok(badHeader.response.status === 403, 'Unknown preflight headers are rejected');
+
+console.log(`Admin auth/CORS: ${checks} checks passed.`);

@@ -1,7 +1,7 @@
-import { verifyAccessRequest } from "../../_shared/access.mjs";
+import { verifyAdminPasswordRequest } from "../../_shared/admin-auth.mjs";
 import { buildSiteChanges } from "../../_shared/site-builder.mjs";
 import { validateArticle } from "../../_shared/article.mjs";
-import { assertSameOrigin, errorResponse, jsonResponse, methodNotAllowed } from "../../_shared/http.mjs";
+import { assertAdminOrigin, errorResponse, jsonResponse, methodNotAllowed } from "../../_shared/http.mjs";
 import { ADMIN_CONTENT_PREFIX, getMainSnapshot, readSnapshotFiles, submitContentPullRequest } from "../../_shared/github.mjs";
 
 const MAX_REQUEST_BYTES = 320_000;
@@ -15,17 +15,18 @@ const SITE_INPUT_PATHS = [
 
 function statusFor(error) {
   const message = error.message || "কনটেন্ট জমা দেওয়া যায়নি।";
+  if (Number.isInteger(error.status)) return error.status;
   if (message.includes("পরিবেশ-ভেরিয়েবল") || message.includes("token সেট করা নেই")) return 503;
   if (message.startsWith("GitHub API (401)") || message.startsWith("GitHub API (403)")) return 502;
-  if (message.startsWith("GitHub API (") || message.startsWith("Cloudflare Access")) return 502;
+  if (message.startsWith("GitHub API (")) return 502;
   return 400;
 }
 
 export async function onRequestPost(context) {
   try {
     let identity = context.data?.adminIdentity;
-    if (!identity) identity = await verifyAccessRequest(context.request, context.env);
-    assertSameOrigin(context.request);
+    if (!identity) identity = await verifyAdminPasswordRequest(context.request, context.env);
+    assertAdminOrigin(context.request, context.env);
 
     const contentType = context.request.headers.get("Content-Type") || "";
     if (contentType.split(";", 1)[0].trim().toLowerCase() !== "application/json") {

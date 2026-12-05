@@ -75,9 +75,9 @@ def main() -> int:
     ok = already = skipped = 0
     targets = [
         p for p in sorted(ROOT.rglob("*.html"))
-        if not any(part in ("node_modules", ".git", "_debug") for part in p.parts)
+        if not any(part in ("node_modules", ".git", "_debug", "cloudflare-admin") for part in p.parts)
         and not re.fullmatch(r"google[0-9a-f]+\.html", p.name, re.I)
-        and p.name != "atheism-2.html"
+        and p.name not in {"atheism-2.html", "admin.html"}
     ]
     for p in targets:
         rel = p.relative_to(ROOT).as_posix()

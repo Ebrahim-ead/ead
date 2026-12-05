@@ -1,9 +1,17 @@
 (() => {
+  const API_ORIGIN = (document.documentElement.dataset.apiOrigin || "").replace(/\/+$/, "");
   const API = {
-    auth: "/api/auth",
-    records: "/api/content/records",
-    submit: "/api/content/submit",
+    auth: `${API_ORIGIN}/api/auth`,
+    records: `${API_ORIGIN}/api/content/records`,
+    submit: `${API_ORIGIN}/api/content/submit`,
   };
+  const loginScreen = document.querySelector("#login-screen");
+  const loginForm = document.querySelector("#login-form");
+  const loginPassword = document.querySelector("#login-password");
+  const loginButton = document.querySelector("#login-submit");
+  const loginStatus = document.querySelector("#login-status");
+  const adminApp = document.querySelector("#admin-app");
+  let adminPassword = "";
   const SITE_ROOT = "https://ebrahim-ead.github.io/ead/";
   const form = document.querySelector("#content-form");
   const formMessage = document.querySelector("#form-message");
@@ -56,25 +64,33 @@
   }
 
   async function requestJson(url, options = {}) {
+    const headers = new Headers(options.headers || {});
+    headers.set("Accept", "application/json");
+    if (options.body) headers.set("Content-Type", "application/json");
+    if (adminPassword) headers.set("X-Ead-Admin-Token", encodeURIComponent(adminPassword));
     const response = await fetch(url, {
-      credentials: "same-origin",
+      credentials: "omit",
+      mode: API_ORIGIN && new URL(API_ORIGIN, window.location.href).origin !== window.location.origin ? "cors" : "same-origin",
       cache: "no-store",
       ...options,
-      headers: {
-        Accept: "application/json",
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-        ...(options.headers || {}),
-      },
+      headers,
     });
     const type = response.headers.get("Content-Type") || "";
     if (!type.includes("application/json")) {
-      const message = !response.ok
-        ? `সার্ভার অনুরোধটি গ্রহণ করেনি (${response.status})।`
-        : "সার্ভার থেকে JSON উত্তর পাওয়া যায়নি। Access session শেষ হলে refresh করে আবার লগ ইন করুন।";
-      throw new Error(message);
+      const error = new Error(response.status === 404
+        ? "API endpoint পাওয়া যায়নি (404)। ead-content-admin-এ Worker runtime deploy আছে কি না দেখুন—শুধু static assets থাকলে লগইন চলবে না।"
+        : response.ok
+          ? "Worker থেকে API JSON উত্তর আসেনি। Worker runtime ও API URL পরীক্ষা করুন।"
+          : `সার্ভার অনুরোধটি গ্রহণ করেনি (${response.status})।`);
+      error.status = response.status;
+      throw error;
     }
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `অনুরোধ ব্যর্থ হয়েছে (${response.status})।`);
+    if (!response.ok) {
+      const error = new Error(data.error || `অনুরোধ ব্যর্থ হয়েছে (${response.status})।`);
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
 
@@ -83,13 +99,88 @@
     banner.className = "access-error";
     banner.setAttribute("role", "alert");
     const heading = document.createElement("strong");
-    heading.textContent = "অ্যাডমিন সংযোগ যাচাই করা যায়নি";
+    heading.textContent = "অ্যাডমিন সার্ভারের সঙ্গে সংযোগ করা যায়নি";
     const detail = document.createElement("span");
-    detail.textContent = error.message || "Cloudflare Access দিয়ে লগ ইন করে আবার চেষ্টা করুন।";
+    detail.textContent = error.message || "সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।";
     banner.append(heading, detail);
     document.querySelector(".workspace").prepend(banner);
     submitButton.disabled = true;
     document.querySelectorAll(".side-nav button").forEach((button) => { button.disabled = true; });
+  }
+
+  function setLoginStatus(message, tone = "") {
+    loginStatus.textContent = message || "";
+    if (tone) loginStatus.dataset.tone = tone;
+    else delete loginStatus.dataset.tone;
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    const candidate = loginPassword.value;
+    if (!candidate) {
+      setLoginStatus("অ্যাডমিন পাসওয়ার্ড লিখুন।", "error");
+      loginPassword.focus();
+      return;
+    }
+    if (candidate.length < 24) {
+      setLoginStatus("অ্যাডমিন পাসওয়ার্ড অন্তত ২৪ অক্ষরের হতে হবে।", "error");
+      loginPassword.focus();
+      return;
+    }
+    adminPassword = candidate;
+    loginButton.disabled = true;
+    loginForm.classList.remove("is-error");
+    setLoginStatus("পরিচয় যাচাই হচ্ছে…", "info");
+    try {
+      const user = await requestJson(API.auth);
+      const email = user.email || "অ্যাডমিন";
+      document.querySelector("#account-email").textContent = email;
+      document.querySelector("#account-avatar").textContent = email.charAt(0).toLocaleUpperCase("en-US");
+      loginPassword.value = "";
+      loginScreen.hidden = true;
+      adminApp.hidden = false;
+      setLoginStatus("");
+      try {
+        await loadRecords();
+      } catch (error) {
+        showAccessError(error);
+      }
+    } catch (error) {
+      adminPassword = "";
+      loginPassword.value = "";
+      loginForm.classList.add("is-error");
+      const message = error.status === 401
+        ? "পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।"
+        : error.status === 403
+          ? "এই ওয়েবসাইট থেকে অ্যাডমিন সংযোগ অনুমোদিত নয়।"
+          : error.status === 503
+            ? "অ্যাডমিন সার্ভারের secret/configuration এখনো সেট করা হয়নি।"
+            : error.status === 404 || (error.status >= 200 && error.status < 300)
+              ? error.message
+              : "Worker-এ সংযোগ করা যায়নি—ইন্টারনেট, Worker URL ও Access restriction পরীক্ষা করুন।";
+      setLoginStatus(message, "error");
+      loginPassword.focus();
+    } finally {
+      loginButton.disabled = false;
+    }
+  }
+
+  function signOut() {
+    adminPassword = "";
+    records = [];
+    recordsList.replaceChildren();
+    document.querySelector("#account-email").textContent = "যাচাই হচ্ছে…";
+    document.querySelector("#account-avatar").textContent = "E";
+    adminApp.hidden = true;
+    loginScreen.hidden = false;
+    setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
+    setForm();
+    clearMessage();
+    setView("editor");
+    loginForm.reset();
+    loginForm.classList.remove("is-error");
+    setLoginStatus("লগ আউট হয়েছে। আবার প্রবেশ করতে পাসওয়ার্ড দিন।", "info");
+    loginPassword.focus();
   }
 
   function updateKind(kind) {
@@ -384,14 +475,19 @@
   searchInput.addEventListener("input", renderRecords);
   form.addEventListener("input", updatePreview);
   form.addEventListener("submit", submitForm);
+  loginForm.addEventListener("submit", signIn);
+  document.querySelector("#logout-button").addEventListener("click", signOut);
+  document.querySelector("#toggle-login-password").addEventListener("click", (event) => {
+    const button = event.currentTarget;
+    const visible = loginPassword.type === "password";
+    loginPassword.type = visible ? "text" : "password";
+    button.setAttribute("aria-pressed", String(visible));
+    button.setAttribute("aria-label", visible ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান");
+  });
+  loginPassword.addEventListener("input", () => {
+    loginForm.classList.remove("is-error");
+    setLoginStatus("");
+  });
 
   setForm();
-  requestJson(API.auth)
-    .then(async (user) => {
-      const email = user.email || "অ্যাডমিন";
-      document.querySelector("#account-email").textContent = email;
-      document.querySelector("#account-avatar").textContent = email.charAt(0).toLocaleUpperCase("en-US");
-      await loadRecords();
-    })
-    .catch(showAccessError);
 })();
