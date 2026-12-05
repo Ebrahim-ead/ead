@@ -19,6 +19,7 @@
   const loginStatus = document.querySelector("#login-status");
   const adminApp = document.querySelector("#admin-app");
   let adminPassword = "";
+  let authSession = 0;
   const SITE_ROOT = "https://ebrahim-ead.github.io/ead/";
   const form = document.querySelector("#content-form");
   const formMessage = document.querySelector("#form-message");
@@ -92,6 +93,7 @@
   }
 
   async function requestJson(url, options = {}) {
+    const session = authSession;
     const headers = new Headers(options.headers || {});
     headers.set("Accept", "application/json");
     if (options.body) headers.set("Content-Type", "application/json");
@@ -103,6 +105,11 @@
       ...options,
       headers,
     });
+    if (session !== authSession) {
+      const error = new Error("অ্যাডমিন সেশন শেষ হয়েছে।");
+      error.name = "AbortError";
+      throw error;
+    }
     const type = response.headers.get("Content-Type") || "";
     if (!type.includes("application/json")) {
       const error = new Error(response.status === 404
@@ -114,6 +121,11 @@
       throw error;
     }
     const data = await response.json();
+    if (session !== authSession) {
+      const error = new Error("অ্যাডমিন সেশন শেষ হয়েছে।");
+      error.name = "AbortError";
+      throw error;
+    }
     if (!response.ok) {
       const error = new Error(data.error || `অনুরোধ ব্যর্থ হয়েছে (${response.status})।`);
       error.status = response.status;
@@ -176,12 +188,14 @@
       loginPassword.focus();
       return;
     }
+    const session = ++authSession;
     adminPassword = candidate;
     loginButton.disabled = true;
     loginForm.classList.remove("is-error");
     setLoginStatus("পরিচয় যাচাই হচ্ছে…", "info");
     try {
       const user = await requestJson(API.auth);
+      if (session !== authSession) return;
       const email = user.email || "অ্যাডমিন";
       document.querySelector("#account-email").textContent = email;
       document.querySelector("#account-avatar").textContent = email.charAt(0).toLocaleUpperCase("en-US");
@@ -193,16 +207,20 @@
       try {
         await loadRecords();
       } catch (error) {
+        if (session !== authSession) return;
         showAccessError(error);
       }
+      if (session !== authSession) return;
       try {
         await loadFeedback();
       } catch (error) {
+        if (session !== authSession) return;
         setFeedbackStatus("comments", friendlyBackendError(error), "error");
         setFeedbackStatus("questions", friendlyBackendError(error), "error");
         setFeedbackStatus("submissions", friendlyBackendError(error), "error");
       }
     } catch (error) {
+      if (session !== authSession) return;
       adminPassword = "";
       loginPassword.value = "";
       loginForm.classList.add("is-error");
@@ -218,11 +236,12 @@
       setLoginStatus(message, "error");
       loginPassword.focus();
     } finally {
-      loginButton.disabled = false;
+      if (session === authSession) loginButton.disabled = false;
     }
   }
 
   function signOut() {
+    authSession++;
     adminPassword = "";
     records = [];
     comments = [];
@@ -230,6 +249,7 @@
     submissions = [];
     feedbackLoaded = false;
     feedbackLoadPromise = null;
+    recordsLoading = false;
     editingSlug = null;
     recordsUpdatedAt = null;
     recordsList.replaceChildren();
@@ -243,6 +263,8 @@
     document.querySelector("#comments-status").textContent = "";
     document.querySelector("#questions-status").textContent = "";
     document.querySelector("#submissions-status").textContent = "";
+    setReviewQueueStatus("লগইন করলে পাঠক-প্রতিক্রিয়ার সারি দেখা যাবে।", "info");
+    renderReviewQueue();
     document.querySelector("#overview-records").replaceChildren();
     document.querySelector("#overview-drafts").replaceChildren();
     document.querySelector("#overview-total").textContent = "০";
@@ -257,6 +279,7 @@
     document.querySelector("#account-avatar").textContent = "E";
     adminApp.hidden = true;
     loginScreen.hidden = false;
+    loginButton.disabled = false;
     setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
     setForm();
     clearMessage();
@@ -527,6 +550,46 @@
       empty.textContent = "এখন কোনো খসড়া নেই।";
       queue.append(empty);
     }
+    renderReviewQueue();
+  }
+
+  function setReviewQueueStatus(message, tone = "info") {
+    const status = document.querySelector("#review-queue-status");
+    if (!status) return;
+    status.textContent = message || "";
+    status.dataset.tone = tone;
+  }
+
+  function renderReviewQueue() {
+    const totalNode = document.querySelector("#review-queue-total");
+    if (!totalNode) return;
+    const countNodes = {
+      comments: document.querySelector("#overview-pending-comments"),
+      questions: document.querySelector("#overview-pending-questions"),
+      submissions: document.querySelector("#overview-pending-submissions"),
+    };
+    if (!feedbackLoaded) {
+      Object.values(countNodes).forEach((node) => { if (node) node.textContent = "—"; });
+      totalNode.textContent = "ইনবক্স লোড হচ্ছে…";
+      totalNode.dataset.tone = "loading";
+      return;
+    }
+    const pending = {
+      comments: comments.filter((item) => item.status === "pending").length,
+      questions: questions.filter((item) => item.status === "pending").length,
+      submissions: submissions.filter((item) => item.status === "pending").length,
+    };
+    Object.entries(pending).forEach(([kind, count]) => {
+      if (countNodes[kind]) countNodes[kind].textContent = bn.format(count);
+      const button = document.querySelector(`[data-review-view="${kind}"]`);
+      if (button) button.dataset.pending = count ? "true" : "false";
+    });
+    const total = Object.values(pending).reduce((sum, count) => sum + count, 0);
+    totalNode.textContent = total ? `${bn.format(total)}টি অপেক্ষমাণ` : "কোনো অপেক্ষমাণ কাজ নেই";
+    totalNode.dataset.tone = total ? "attention" : "clear";
+    setReviewQueueStatus(total
+      ? `${bn.format(total)}টি পাঠক-প্রতিক্রিয়া পর্যালোচনার অপেক্ষায় আছে।`
+      : "সব ইনবক্স পর্যালোচিত—নতুন জমা এলে এখানে দেখাবে।", total ? "attention" : "success");
   }
 
   function makeRecordCard(record) {
@@ -656,10 +719,12 @@
 
   async function loadRecords() {
     if (recordsLoading) return records;
+    const session = authSession;
     recordsLoading = true;
     setConnectionState("checking");
     try {
       const result = await requestJson(API.records);
+      if (session !== authSession) return records;
       records = Array.isArray(result.records) ? result.records : [];
       recordsUpdatedAt = new Date();
       document.querySelector("#record-count").textContent = bn.format(records.length);
@@ -668,10 +733,11 @@
       setConnectionState("connected");
       return records;
     } catch (error) {
+      if (session !== authSession) return records;
       setConnectionState("error", error);
       throw error;
     } finally {
-      recordsLoading = false;
+      if (session === authSession) recordsLoading = false;
     }
   }
 
@@ -755,6 +821,7 @@
     document.querySelector("#comments-empty").hidden = filtered.length !== 0;
     document.querySelector("#comments-total").textContent = `${bn.format(filtered.length)}টি মন্তব্য`;
     document.querySelector("#comment-pending-count").textContent = bn.format(comments.filter((comment) => comment.status === "pending").length);
+    renderReviewQueue();
   }
 
   function makeQuestionCard(question) {
@@ -812,6 +879,7 @@
     document.querySelector("#questions-empty").hidden = filtered.length !== 0;
     document.querySelector("#questions-total").textContent = `${bn.format(filtered.length)}টি প্রশ্ন`;
     document.querySelector("#question-pending-count").textContent = bn.format(questions.filter((question) => question.status === "pending").length);
+    renderReviewQueue();
   }
 
   function makeSubmissionCard(submission) {
@@ -920,21 +988,26 @@
     const pending = submissions.filter((submission) => submission.status === "pending").length;
     document.querySelector("#submission-pending-count").textContent = bn.format(pending);
     document.querySelector("#overview-submission-count").textContent = bn.format(pending);
+    renderReviewQueue();
   }
 
   async function loadFeedback() {
     if (feedbackLoaded) return { comments, questions, submissions };
     if (feedbackLoadPromise) return feedbackLoadPromise;
-    feedbackLoadPromise = (async () => {
+    const session = authSession;
+    const pending = (async () => {
       setFeedbackStatus("comments", "পাঠক-প্রতিক্রিয়ার তালিকা লোড হচ্ছে…", "info");
       setFeedbackStatus("questions", "পাঠক-প্রতিক্রিয়ার তালিকা লোড হচ্ছে…", "info");
       setFeedbackStatus("submissions", "পাঠক-প্রতিক্রিয়ার তালিকা লোড হচ্ছে…", "info");
+      setReviewQueueStatus("পাঠকের ইনবক্স হালনাগাদ হচ্ছে…", "info");
+      renderReviewQueue();
       try {
         const [commentResult, questionResult, submissionResult] = await Promise.all([
           requestJson(`${API.comments}?status=all`),
           requestJson(`${API.questions}?status=all`),
           requestJson(`${API.submissions}?status=all`),
         ]);
+        if (session !== authSession) return { comments: [], questions: [], submissions: [] };
         comments = Array.isArray(commentResult.comments) ? commentResult.comments : [];
         questions = Array.isArray(questionResult.questions) ? questionResult.questions : [];
         submissions = Array.isArray(submissionResult.submissions) ? submissionResult.submissions : [];
@@ -947,14 +1020,18 @@
         renderSubmissions();
         return { comments, questions, submissions };
       } catch (error) {
+        if (session !== authSession) return { comments: [], questions: [], submissions: [] };
         setFeedbackStatus("comments", friendlyBackendError(error), "error");
         setFeedbackStatus("questions", friendlyBackendError(error), "error");
         setFeedbackStatus("submissions", friendlyBackendError(error), "error");
+        setReviewQueueStatus("পাঠকের ইনবক্স লোড হয়নি—আবার হালনাগাদ করে চেষ্টা করুন।", "error");
+        renderReviewQueue();
         throw error;
       }
     })();
-    try { return await feedbackLoadPromise; }
-    finally { feedbackLoadPromise = null; }
+    feedbackLoadPromise = pending;
+    try { return await pending; }
+    finally { if (feedbackLoadPromise === pending) feedbackLoadPromise = null; }
   }
 
   async function moderateComment(id, status, button) {
@@ -1164,6 +1241,8 @@
     setView("records", "draft");
   });
   document.querySelector("#overview-submissions").addEventListener("click", () => setView("submissions", "pending"));
+  document.querySelectorAll("[data-review-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.reviewView, "pending")));
+  document.querySelector("#overview-refresh-feedback").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelectorAll("[data-dashboard-filter]").forEach((button) => button.addEventListener("click", () => {
     searchInput.value = "";
     setView("records", button.dataset.dashboardFilter);
