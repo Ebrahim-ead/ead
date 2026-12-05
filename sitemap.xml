@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://ebrahim-ead.github.io/ead/about.html</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/abu-tahir-al-jannabi.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://ebrahim-ead.github.io/ead/answers.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/ask.html</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/atheism.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/bible-alcohol.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
@@ -24,6 +25,7 @@
   <url><loc>https://ebrahim-ead.github.io/ead/logic.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/makkah-1979.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/muslim-inventions.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://ebrahim-ead.github.io/ead/own-writing.html</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/policy.html</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/quran-compilation-history.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://ebrahim-ead.github.io/ead/quran-science.html</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>

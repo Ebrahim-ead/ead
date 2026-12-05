@@ -24,6 +24,15 @@ export function assertAdminOrigin(request, env) {
   }
 }
 
+export function assertPublicWriteOrigin(request, env) {
+  const origin = request.headers.get("Origin");
+  if (!origin || !isAllowedAdminOrigin(request, env)) {
+    const error = new Error("এই সাইট থেকে প্রকাশ্য জমা অনুমোদিত নয়।");
+    error.status = 403;
+    throw error;
+  }
+}
+
 export function methodNotAllowed(allow) {
   return new Response("Method Not Allowed", { status: 405, headers: { Allow: allow } });
 }

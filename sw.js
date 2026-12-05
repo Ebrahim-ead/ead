@@ -49,7 +49,7 @@
 /* শেল ও পাতা আলাদা সংস্করণ নম্বর পায় — শুধু শেল-তালিকা বদলালে
    ব্যবহারকারীর জমানো ডেটা (১৪২ MB পর্যন্ত) মুছে যাওয়া উচিত নয়।
    ডেটা বদলালেই (গঠন বা বিষয়বস্তু) DATA_VERSION বাড়াবেন। */
-var SHELL_VERSION = 'v34';
+var SHELL_VERSION = 'v36';
 var DATA_VERSION = 'v13';
 
 var SHELL_CACHE = 'ead-shell-' + SHELL_VERSION;
@@ -69,6 +69,8 @@ LIMITS[DATA_CACHE] = [3000, 240 * 1024 * 1024];
 var SHELL = [
   '/ead/',
   '/ead/index.html',
+  '/ead/own-writing.html',
+  '/ead/answers.html',
   '/ead/offline.html',
   '/ead/manifest.json',
 
@@ -81,6 +83,9 @@ var SHELL = [
   '/ead/assets/site-motion.js',
   '/ead/assets/skeleton-charts.js',
   '/ead/assets/site-search.js',
+  '/ead/assets/own-writing.js?v=2',
+  '/ead/assets/article-feedback.js?v=1',
+  '/ead/assets/answers.js?v=1',
   '/ead/assets/pwa.js',
 
   '/ead/assets/fonts/noto-sans-bengali-400.woff2',

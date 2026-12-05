@@ -257,5 +257,5 @@ ZIP extract করে `ebrahim-ead-website/` ফোল্ডারের সব 
 
 ## কনটেন্ট অ্যাডমিন (ঐচ্ছিক)
 
-`cloudflare-admin/`-এ আলাদা Cloudflare Pages admin app-এর source ও setup guide আছে। এটি article/general page draft-কে GitHub Pull Request হিসেবে পাঠায়; review ও merge-এর পর public GitHub Pages site প্রকাশিত হয়। Cloudflare-এ deploy, Access, GitHub secret বা DNS পরিবর্তন করতে [setup guide](cloudflare-admin/README.md) অনুসরণ করুন—এই repository change নিজে কোনো live Cloudflare/DNS configuration করেনি।
+Admin panel-এর স্থায়ী URL `https://ebrahim-ead.github.io/ead/admin.html`; এটি বর্তমান `ead-content-admin` Cloudflare Worker-এর password-protected API ব্যবহার করে। নতুন লেখা GitHub token/Pull Request ছাড়াই Worker-এর D1 database-এ draft হিসেবে রাখা বা সরাসরি publish করা যায়। ১৬টি static article ও প্রকাশিত D1 article-এ pending মন্তব্য Admin অনুমোদনের পরে দেখায়; `ask.html`-এর প্রশ্ন আগের FormSubmit email-এর পাশাপাশি Admin inbox-এও যায় এবং উত্তর Admin লিখে অনুমোদন করলেই [public উত্তর পাতায়](answers.html) প্রকাশিত হয়। Public reader URL হলো `own-writing.html?slug=...`; D1 content-এর per-article static `.html`/sitemap generation বা offline caching নেই। `wrangler.toml`-এ নির্বাচিত `eadd1` database-এর binding আছে; production migration বা Worker deployment এখনো চালানো হয়নি। Setup, moderation ও architecture সীমার জন্য [কনটেন্ট অ্যাডমিন guide](cloudflare-admin/README.md) দেখুন।
 

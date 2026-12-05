@@ -2,13 +2,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import worker from '../cloudflare-admin/worker.mjs';
+import { FakeD1 } from './fake_d1.mjs';
+import { validateArticle } from '../cloudflare-admin/functions/_shared/article.mjs';
 
 const origin = 'https://ebrahim-ead.github.io';
 const password = 'R8!xq-4Vn2';
 const assetRequests = [];
+const db = new FakeD1();
 const env = {
   ADMIN_PASSWORD: password,
   ADMIN_ALLOWED_ORIGINS: origin,
+  CONTENT_DB: db,
   ASSETS: {
     async fetch(request) {
       assetRequests.push(new URL(request.url).pathname);
@@ -21,49 +25,123 @@ function ok(value, message) {
   assert.ok(value, message);
   checks++;
 }
-async function call(path, { method = 'GET', token = password, requestOrigin = origin, headers = {} } = {}, runtimeEnv = env) {
-  const requestHeaders = new Headers({ Origin: requestOrigin, ...headers });
+function equal(actual, expected, message) {
+  assert.equal(actual, expected, message);
+  checks++;
+}
+async function call(path, { method = 'GET', token = password, requestOrigin = origin, headers = {}, body = null } = {}, runtimeEnv = env) {
+  const requestHeaders = new Headers(headers);
+  if (requestOrigin) requestHeaders.set('Origin', requestOrigin);
   if (token !== null) requestHeaders.set('X-Ead-Admin-Token', encodeURIComponent(token));
-  return worker.fetch(new Request(`https://ead-content-admin.www-mdrazu55555.workers.dev${path}`, { method, headers: requestHeaders }), runtimeEnv);
+  return worker.fetch(new Request(`https://ead-content-admin.www-mdrazu55555.workers.dev${path}`, {
+    method, headers: requestHeaders, body,
+  }), runtimeEnv);
 }
 
 const authorized = await call('/api/auth');
-ok(authorized.status === 200, 'Worker routes authenticated requests to the auth endpoint');
-ok(authorized.headers.get('Access-Control-Allow-Origin') === origin, 'Worker API returns the allowed GitHub Pages origin');
-ok((await authorized.json()).repository === 'Ebrahim-ead/ead', 'Worker auth endpoint returns the expected repository');
+equal(authorized.status, 200, 'Worker routes authenticated requests to the auth endpoint');
+equal(authorized.headers.get('Access-Control-Allow-Origin'), origin, 'Worker API returns the allowed GitHub Pages origin');
+const authBody = await authorized.json();
+equal(authBody.publishFlow, 'Cloudflare Worker → D1 direct publish', 'Auth reports the tokenless direct-publish workflow');
+ok(!Object.hasOwn(authBody, 'repository'), 'The admin API no longer advertises a GitHub publishing dependency');
 
 const rejectedPassword = await call('/api/auth', { token: 'incorrect-password' });
-ok(rejectedPassword.status === 401, 'Worker rejects an incorrect password');
-
+equal(rejectedPassword.status, 401, 'Worker rejects an incorrect password');
 const rejectedOrigin = await call('/api/auth', { requestOrigin: 'https://attacker.example' });
-ok(rejectedOrigin.status === 403, 'Worker rejects an unlisted Origin');
-ok(!rejectedOrigin.headers.has('Access-Control-Allow-Origin'), 'Worker does not grant CORS to an unlisted Origin');
+equal(rejectedOrigin.status, 403, 'Worker rejects an unlisted admin Origin');
+ok(!rejectedOrigin.headers.has('Access-Control-Allow-Origin'), 'Worker does not grant admin CORS to an unlisted Origin');
 
 const preflight = await call('/api/content/submit', {
-  method: 'OPTIONS',
-  token: null,
+  method: 'OPTIONS', token: null,
   headers: {
     'Access-Control-Request-Method': 'POST',
     'Access-Control-Request-Headers': 'content-type, x-ead-admin-token',
   },
 });
-ok(preflight.status === 204, 'Worker handles CORS preflight without requiring a password');
-ok(preflight.headers.get('Access-Control-Allow-Methods').includes('POST'), 'Worker preflight advertises the submit method');
+equal(preflight.status, 204, 'Worker handles the password-protected admin preflight without a password');
+ok(preflight.headers.get('Access-Control-Allow-Methods').includes('POST'), 'Admin preflight advertises the submit method');
+
+const article = validateArticle({
+  kind: 'article', slug: 'worker-direct-test', title: 'Worker সরাসরি প্রকাশ', category: 'দর্শন',
+  excerpt: 'Worker থেকে D1-এ প্রকাশের পরীক্ষা।', introduction: 'ভূমিকা।',
+  sections: [{ heading: 'পরীক্ষা', body: 'লেখা।' }],
+});
+const recordsBefore = await call('/api/content/records');
+equal(recordsBefore.status, 200, 'Authenticated content-library reads use D1');
+equal((await recordsBefore.json()).records.length, 0, 'The initial D1 library is empty');
+
+const draftResponse = await call('/api/content/submit', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ article, status: 'draft' }),
+});
+equal(draftResponse.status, 201, 'Worker saves a new draft directly to D1');
+equal((await draftResponse.json()).record.status, 'draft', 'The Worker returns the saved draft status');
+const publicDrafts = await call('/api/public/content', { token: null });
+equal(publicDrafts.status, 200, 'Public content endpoint does not require admin-password authentication');
+equal(publicDrafts.headers.get('Access-Control-Allow-Origin'), origin, 'Public endpoint grants CORS only to the configured site');
+equal((await publicDrafts.json()).records.length, 0, 'The public endpoint never returns drafts');
+const publicDraftLookup = await call(`/api/public/content?slug=${article.slug}`, { token: null });
+equal(publicDraftLookup.status, 404, 'Draft detail is not publicly addressable');
+
+const publicPreflight = await call('/api/public/content', {
+  method: 'OPTIONS', token: null,
+  headers: {
+    'Access-Control-Request-Method': 'GET',
+    'Access-Control-Request-Headers': 'accept',
+  },
+});
+equal(publicPreflight.status, 204, 'The anonymous read endpoint answers its public CORS preflight');
+equal(publicPreflight.headers.get('Access-Control-Allow-Methods'), 'GET, OPTIONS', 'Public CORS permits only anonymous reads');
+const deniedPublicWrite = await call('/api/public/content', {
+  method: 'OPTIONS', token: null,
+  headers: { 'Access-Control-Request-Method': 'POST' },
+});
+equal(deniedPublicWrite.status, 403, 'The public endpoint does not advertise or accept browser writes');
+const rejectedPublicOrigin = await call('/api/public/content', { token: null, requestOrigin: 'https://attacker.example' });
+equal(rejectedPublicOrigin.status, 403, 'Public browser reads also enforce the configured origin allowlist');
+
+const publishResponse = await call('/api/content/submit', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ article, status: 'published', originalSlug: article.slug }),
+});
+equal(publishResponse.status, 200, 'Worker publishes an existing draft without a GitHub PR');
+const publishBody = await publishResponse.json();
+equal(publishBody.record.status, 'published', 'The Worker returns the published status');
+equal(publishBody.contentUrl, `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${article.slug}`, 'The Worker returns the public reader URL');
+const publicPublished = await call('/api/public/content', { token: null });
+const publicListing = await publicPublished.json();
+equal(publicListing.records.length, 1, 'The public listing exposes published D1 content');
+equal(Object.hasOwn(publicListing.records[0], 'article'), false, 'The public listing omits full article bodies');
+equal(publicListing.records[0].searchText.includes(article.title), true, 'The public listing includes a compact search field');
+const publicArticle = await call(`/api/public/content?slug=${article.slug}`, { token: null });
+equal((await publicArticle.json()).record.article.title, article.title, 'The public detail route returns the full published article');
 
 const missingSecret = await call('/api/auth', {}, { ...env, ADMIN_PASSWORD: '' });
-ok(missingSecret.status === 503, 'Worker API fails closed when the password secret is missing');
+equal(missingSecret.status, 503, 'Worker API fails closed when the admin password secret is missing');
+const missingD1 = await call('/api/content/records', {}, { ...env, CONTENT_DB: undefined });
+equal(missingD1.status, 503, 'Admin content reads fail clearly when CONTENT_DB is not bound');
+const publicMissingD1 = await call('/api/public/content', { token: null }, { ...env, CONTENT_DB: undefined });
+equal(publicMissingD1.status, 503, 'Public content reads fail safely when CONTENT_DB is not bound');
 
 const assetResponse = await worker.fetch(new Request('https://ead-content-admin.www-mdrazu55555.workers.dev/admin/'), env);
-ok(assetResponse.status === 200, 'Worker forwards non-API requests to static assets');
+equal(assetResponse.status, 200, 'Worker forwards non-API requests to static assets');
 ok(assetRequests.includes('/admin/'), 'Worker preserves the requested asset path');
 const rootResponse = await worker.fetch(new Request('https://ead-content-admin.www-mdrazu55555.workers.dev/'), env);
 ok(rootResponse.status === 302 && new URL(rootResponse.headers.get('Location')).pathname === '/admin/', 'Worker root redirects to the hosted admin UI');
 
 const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-ok(config.includes('main = "./cloudflare-admin/worker.mjs"'), 'Root Wrangler config uses the Worker entrypoint');
-ok(config.includes('directory = "./cloudflare-admin/public"'), 'Root Wrangler config serves the admin UI assets');
-ok(config.includes('ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"'), 'Root Wrangler config allows the GitHub Pages origin');
+ok(config.includes('main = "./cloudflare-admin/worker.mjs"'), 'Root Wrangler config uses the existing Worker entrypoint');
+ok(config.includes('directory = "./cloudflare-admin/public"'), 'Root Wrangler config serves the existing admin UI assets');
+ok(config.includes('ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"'), 'Root Wrangler config allows the GitHub Pages site origin');
 ok(config.includes('[previews.vars]'), 'Wrangler preview variables are declared explicitly');
 ok(config.includes('ADMIN_ALLOWED_ORIGINS = "https://preview.ead.invalid"'), 'Worker previews use a non-production origin');
+ok(config.includes('binding = "CONTENT_DB"'), 'The Worker declares the D1 content binding');
+ok(config.includes('database_name = "eadd1"'), 'The D1 binding targets the user-selected EAD database');
+ok(config.includes('database_id = "d63b188d-43d4-406f-9473-b0413217b2b3"'), 'The D1 binding uses the user-provided database ID');
+ok(config.includes('migrations_dir = "cloudflare-admin/migrations"'), 'The Worker points at the EAD D1 migration directory');
+const migration = readFileSync(new URL('../cloudflare-admin/migrations/0001_admin_content.sql', import.meta.url), 'utf8');
+ok(migration.includes('CREATE TABLE IF NOT EXISTS admin_content'), 'The D1 schema migration creates the EAD content table');
+ok(migration.includes('subtitle TEXT NOT NULL') && migration.includes('search_text TEXT NOT NULL'), 'The public feed can return compact card and search metadata');
+ok(migration.includes("CHECK (status IN ('draft', 'published'))"), 'The D1 schema prevents unsupported publication states');
 
 console.log(`Admin Worker: ${checks} checks passed.`);

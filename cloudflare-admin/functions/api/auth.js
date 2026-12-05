@@ -5,8 +5,7 @@ export async function onRequestGet(context) {
   if (!identity) return errorResponse("অ্যাডমিন পরিচয় যাচাই হয়নি।", 401);
   return jsonResponse({
     email: identity.email,
-    repository: "Ebrahim-ead/ead",
-    publishFlow: "GitHub pull request → review and merge → GitHub Pages",
+    publishFlow: "Cloudflare Worker → D1 direct publish",
   });
 }
 

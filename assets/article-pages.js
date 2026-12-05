@@ -11,7 +11,7 @@
   'use strict';
 
   var PER_PAGE = 8;
-  var grid = document.querySelector('.article-list-grid');
+  var grid = document.getElementById('article-collection-list') || document.querySelector('.article-list-grid');
   if (!grid) return;
 
   var cards = [].slice.call(grid.querySelectorAll(':scope > .article-card'));

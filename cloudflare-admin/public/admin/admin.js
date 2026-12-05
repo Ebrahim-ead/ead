@@ -4,6 +4,10 @@
     auth: `${API_ORIGIN}/api/auth`,
     records: `${API_ORIGIN}/api/content/records`,
     submit: `${API_ORIGIN}/api/content/submit`,
+    comments: `${API_ORIGIN}/api/feedback/comments`,
+    moderateComment: `${API_ORIGIN}/api/feedback/comments/moderate`,
+    questions: `${API_ORIGIN}/api/feedback/questions`,
+    moderateQuestion: `${API_ORIGIN}/api/feedback/questions/moderate`,
   };
   const loginScreen = document.querySelector("#login-screen");
   const loginForm = document.querySelector("#login-form");
@@ -16,17 +20,32 @@
   const form = document.querySelector("#content-form");
   const formMessage = document.querySelector("#form-message");
   const submitButton = document.querySelector("#submit-button");
+  const draftButton = document.querySelector("#save-draft-button");
   const sectionsList = document.querySelector("#sections-list");
   const referencesList = document.querySelector("#references-list");
   const recordsList = document.querySelector("#records-list");
   const recordsEmpty = document.querySelector("#records-empty");
   const searchInput = document.querySelector("#record-search");
+  const recordFilter = document.querySelector("#record-filter");
   let activeKind = "article";
   let records = [];
-  let activeView = "editor";
+  let editingSlug = null;
+  let activeView = "overview";
+  let recordsUpdatedAt = null;
+  let recordsLoading = false;
+  let feedbackLoadPromise = null;
+  let feedbackLoaded = false;
+  let comments = [];
+  let questions = [];
   let busy = false;
 
   const bn = new Intl.NumberFormat("bn-BD");
+  const STATIC_ARTICLE_SLUGS = new Set([
+    "universe-infinite", "ithna-ashari-shia-aqeedah", "abu-tahir-al-jannabi", "bible-alcohol",
+    "jesus-bible-quran", "bible-science-analysis", "muslim-inventions", "islam-spread-history",
+    "quran-compilation-history", "four-pillars-logic", "logic", "quran-science",
+    "contingency-argument", "filistin-tarihi", "filistin-dharma-gurutto", "makkah-1979",
+  ]);
   const MIN_PASSWORD_LENGTH = 10;
   const MAX_PASSWORD_LENGTH = 20;
   const field = (name) => form.elements.namedItem(name);
@@ -96,18 +115,39 @@
     return data;
   }
 
+  function friendlyBackendError(error) {
+    return typeof error === "string"
+      ? error
+      : error?.message || "সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।";
+  }
+
+  function setConnectionState(state, error = null) {
+    const card = document.querySelector("#connection-card");
+    if (!card) return;
+    card.dataset.state = state;
+    const title = document.querySelector("#connection-title");
+    const detail = document.querySelector("#connection-detail");
+    const updated = document.querySelector("#connection-updated");
+    if (state === "connected") {
+      title.textContent = "Worker ও D1 সংযোগ ঠিক আছে";
+      detail.textContent = "কনটেন্ট লাইব্রেরি Cloudflare D1 থেকে হালনাগাদ হয়েছে। প্রকাশিত লেখা সরাসরি পাঠকের সাইটে দেখায়।";
+      const formatter = new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium", timeStyle: "short" });
+      updated.textContent = recordsUpdatedAt ? `সর্বশেষ যাচাই: ${formatter.format(recordsUpdatedAt)}` : "সংযোগ সক্রিয়";
+      return;
+    }
+    if (state === "checking") {
+      title.textContent = "Worker ও D1 সংযোগ যাচাই হচ্ছে";
+      detail.textContent = "কনটেন্ট তালিকা লোড হলে সংযোগের অবস্থা এখানে দেখাবে।";
+      updated.textContent = recordsUpdatedAt ? "আবার যাচাই হচ্ছে…" : "এখনো যাচাই হয়নি";
+      return;
+    }
+    title.textContent = "Worker বা D1 সংযোগে সমস্যা হয়েছে";
+    detail.textContent = friendlyBackendError(error);
+    updated.textContent = recordsUpdatedAt ? "আগের সফল যাচাই দেখানো হচ্ছে" : "সংযোগ সফল হয়নি";
+  }
+
   function showAccessError(error) {
-    const banner = document.createElement("div");
-    banner.className = "access-error";
-    banner.setAttribute("role", "alert");
-    const heading = document.createElement("strong");
-    heading.textContent = "অ্যাডমিন সার্ভারের সঙ্গে সংযোগ করা যায়নি";
-    const detail = document.createElement("span");
-    detail.textContent = error.message || "সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।";
-    banner.append(heading, detail);
-    document.querySelector(".workspace").prepend(banner);
-    submitButton.disabled = true;
-    document.querySelectorAll(".side-nav button").forEach((button) => { button.disabled = true; });
+    setConnectionState("error", error);
   }
 
   function setLoginStatus(message, tone = "") {
@@ -142,10 +182,17 @@
       loginScreen.hidden = true;
       adminApp.hidden = false;
       setLoginStatus("");
+      setView("overview");
       try {
         await loadRecords();
       } catch (error) {
         showAccessError(error);
+      }
+      try {
+        await loadFeedback();
+      } catch (error) {
+        setFeedbackStatus("comments", friendlyBackendError(error), "error");
+        setFeedbackStatus("questions", friendlyBackendError(error), "error");
       }
     } catch (error) {
       adminPassword = "";
@@ -170,7 +217,27 @@
   function signOut() {
     adminPassword = "";
     records = [];
+    comments = [];
+    questions = [];
+    feedbackLoaded = false;
+    feedbackLoadPromise = null;
+    editingSlug = null;
+    recordsUpdatedAt = null;
     recordsList.replaceChildren();
+    document.querySelector("#comments-list").replaceChildren();
+    document.querySelector("#questions-list").replaceChildren();
+    document.querySelector("#comment-pending-count").textContent = "০";
+    document.querySelector("#question-pending-count").textContent = "০";
+    document.querySelector("#comments-status").textContent = "";
+    document.querySelector("#questions-status").textContent = "";
+    document.querySelector("#overview-records").replaceChildren();
+    document.querySelector("#overview-drafts").replaceChildren();
+    document.querySelector("#overview-total").textContent = "০";
+    document.querySelector("#overview-articles").textContent = "০";
+    document.querySelector("#overview-pages").textContent = "০";
+    document.querySelector("#overview-draft-count").textContent = "০";
+    document.querySelector("#overview-draft-badge").textContent = "০";
+    document.querySelector("#record-count").textContent = "০";
     document.querySelector("#account-email").textContent = "যাচাই হচ্ছে…";
     document.querySelector("#account-avatar").textContent = "E";
     adminApp.hidden = true;
@@ -178,7 +245,8 @@
     setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
     setForm();
     clearMessage();
-    setView("editor");
+    setConnectionState("checking");
+    setView("overview");
     loginForm.reset();
     loginForm.classList.remove("is-error");
     setLoginStatus("লগ আউট হয়েছে। আবার প্রবেশ করতে পাসওয়ার্ড দিন।", "info");
@@ -197,8 +265,8 @@
       : "সাধারণ পৃষ্ঠা তৈরি হবে; সাইটের প্রধান নেভিগেশনে স্বয়ংক্রিয়ভাবে যোগ হবে না।";
     document.querySelector("#preview-type").textContent = activeKind === "article" ? "প্রবন্ধ" : "সাধারণ পৃষ্ঠা";
     document.querySelector("#submit-button span:last-child").textContent = activeKind === "article"
-      ? "Pull Request তৈরি করুন"
-      : "পৃষ্ঠা প্রস্তাব করুন";
+      ? "এখনই প্রকাশ করুন"
+      : "পৃষ্ঠা প্রকাশ করুন";
     updatePreview();
   }
 
@@ -310,17 +378,34 @@
     updatePreview();
   }
 
-  function setView(view) {
-    activeView = view === "records" ? "records" : "editor";
+  function setView(view, filter = "all") {
+    activeView = ["overview", "records", "comments", "questions"].includes(view) ? view : "editor";
+    document.querySelector("#overview-view").hidden = activeView !== "overview";
     document.querySelector("#editor-view").hidden = activeView !== "editor";
     document.querySelector("#records-view").hidden = activeView !== "records";
+    document.querySelector("#comments-view").hidden = activeView !== "comments";
+    document.querySelector("#questions-view").hidden = activeView !== "questions";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const selected = button.dataset.view === activeView;
       button.classList.toggle("is-active", selected);
       if (selected) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
-    if (activeView === "records") renderRecords();
+    if (activeView === "records") {
+      recordFilter.value = ["draft", "published", "article", "page"].includes(filter) ? filter : "all";
+      renderRecords();
+    }
+    if (activeView === "comments") {
+      document.querySelector("#comment-filter").value = ["pending", "approved", "rejected", "all"].includes(filter) ? filter : "pending";
+      if (feedbackLoaded) renderComments();
+      else loadFeedback().catch((error) => setFeedbackStatus("comments", friendlyBackendError(error), "error"));
+    }
+    if (activeView === "questions") {
+      document.querySelector("#question-filter").value = ["pending", "approved", "rejected", "all"].includes(filter) ? filter : "pending";
+      if (feedbackLoaded) renderQuestions();
+      else loadFeedback().catch((error) => setFeedbackStatus("questions", friendlyBackendError(error), "error"));
+    }
+    if (activeView === "overview") renderOverview();
     scrollToTop();
   }
 
@@ -331,6 +416,89 @@
     return badge;
   }
 
+  function openRecordEditor(record) {
+    editingSlug = record.slug;
+    setEditorHeading("কনটেন্ট", "সম্পাদনা");
+    setForm(record.article);
+    setView("editor");
+    setMessage(record.status === "draft"
+      ? "এটি একটি খসড়া। প্রকাশ না করা পর্যন্ত পাঠকেরা দেখতে পারবেন না।"
+      : "এটি প্রকাশিত কনটেন্ট। খসড়া হিসেবে সংরক্ষণ করলে জনসাধারণের পাতায় আর দেখাবে না।", "info");
+  }
+
+  function makeOverviewRecord(record) {
+    const item = document.createElement("article");
+    item.className = "overview-record";
+    const main = document.createElement("div");
+    main.className = "overview-record-main";
+    const title = document.createElement("strong");
+    title.className = "overview-record-title";
+    title.textContent = record.title || "শিরোনাম নেই";
+    const meta = document.createElement("div");
+    meta.className = "overview-record-meta";
+    meta.append(makeBadge(record.kind === "page" ? "সাধারণ পৃষ্ঠা" : "প্রবন্ধ", "badge-type"));
+    const isDraft = record.status === "draft";
+    meta.append(makeBadge(isDraft ? "খসড়া" : "প্রকাশিত", isDraft ? "badge-draft" : "badge-live"));
+    const slug = document.createElement("code");
+    slug.textContent = record.slug;
+    meta.append(slug);
+    main.append(title, meta);
+    const open = document.createElement("button");
+    open.className = "button button-outline button-small overview-record-action";
+    open.type = "button";
+    open.textContent = "লাইব্রেরিতে দেখুন";
+    open.addEventListener("click", () => {
+      searchInput.value = record.title || record.slug || "";
+      setView("records", "all");
+    });
+    item.append(main, open);
+    return item;
+  }
+
+  function makeOverviewDraft(record) {
+    const item = document.createElement("div");
+    item.className = "overview-draft-item";
+    const details = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = record.title || "শিরোনাম নেই";
+    const meta = document.createElement("small");
+    meta.textContent = `${record.kind === "page" ? "সাধারণ পৃষ্ঠা" : "প্রবন্ধ"} · ${record.slug}`;
+    details.append(title, meta);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "সম্পাদনা";
+    edit.addEventListener("click", () => openRecordEditor(record));
+    item.append(details, edit);
+    return item;
+  }
+
+  function renderOverview() {
+    const total = records.length;
+    const articleCount = records.filter((record) => record.kind === "article").length;
+    const pageCount = records.filter((record) => record.kind === "page").length;
+    const drafts = records.filter((record) => record.status === "draft");
+    document.querySelector("#overview-total").textContent = bn.format(total);
+    document.querySelector("#overview-articles").textContent = bn.format(articleCount);
+    document.querySelector("#overview-pages").textContent = bn.format(pageCount);
+    document.querySelector("#overview-draft-count").textContent = bn.format(drafts.length);
+    document.querySelector("#overview-draft-badge").textContent = bn.format(drafts.length);
+
+    const library = document.querySelector("#overview-records");
+    const sample = records.slice(0, 5);
+    library.replaceChildren(...sample.map(makeOverviewRecord));
+    document.querySelector("#overview-empty").hidden = total !== 0;
+    library.hidden = total === 0;
+
+    const queue = document.querySelector("#overview-drafts");
+    queue.replaceChildren(...drafts.slice(0, 4).map(makeOverviewDraft));
+    if (!drafts.length) {
+      const empty = document.createElement("p");
+      empty.className = "dashboard-empty-note";
+      empty.textContent = "এখন কোনো খসড়া নেই।";
+      queue.append(empty);
+    }
+  }
+
   function makeRecordCard(record) {
     const card = document.createElement("article");
     card.className = "record-card";
@@ -339,7 +507,8 @@
     const eyebrow = document.createElement("div");
     eyebrow.className = "record-eyebrow";
     eyebrow.append(makeBadge(record.kind === "page" ? "সাধারণ পৃষ্ঠা" : "প্রবন্ধ", "badge-type"));
-    eyebrow.append(makeBadge(record.pending ? `PR #${bn.format(record.pending.number)} · review` : "প্রকাশিত", record.pending ? "badge-pending" : "badge-live"));
+    const isDraft = record.status === "draft";
+    eyebrow.append(makeBadge(isDraft ? "খসড়া" : "প্রকাশিত", isDraft ? "badge-draft" : "badge-live"));
     const title = document.createElement("h2");
     title.textContent = record.title || "শিরোনাম নেই";
     const excerpt = document.createElement("p");
@@ -347,46 +516,25 @@
     excerpt.textContent = record.excerpt || "";
     const slug = document.createElement("code");
     slug.className = "record-slug";
-    slug.textContent = `${record.slug}.html`;
+    slug.textContent = record.slug;
     details.append(eyebrow, title, excerpt, slug);
 
     const actions = document.createElement("div");
     actions.className = "record-actions";
-    if (record.pending?.url) {
-      const prLink = document.createElement("a");
-      prLink.className = "button button-outline button-small";
-      prLink.href = record.pending.url;
-      prLink.target = "_blank";
-      prLink.rel = "noopener noreferrer";
-      prLink.textContent = `PR #${bn.format(record.pending.number)} দেখুন ↗`;
-      actions.append(prLink);
-    }
-    if (!record.pending) {
+    if (!isDraft) {
       const pageLink = document.createElement("a");
       pageLink.className = "text-link";
-      pageLink.href = new URL(`${record.slug}.html`, SITE_ROOT).href;
+      pageLink.href = new URL(`own-writing.html?slug=${encodeURIComponent(record.slug)}`, SITE_ROOT).href;
       pageLink.target = "_blank";
       pageLink.rel = "noopener noreferrer";
-      pageLink.textContent = "পাতা দেখুন ↗";
+      pageLink.textContent = "প্রকাশিত পাতা দেখুন ↗";
       actions.append(pageLink);
     }
     const edit = document.createElement("button");
     edit.className = "button button-primary button-small";
     edit.type = "button";
-    edit.textContent = record.pending ? "PR-এ সম্পাদনা" : "সম্পাদনা";
-    edit.addEventListener("click", () => {
-      setForm(record.article);
-      setEditorHeading("কনটেন্ট", "সম্পাদনা");
-      if (record.pending) {
-        setMessage(`এই সংস্করণটি PR #${bn.format(record.pending.number)}-এ review-এর অপেক্ষায়। Save করলে একই PR হালনাগাদ হবে।`, "info", {
-          url: record.pending.url,
-          label: "Pull Request খুলুন ↗",
-        });
-      } else {
-        setMessage("প্রকাশিত পৃষ্ঠার একটি নতুন প্রস্তাব তৈরি হবে। Merge হলে বর্তমান URL-এই আপডেট হবে।", "info");
-      }
-      setView("editor");
-    });
+    edit.textContent = "সম্পাদনা";
+    edit.addEventListener("click", () => openRecordEditor(record));
     actions.append(edit);
     card.append(details, actions);
     return card;
@@ -394,7 +542,15 @@
 
   function renderRecords() {
     const query = (searchInput.value || "").trim().toLocaleLowerCase("bn-BD");
-    const filtered = records.filter((record) => `${record.title} ${record.slug} ${record.category}`.toLocaleLowerCase("bn-BD").includes(query));
+    const filter = recordFilter.value;
+    const filtered = records.filter((record) => {
+      const matchesQuery = `${record.title} ${record.slug} ${record.category}`.toLocaleLowerCase("bn-BD").includes(query);
+      const matchesFilter = filter === "draft" ? record.status === "draft"
+        : filter === "published" ? record.status === "published"
+          : filter === "article" ? record.kind === "article"
+            : filter === "page" ? record.kind === "page" : true;
+      return matchesQuery && matchesFilter;
+    });
     recordsList.replaceChildren(...filtered.map(makeRecordCard));
     document.querySelector("#library-total").textContent = `${bn.format(filtered.length)}টি কনটেন্ট`;
     recordsEmpty.hidden = filtered.length !== 0;
@@ -406,19 +562,270 @@
     emptyTitle.textContent = noRecords ? "এখনো কনটেন্ট নেই" : "মিল পাওয়া যায়নি";
     emptyDescription.textContent = noRecords
       ? "প্রথম প্রবন্ধ বা সাধারণ পৃষ্ঠা তৈরি করলে এখানে দেখা যাবে।"
-      : "অন্য শিরোনাম বা slug দিয়ে খুঁজে দেখুন।";
+      : filter === "draft" ? "খসড়া হিসেবে সংরক্ষিত কোনো কনটেন্ট নেই।"
+        : filter === "published" ? "প্রকাশিত কনটেন্ট পাওয়া যায়নি।"
+          : filter === "article" ? "প্রবন্ধ পাওয়া যায়নি।"
+            : filter === "page" ? "সাধারণ পৃষ্ঠা পাওয়া যায়নি।"
+              : "অন্য শিরোনাম বা slug দিয়ে খুঁজে দেখুন।";
     emptyAction.hidden = !noRecords;
   }
 
   async function loadRecords() {
-    const result = await requestJson(API.records);
-    records = Array.isArray(result.records) ? result.records : [];
-    document.querySelector("#record-count").textContent = bn.format(records.length);
-    renderRecords();
+    if (recordsLoading) return records;
+    recordsLoading = true;
+    setConnectionState("checking");
+    try {
+      const result = await requestJson(API.records);
+      records = Array.isArray(result.records) ? result.records : [];
+      recordsUpdatedAt = new Date();
+      document.querySelector("#record-count").textContent = bn.format(records.length);
+      renderRecords();
+      renderOverview();
+      setConnectionState("connected");
+      return records;
+    } catch (error) {
+      setConnectionState("error", error);
+      throw error;
+    } finally {
+      recordsLoading = false;
+    }
   }
 
-  async function submitForm(event) {
-    event.preventDefault();
+  function setFeedbackStatus(kind, message, tone = "") {
+    const target = document.querySelector(kind === "questions" ? "#questions-status" : "#comments-status");
+    if (!target) return;
+    target.textContent = message || "";
+    if (tone) target.dataset.tone = tone;
+    else delete target.dataset.tone;
+  }
+
+  function feedbackDate(value) {
+    if (!value) return "তারিখ নেই";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "তারিখ নেই";
+    return new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium", timeStyle: "short" }).format(date);
+  }
+
+  function feedbackStatusLabel(status) {
+    return status === "approved" ? "অনুমোদিত" : status === "rejected" ? "প্রত্যাখ্যাত" : "অপেক্ষায়";
+  }
+
+  function feedbackArticleUrl(slug) {
+    const path = STATIC_ARTICLE_SLUGS.has(slug)
+      ? `${slug}.html`
+      : `own-writing.html?slug=${encodeURIComponent(slug)}`;
+    return new URL(path, SITE_ROOT).href;
+  }
+
+  function makeFeedbackAction(label, className, onClick) {
+    const button = document.createElement("button");
+    button.className = `button button-small ${className}`;
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => onClick(button));
+    return button;
+  }
+
+  function makeCommentCard(comment) {
+    const card = document.createElement("article");
+    card.className = "feedback-card comment-review-card";
+    const heading = document.createElement("div");
+    heading.className = "feedback-card-heading";
+    const identity = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = comment.name || "নামহীন পাঠক";
+    const meta = document.createElement("p");
+    meta.className = "feedback-meta";
+    meta.textContent = `জমা: ${feedbackDate(comment.createdAt)}`;
+    identity.append(name, meta);
+    heading.append(identity, makeBadge(feedbackStatusLabel(comment.status), `badge-${comment.status === "approved" ? "live" : comment.status === "rejected" ? "draft" : "type"}`));
+
+    const articleLink = document.createElement("a");
+    articleLink.className = "feedback-article-link";
+    articleLink.href = feedbackArticleUrl(comment.slug);
+    articleLink.target = "_blank";
+    articleLink.rel = "noopener noreferrer";
+    articleLink.textContent = `প্রবন্ধ খুলুন: ${comment.slug} ↗`;
+
+    const body = document.createElement("p");
+    body.className = "feedback-message";
+    body.textContent = comment.body || "";
+    const actions = document.createElement("div");
+    actions.className = "feedback-actions";
+    if (comment.status !== "approved") {
+      actions.append(makeFeedbackAction("অনুমোদন করে প্রকাশ", "button-primary", (button) => moderateComment(comment.id, "approved", button)));
+    }
+    if (comment.status !== "rejected") {
+      actions.append(makeFeedbackAction("প্রত্যাখ্যান", "button-danger", (button) => moderateComment(comment.id, "rejected", button)));
+    }
+    card.append(heading, articleLink, body, actions);
+    return card;
+  }
+
+  function renderComments() {
+    const list = document.querySelector("#comments-list");
+    const selectedStatus = document.querySelector("#comment-filter").value;
+    const filtered = comments.filter((comment) => selectedStatus === "all" || comment.status === selectedStatus);
+    list.replaceChildren(...filtered.map(makeCommentCard));
+    list.hidden = filtered.length === 0;
+    document.querySelector("#comments-empty").hidden = filtered.length !== 0;
+    document.querySelector("#comments-total").textContent = `${bn.format(filtered.length)}টি মন্তব্য`;
+    document.querySelector("#comment-pending-count").textContent = bn.format(comments.filter((comment) => comment.status === "pending").length);
+  }
+
+  function makeQuestionCard(question) {
+    const card = document.createElement("article");
+    card.className = "feedback-card question-review-card";
+    const heading = document.createElement("div");
+    heading.className = "feedback-card-heading";
+    const identity = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = question.name || "নাম নেই";
+    const meta = document.createElement("p");
+    meta.className = "feedback-meta";
+    meta.textContent = `${question.topic || "বিষয় উল্লেখ নেই"} · জমা: ${feedbackDate(question.createdAt)}`;
+    identity.append(name, meta);
+    heading.append(identity, makeBadge(feedbackStatusLabel(question.status), `badge-${question.status === "approved" ? "live" : question.status === "rejected" ? "draft" : "type"}`));
+
+    const privateDetails = document.createElement("p");
+    privateDetails.className = "feedback-private-meta";
+    privateDetails.textContent = `ব্যক্তিগত যোগাযোগ: ${question.contact || "—"} · ধর্মীয় পরিচয়: ${question.religiousIdentity || "—"}`;
+    const body = document.createElement("p");
+    body.className = "feedback-message";
+    body.textContent = question.question || "";
+    const answerLabel = document.createElement("label");
+    answerLabel.className = "feedback-answer-label";
+    answerLabel.textContent = "উত্তর লিখুন";
+    const answer = document.createElement("textarea");
+    answer.className = "feedback-answer";
+    answer.value = question.answer || "";
+    answer.maxLength = 10000;
+    answer.rows = 5;
+    answer.setAttribute("aria-label", `উত্তর লিখুন: ${question.topic || "পাঠকের প্রশ্ন"}`);
+    answerLabel.appendChild(answer);
+    const privacy = document.createElement("p");
+    privacy.className = "feedback-privacy-note";
+    privacy.textContent = "ইমেইল/ফোন ও ধর্মীয় পরিচয় শুধু Admin-এ থাকে; public উত্তরে এগুলো প্রকাশ হয় না।";
+    const actions = document.createElement("div");
+    actions.className = "feedback-actions";
+    actions.append(
+      makeFeedbackAction("উত্তর খসড়া রাখুন", "button-outline", (button) => moderateQuestion(question.id, "pending", answer.value, button)),
+      makeFeedbackAction(question.status === "approved" ? "উত্তর হালনাগাদ ও প্রকাশ" : "উত্তর অনুমোদন ও প্রকাশ", "button-primary", (button) => moderateQuestion(question.id, "approved", answer.value, button)),
+    );
+    if (question.status !== "rejected") {
+      actions.append(makeFeedbackAction("প্রত্যাখ্যান", "button-danger", (button) => moderateQuestion(question.id, "rejected", answer.value, button)));
+    }
+    card.append(heading, privateDetails, body, answerLabel, privacy, actions);
+    return card;
+  }
+
+  function renderQuestions() {
+    const list = document.querySelector("#questions-list");
+    const selectedStatus = document.querySelector("#question-filter").value;
+    const filtered = questions.filter((question) => selectedStatus === "all" || question.status === selectedStatus);
+    list.replaceChildren(...filtered.map(makeQuestionCard));
+    list.hidden = filtered.length === 0;
+    document.querySelector("#questions-empty").hidden = filtered.length !== 0;
+    document.querySelector("#questions-total").textContent = `${bn.format(filtered.length)}টি প্রশ্ন`;
+    document.querySelector("#question-pending-count").textContent = bn.format(questions.filter((question) => question.status === "pending").length);
+  }
+
+  async function loadFeedback() {
+    if (feedbackLoaded) return { comments, questions };
+    if (feedbackLoadPromise) return feedbackLoadPromise;
+    feedbackLoadPromise = (async () => {
+      setFeedbackStatus("comments", "মন্তব্য ও প্রশ্নের তালিকা লোড হচ্ছে…", "info");
+      setFeedbackStatus("questions", "মন্তব্য ও প্রশ্নের তালিকা লোড হচ্ছে…", "info");
+      try {
+        const [commentResult, questionResult] = await Promise.all([
+          requestJson(`${API.comments}?status=all`),
+          requestJson(`${API.questions}?status=all`),
+        ]);
+        comments = Array.isArray(commentResult.comments) ? commentResult.comments : [];
+        questions = Array.isArray(questionResult.questions) ? questionResult.questions : [];
+        feedbackLoaded = true;
+        setFeedbackStatus("comments", "");
+        setFeedbackStatus("questions", "");
+        renderComments();
+        renderQuestions();
+        return { comments, questions };
+      } catch (error) {
+        setFeedbackStatus("comments", friendlyBackendError(error), "error");
+        setFeedbackStatus("questions", friendlyBackendError(error), "error");
+        throw error;
+      }
+    })();
+    try { return await feedbackLoadPromise; }
+    finally { feedbackLoadPromise = null; }
+  }
+
+  async function moderateComment(id, status, button) {
+    button.disabled = true;
+    setFeedbackStatus("comments", "মন্তব্যের অবস্থা সংরক্ষণ হচ্ছে…", "info");
+    try {
+      const result = await requestJson(API.moderateComment, {
+        method: "POST",
+        body: JSON.stringify({ id, status }),
+      });
+      comments = comments.map((comment) => comment.id === id
+        ? { ...comment, status: result.comment?.status || status, moderatedAt: result.comment?.moderatedAt || "" }
+        : comment);
+      setFeedbackStatus("comments", status === "approved" ? "মন্তব্যটি প্রকাশিত হয়েছে।" : "মন্তব্যটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।", "success");
+      renderComments();
+    } catch (error) {
+      setFeedbackStatus("comments", friendlyBackendError(error), "error");
+      button.disabled = false;
+    }
+  }
+
+  async function moderateQuestion(id, status, rawAnswer, button) {
+    const answer = String(rawAnswer || "").trim();
+    if (status !== "rejected" && !answer) {
+      setFeedbackStatus("questions", "প্রশ্নটি pending রাখার বা প্রকাশের আগে উত্তর লিখুন।", "warning");
+      return;
+    }
+    button.disabled = true;
+    setFeedbackStatus("questions", "প্রশ্ন ও উত্তর সংরক্ষণ হচ্ছে…", "info");
+    try {
+      const result = await requestJson(API.moderateQuestion, {
+        method: "POST",
+        body: JSON.stringify({ id, status, answer }),
+      });
+      questions = questions.map((question) => question.id === id
+        ? {
+          ...question,
+          answer,
+          status: result.question?.status || status,
+          updatedAt: result.question?.updatedAt || question.updatedAt,
+          publishedAt: result.question?.publishedAt || null,
+        }
+        : question);
+      setFeedbackStatus("questions", status === "approved"
+        ? "উত্তরটি প্রকাশিত হয়েছে; public উত্তর পাতায় শুধু প্রশ্ন ও উত্তর দেখাবে।"
+        : status === "rejected" ? "প্রশ্নটি প্রত্যাখ্যাত হয়েছে; public পাতায় দেখাবে না।" : "উত্তরটি pending খসড়া হিসেবে সংরক্ষিত হয়েছে।", "success");
+      renderQuestions();
+    } catch (error) {
+      setFeedbackStatus("questions", friendlyBackendError(error), "error");
+      button.disabled = false;
+    }
+  }
+
+  async function refreshFeedback(button) {
+    if (feedbackLoadPromise) return;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "লোড হচ্ছে…";
+    feedbackLoaded = false;
+    try { await loadFeedback(); }
+    catch { /* The view status contains the actionable error. */ }
+    finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  }
+
+  async function submitForm(event, status = "published") {
+    event?.preventDefault?.();
     if (busy) return;
     clearMessage();
     if (!form.checkValidity()) {
@@ -426,38 +833,67 @@
       setMessage("চিহ্নিত আবশ্যক ঘরগুলো পূরণ করুন এবং slug ঠিক করুন।", "warning");
       return;
     }
-    const data = getFormData();
-    if (!data.sections.length || data.sections.length > 16) {
+    const article = getFormData();
+    if (!article.sections.length || article.sections.length > 16) {
       setMessage("কমপক্ষে ১টি এবং সর্বোচ্চ ১৬টি অধ্যায় থাকতে হবে।", "warning");
       return;
     }
-    if (data.references.length > 24) {
+    if (article.references.length > 24) {
       setMessage("সর্বোচ্চ ২৪টি তথ্যসূত্র যোগ করা যাবে।", "warning");
       return;
     }
 
     busy = true;
     submitButton.disabled = true;
-    submitButton.classList.add("is-loading");
-    submitButton.querySelector("span:last-child").textContent = "GitHub-এ পাঠানো হচ্ছে…";
+    draftButton.disabled = true;
+    submitButton.classList.toggle("is-loading", status === "published");
+    draftButton.classList.toggle("is-loading", status === "draft");
+    submitButton.querySelector("span:last-child").textContent = status === "published" ? "প্রকাশ করা হচ্ছে…" : "প্রকাশ করুন";
+    draftButton.textContent = status === "draft" ? "সংরক্ষণ হচ্ছে…" : "খসড়া সংরক্ষণ";
     try {
-      const result = await requestJson(API.submit, { method: "POST", body: JSON.stringify(data) });
-      const pull = result.pullRequest;
-      const pullLink = pull?.url && new URL(pull.url).origin === "https://github.com"
-        ? { url: pull.url, label: `Pull Request #${bn.format(pull.number)} খুলুন ↗` }
+      const result = await requestJson(API.submit, {
+        method: "POST",
+        body: JSON.stringify({ article, status, originalSlug: editingSlug }),
+      });
+      editingSlug = result.record?.slug || article.slug;
+      const publishedLink = status === "published" && result.contentUrl
+        ? { url: result.contentUrl, label: "প্রকাশিত পাতা খুলুন ↗" }
         : null;
-      setMessage(result.message || "Pull Request তৈরি হয়েছে।", "success", pullLink);
-      if (!pullLink && result.pageUrl) {
-        setMessage(`${result.message || "Pull Request তৈরি হয়েছে।"} PR-এর লিংক GitHub-এর notification-এ দেখুন।`, "success");
-      }
-      try { await loadRecords(); } catch { /* successful submit remains visible */ }
+      setMessage(result.message || (status === "published" ? "কনটেন্ট প্রকাশিত হয়েছে।" : "খসড়া সংরক্ষিত হয়েছে।"), "success", publishedLink);
+      try { await loadRecords(); } catch { /* The successful save remains visible. */ }
     } catch (error) {
-      setMessage(error.message || "Pull Request তৈরি করা যায়নি। আবার চেষ্টা করুন।", "error");
+      if (error.status >= 500) setConnectionState("error", error);
+      setMessage(friendlyBackendError(error) || "কনটেন্ট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।", "error");
     } finally {
       busy = false;
       submitButton.disabled = false;
+      draftButton.disabled = false;
       submitButton.classList.remove("is-loading");
-      submitButton.querySelector("span:last-child").textContent = activeKind === "article" ? "Pull Request তৈরি করুন" : "পৃষ্ঠা প্রস্তাব করুন";
+      draftButton.classList.remove("is-loading");
+      submitButton.querySelector("span:last-child").textContent = activeKind === "article" ? "এখনই প্রকাশ করুন" : "পৃষ্ঠা প্রকাশ করুন";
+      draftButton.textContent = "খসড়া সংরক্ষণ";
+    }
+  }
+
+  function openNewContent() {
+    editingSlug = null;
+    setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
+    setForm({ kind: "article", category: "দর্শন", sections: [{ heading: "", body: "" }], references: [] });
+    setView("editor");
+  }
+
+  async function refreshRecords(button) {
+    if (recordsLoading) return;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "যাচাই হচ্ছে…";
+    try {
+      await loadRecords();
+    } catch {
+      // The dashboard connection card contains the actionable failure details.
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
     }
   }
 
@@ -465,18 +901,31 @@
   document.querySelectorAll("[data-kind]").forEach((button) => button.addEventListener("click", () => updateKind(button.dataset.kind)));
   document.querySelector("#add-section").addEventListener("click", () => addSection());
   document.querySelector("#add-reference").addEventListener("click", () => addReference());
-  document.querySelector("#new-content").addEventListener("click", () => {
-    setEditorHeading("নতুন কনটেন্ট", "তৈরি করুন");
-    setForm({ kind: "article", category: "দর্শন", sections: [{ heading: "", body: "" }], references: [] });
-    setView("editor");
+  document.querySelector("#new-content").addEventListener("click", openNewContent);
+  document.querySelector("#overview-new-content").addEventListener("click", openNewContent);
+  document.querySelectorAll("[data-open-editor]").forEach((button) => button.addEventListener("click", openNewContent));
+  document.querySelector("#overview-open-library").addEventListener("click", () => {
+    searchInput.value = "";
+    setView("records", "all");
   });
-  document.querySelectorAll("[data-open-editor]").forEach((button) => button.addEventListener("click", () => {
-    setForm();
-    setView("editor");
+  document.querySelector("#overview-open-drafts").addEventListener("click", () => {
+    searchInput.value = "";
+    setView("records", "draft");
+  });
+  document.querySelectorAll("[data-dashboard-filter]").forEach((button) => button.addEventListener("click", () => {
+    searchInput.value = "";
+    setView("records", button.dataset.dashboardFilter);
   }));
+  document.querySelector("#overview-refresh").addEventListener("click", (event) => refreshRecords(event.currentTarget));
   searchInput.addEventListener("input", renderRecords);
+  recordFilter.addEventListener("change", renderRecords);
+  document.querySelector("#comment-filter").addEventListener("change", renderComments);
+  document.querySelector("#question-filter").addEventListener("change", renderQuestions);
+  document.querySelector("#comments-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
+  document.querySelector("#questions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   form.addEventListener("input", updatePreview);
-  form.addEventListener("submit", submitForm);
+  form.addEventListener("submit", (event) => submitForm(event, "published"));
+  draftButton.addEventListener("click", () => submitForm(null, "draft"));
   loginForm.addEventListener("submit", signIn);
   document.querySelector("#logout-button").addEventListener("click", signOut);
   document.querySelector("#toggle-login-password").addEventListener("click", (event) => {

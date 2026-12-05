@@ -19,7 +19,7 @@ const ROOT = path.resolve(new URL('.', import.meta.url).pathname, '..');
 let pass = 0, fail = 0;
 const ok = (m) => { pass++; console.log(`  ✓ ${m}`); };
 const bad = (m) => { fail++; console.log(`  ✗ ${m}`); };
-const P = (u) => path.join(ROOT, u.replace(/^\/ead\//, ''));
+const P = (u) => path.join(ROOT, decodeURIComponent(u.replace(/^\/ead\//, '').split(/[?#]/, 1)[0]));
 
 /* ── ১. sw.js সিনট্যাক্স ── */
 console.log('\nService Worker');
@@ -60,6 +60,9 @@ for (const u of shell) {
   if (!fs.existsSync(P(u))) { bad(`নেই: ${u}`); missing++; }
 }
 if (!missing && shell.length) ok('সব pre-cache ফাইল আছে');
+shell.includes('/ead/answers.html') ? ok('প্রশ্নোত্তর পাতা pre-cache তালিকায় আছে') : bad('answers.html pre-cache করা হয়নি');
+shell.includes('/ead/assets/answers.js?v=1') ? ok('প্রশ্নোত্তর renderer pre-cache তালিকায় আছে') : bad('answers.js pre-cache করা হয়নি');
+shell.includes('/ead/assets/article-feedback.js?v=1') ? ok('article feedback script pre-cache তালিকায় আছে') : bad('article-feedback.js pre-cache করা হয়নি');
 
 /* ── ২. offline.html ── */
 console.log('\noffline.html');
