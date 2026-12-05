@@ -466,9 +466,9 @@ async function testPage(file) {
 
 /* ---------------------------------------------------------------
  * হাব-পরীক্ষা: নেভ-হাইলাইট ও কার্ডের মাপ
- *  কেন: (১) grantho.html শাখার টেমপ্লেটে দুইটি লিংকে
- *  `class="on" aria-current="page"` বসে থাকত — «ধর্মীয় গ্রন্থ» খুললেও
- *  টপ-নেভে «পরিচিতি» রঙিন হয়ে যেত। (২) হাবের কার্ডে ট্যাগ, বিবরণ,
+ *  কেন: (১) grantho.html শাখার টেমপ্লেটে ধর্মীয় নেভ-আইটেমের
+ *  `aria-current` ভুলভাবে wrapper-এ ছিল; এখন এটি লিংকে থাকে। (২) হাবের
+ *  কার্ডে ট্যাগ, বিবরণ,
  *  «প্রবেশ করুন» — সব মিলিয়ে অনেক বড়; ব্যবহারকারীর চাহিদা: শুধু নাম।
  * --------------------------------------------------------------- */
 function hubPages() {
@@ -502,16 +502,20 @@ async function testHub(file) {
   if (!nav) {
     errs.push('#site-nav পাওয়া যায়নি');
   } else {
-    /* বর্তমান পাতা চেনার দুই রূপ: সাধারণ লিংকে a.on + aria-current,
-       আর ধর্মীয় গ্রন্থের নেভ-আইটেমে (.nav-item.current + aria-current) —
-       কারণ ঐটির ভেতরে এখন ড্রপডাউন-বোতামও আছে। */
-    const cur = [...nav.querySelectorAll('a[aria-current="page"]')];
-    const curItem = [...nav.querySelectorAll('.nav-item.current')];
-    if (cur.length + curItem.length > 1) {
-      errs.push(`নেভে ${cur.length + curItem.length}টি জায়গায় «বর্তমান» চিহ্ন — একটির বেশি চলবে না`);
+    /* aria-current অবশ্যই লিংকে থাকবে; .nav-item.current কেবল ভিজ্যুয়াল
+       wrapper। লিংক-ভিত্তিক মার্কার গুনি, wrapper-কে আলাদা পাতা ধরি না। */
+    const currentLinks = [...nav.querySelectorAll('a[aria-current="page"], a[aria-current="location"]')];
+    if (currentLinks.length > 1) {
+      errs.push(`নেভে ${currentLinks.length}টি সক্রিয় লিংক — একটির বেশি চলবে না`);
     }
-    if (!cur.length && !curItem.length) {
+    if (!currentLinks.length) {
       errs.push('নেভে কোনও লিংকেই aria-current নেই — বর্তমান পাতা বোঝা যায় না');
+    }
+    for (const item of nav.querySelectorAll('.nav-item.current')) {
+      const link = item.querySelector(':scope > a[href]');
+      if (!link || !link.matches('a[aria-current="page"], a[aria-current="location"]')) {
+        errs.push('বর্তমান নেভ-আইটেমের aria-current সরাসরি তার লিংকে থাকতে হবে');
+      }
     }
     for (const a of nav.querySelectorAll('a.on')) {
       if (!a.getAttribute('aria-current')) {
@@ -565,12 +569,6 @@ async function testHub(file) {
       const soon = subs.filter((a) => a.classList.contains('is-soon')).map((a) => a.textContent.trim());
       if (soon.length > 1) errs.push(`একাধিক ধর্ম «শীঘ্রই» দেখাচ্ছে: ${soon.join(', ')}`);
       if (!ddPanel.querySelector('.nav-sub-all')) errs.push('ড্রপডাউনে «সব ধর্মীয় গ্রন্থ» লিংক নেই');
-      /* সাধারণ লিংক-হাইলাইট আর .nav-item.current মিলিয়ে ঠিক একটিই */
-      const itemCur = nav.querySelectorAll('.nav-item.current').length;
-      const linkCur = nav.querySelectorAll('a[aria-current="page"]').length;
-      if (itemCur + linkCur > 1) {
-        errs.push(`নেভে ${itemCur + linkCur}টি জায়গায় «বর্তমান» চিহ্ন — একটির বেশি চলবে না`);
-      }
     }
   }
 
