@@ -76,6 +76,27 @@ const draftResponse = await call('/api/content/submit', {
 });
 equal(draftResponse.status, 201, 'Worker saves a new draft directly to D1');
 equal((await draftResponse.json()).record.status, 'draft', 'The Worker returns the saved draft status');
+const removableArticle = validateArticle({ ...article, slug: 'worker-draft-to-delete', title: 'Worker খসড়া মুছে ফেলা' });
+const removableDraftResponse = await call('/api/content/submit', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ article: removableArticle, status: 'draft' }),
+});
+equal(removableDraftResponse.status, 201, 'Worker can store a separate draft for deletion checks');
+const unauthenticatedDelete = await call('/api/content/delete', {
+  method: 'POST', token: null, headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ slug: removableArticle.slug }),
+});
+equal(unauthenticatedDelete.status, 401, 'Worker draft deletion requires admin authentication');
+const removedDraftResponse = await call('/api/content/delete', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ slug: removableArticle.slug }),
+});
+equal(removedDraftResponse.status, 200, 'Worker exposes the protected draft-delete endpoint');
+equal((await removedDraftResponse.json()).slug, removableArticle.slug, 'Worker returns the deleted draft slug');
+const deletedRecords = await call('/api/content/records');
+equal((await deletedRecords.json()).records.length, 1, 'A deleted draft disappears from the D1 admin library');
+const wrongMethodDelete = await call('/api/content/delete', { method: 'GET' });
+equal(wrongMethodDelete.status, 405, 'Worker deletion route rejects methods other than POST');
 const publicDrafts = await call('/api/public/content', { token: null });
 equal(publicDrafts.status, 200, 'Public content endpoint does not require admin-password authentication');
 equal(publicDrafts.headers.get('Access-Control-Allow-Origin'), origin, 'Public endpoint grants CORS only to the configured site');
@@ -108,6 +129,8 @@ equal(publishResponse.status, 200, 'Worker publishes an existing draft without a
 const publishBody = await publishResponse.json();
 equal(publishBody.record.status, 'published', 'The Worker returns the published status');
 equal(publishBody.contentUrl, `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${article.slug}`, 'The Worker returns the public reader URL');
+const publishedStillExists = await call(`/api/public/content?slug=${article.slug}`, { token: null });
+equal(publishedStillExists.status, 200, 'Published content remains available before the admin chooses to delete it');
 const publicPublished = await call('/api/public/content', { token: null });
 const publicListing = await publicPublished.json();
 equal(publicListing.records.length, 1, 'The public listing exposes published D1 content');
@@ -115,6 +138,18 @@ equal(Object.hasOwn(publicListing.records[0], 'article'), false, 'The public lis
 equal(publicListing.records[0].searchText.includes(article.title), true, 'The public listing includes a compact search field');
 const publicArticle = await call(`/api/public/content?slug=${article.slug}`, { token: null });
 equal((await publicArticle.json()).record.article.title, article.title, 'The public detail route returns the full published article');
+const removedPublishedResponse = await call('/api/content/delete', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ slug: article.slug }),
+});
+equal(removedPublishedResponse.status, 200, 'Worker allows the admin to delete a previously published article');
+const removedPublished = await removedPublishedResponse.json();
+equal(removedPublished.status, 'published', 'Worker reports that published content was deleted');
+equal(removedPublished.slug, article.slug, 'Worker identifies the deleted published slug');
+const publicAfterPublishedDelete = await call(`/api/public/content?slug=${article.slug}`, { token: null });
+equal(publicAfterPublishedDelete.status, 404, 'The public detail route stops serving an article after deletion');
+const publicListingAfterDelete = await call('/api/public/content', { token: null });
+equal((await publicListingAfterDelete.json()).records.length, 0, 'Deleted published content disappears from the public listing');
 
 const missingSecret = await call('/api/auth', {}, { ...env, ADMIN_PASSWORD: '' });
 equal(missingSecret.status, 503, 'Worker API fails closed when the admin password secret is missing');

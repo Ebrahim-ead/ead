@@ -47,6 +47,11 @@ class FakeStatement {
     const row = this.database.rows.get(slug);
     if (!row || (this.sql.includes("status = 'published'") && row.status !== 'published')) return null;
     if (this.sql.includes('article_json')) return clone(row);
+    if (this.sql.includes('status')) return clone({
+      slug: row.slug,
+      status: row.status,
+      ...(this.sql.includes('updated_at') ? { updated_at: row.updated_at } : {}),
+    });
     if (this.sql.includes('created_at')) return clone({
       slug: row.slug,
       kind: row.kind,
@@ -145,6 +150,17 @@ class FakeStatement {
       if (slug !== originalSlug && this.database.rows.has(slug)) throw new Error('UNIQUE constraint failed: admin_content.slug');
       this.database.rows.delete(originalSlug);
       this.database.rows.set(slug, { slug, kind, title, category, subtitle, excerpt, search_text, article_json, status, created_at, updated_at, published_at });
+      return { success: true, meta: { changes: 1 } };
+    }
+    if (this.sql.startsWith('DELETE FROM admin_content')) {
+      const [slug, status, updatedAt] = this.values;
+      const existing = this.database.rows.get(slug);
+      if (!existing
+        || (this.sql.includes('status = ?') && existing.status !== status)
+        || (this.sql.includes('updated_at = ?') && existing.updated_at !== updatedAt)) {
+        return { success: true, meta: { changes: 0 } };
+      }
+      this.database.rows.delete(slug);
       return { success: true, meta: { changes: 1 } };
     }
     if (this.sql.startsWith('INSERT INTO article_comments')) {

@@ -2,6 +2,7 @@ import { onRequest as adminMiddleware } from "./functions/_middleware.js";
 import { isAllowedAdminOrigin } from "./functions/_shared/admin-auth.mjs";
 import { onRequestGet as authGet, onRequest as authFallback } from "./functions/api/auth.js";
 import { onRequestGet as recordsGet, onRequest as recordsFallback } from "./functions/api/content/records.js";
+import { onRequestPost as deleteContentPost, onRequest as deleteContentFallback } from "./functions/api/content/delete.js";
 import { onRequestPost as submitPost, onRequest as submitFallback } from "./functions/api/content/submit.js";
 import { onRequestGet as publicContentGet, onRequest as publicContentFallback } from "./functions/api/public/content.js";
 import { onRequestGet as publicCommentsGet, onRequestPost as publicCommentsPost, onRequest as publicCommentsFallback } from "./functions/api/public/comments.js";
@@ -19,6 +20,7 @@ import { errorResponse } from "./functions/_shared/http.mjs";
 const ROUTES = new Map([
   ["/api/auth", { GET: authGet, fallback: authFallback }],
   ["/api/content/records", { GET: recordsGet, fallback: recordsFallback }],
+  ["/api/content/delete", { POST: deleteContentPost, fallback: deleteContentFallback }],
   ["/api/content/submit", { POST: submitPost, fallback: submitFallback }],
   ["/api/feedback/comments", { GET: feedbackCommentsGet, fallback: feedbackCommentsFallback }],
   ["/api/feedback/comments/moderate", { POST: feedbackCommentsModerate, fallback: feedbackCommentsModerateFallback }],

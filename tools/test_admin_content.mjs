@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FakeD1 } from './fake_d1.mjs';
 import { validateArticle } from '../cloudflare-admin/functions/_shared/article.mjs';
 import { listAdminContent, listPublishedContent, getPublishedContent, saveAdminContent } from '../cloudflare-admin/functions/_shared/content-store.mjs';
+import { onRequestPost as deleteContentPost } from '../cloudflare-admin/functions/api/content/delete.js';
 import { onRequestPost as submitPost } from '../cloudflare-admin/functions/api/content/submit.js';
 import { onRequestGet as recordsGet } from '../cloudflare-admin/functions/api/content/records.js';
 import { onRequestGet as publicContentGet } from '../cloudflare-admin/functions/api/public/content.js';
@@ -42,6 +43,15 @@ async function submit(input, { token = password, requestOrigin = origin, content
   return submitPost({ request, env: runtimeEnv, data: {} });
 }
 
+async function deleteContent(slug, { token = password, requestOrigin = origin, contentType = 'application/json', runtimeEnv = env, rawBody = null } = {}) {
+  const headers = new Headers({ Origin: requestOrigin, 'Content-Type': contentType });
+  if (token !== null) headers.set('X-Ead-Admin-Token', encodeURIComponent(token));
+  const request = new Request('https://ead-content-admin.example.workers.dev/api/content/delete', {
+    method: 'POST', headers, body: rawBody === null ? JSON.stringify({ slug }) : rawBody,
+  });
+  return deleteContentPost({ request, env: runtimeEnv, data: {} });
+}
+
 async function publicRead(search = '', runtimeEnv = env) {
   const url = new URL('https://ead-content-admin.example.workers.dev/api/public/content');
   if (search) url.searchParams.set('slug', search);
@@ -76,6 +86,63 @@ const privateRecord = await publicRead(fixture.slug);
 equal(privateRecord.status, 404, 'A draft cannot be fetched by its public slug');
 const missingIdentity = await recordsGet({ request: new Request('https://worker.example/api/content/records'), env, data: {} });
 equal(missingIdentity.status, 401, 'The admin records endpoint requires middleware identity');
+const removeWithoutPassword = await deleteContent(fixture.slug, { token: null });
+equal(removeWithoutPassword.status, 401, 'Draft deletion requires the admin password');
+const removeBadOrigin = await deleteContent(fixture.slug, { requestOrigin: 'https://attacker.example' });
+equal(removeBadOrigin.status, 403, 'Draft deletion rejects unlisted browser origins');
+const removeBadType = await deleteContent(fixture.slug, { contentType: 'text/plain' });
+equal(removeBadType.status, 415, 'Draft deletion requires JSON');
+const removeBadJson = await deleteContent('', { rawBody: '{' });
+equal(removeBadJson.status, 400, 'Malformed draft-deletion JSON is rejected');
+const removeBadSlug = await deleteContent('../private');
+equal(removeBadSlug.status, 400, 'Draft deletion validates the slug before querying D1');
+const removeMissing = await deleteContent('missing-draft');
+equal(removeMissing.status, 404, 'Draft deletion reports a stale or missing record');
+const noDatabaseDelete = await deleteContent(fixture.slug, { runtimeEnv: { ...env, CONTENT_DB: undefined } });
+equal(noDatabaseDelete.status, 503, 'Draft deletion fails safely when the D1 binding is unavailable');
+
+const deletableDraft = validateArticle({ ...fixture, slug: 'draft-removal-test', title: 'মুছে ফেলার খসড়া' });
+await saveAdminContent(env, { article: deletableDraft, status: 'draft' });
+equal((await listAdminContent(env)).length, 2, 'A second unpublished draft appears in the admin library before removal');
+const removedDraftResponse = await deleteContent(deletableDraft.slug);
+equal(removedDraftResponse.status, 200, 'The authenticated admin can delete an unpublished draft');
+const removedDraft = await removedDraftResponse.json();
+equal(removedDraft.ok, true, 'Draft deletion confirms the successful action');
+equal(removedDraft.status, 'draft', 'The delete response identifies a removed draft');
+equal(removedDraft.slug, deletableDraft.slug, 'Draft deletion identifies the removed slug');
+equal((await listAdminContent(env)).length, 1, 'Deleting a draft removes it from the admin library');
+equal(await getPublishedContent(env, deletableDraft.slug), null, 'A deleted draft remains unavailable through the public reader');
+
+const raceDb = new FakeD1();
+const raceEnv = { ...env, CONTENT_DB: raceDb };
+const raceSlug = 'delete-race-publish';
+const raceArticle = validateArticle({ ...fixture, slug: raceSlug, title: 'একই সময়ে প্রকাশের পরীক্ষা' });
+await saveAdminContent(raceEnv, { article: raceArticle, status: 'draft' });
+const originalPrepare = raceDb.prepare.bind(raceDb);
+raceDb.prepare = (sql) => {
+  const statement = originalPrepare(sql);
+  if (sql.replace(/\s+/g, ' ').trim().startsWith('SELECT slug, status, updated_at')) {
+    const originalFirst = statement.first.bind(statement);
+    statement.first = async () => {
+      const selected = await originalFirst();
+      const current = raceDb.rows.get(raceSlug);
+      if (selected && current) {
+        raceDb.rows.set(raceSlug, {
+          ...current,
+          status: 'published',
+          updated_at: new Date(Date.parse(current.updated_at) + 1).toISOString(),
+          published_at: new Date().toISOString(),
+        });
+      }
+      return selected;
+    };
+  }
+  return statement;
+};
+const staleDelete = await deleteContent(raceSlug, { runtimeEnv: raceEnv });
+equal(staleDelete.status, 409, 'A concurrent publish prevents deletion from a stale draft snapshot');
+equal(raceDb.rows.get(raceSlug).status, 'published', 'The race-safe delete leaves newly published content intact');
+equal((await getPublishedContent(raceEnv, raceSlug)).slug, raceSlug, 'The raced publication remains publicly readable');
 
 const publishedResponse = await submit({ article: fixture, status: 'published', originalSlug: fixture.slug });
 equal(publishedResponse.status, 200, 'Publishing an existing draft updates its D1 record');
@@ -83,6 +150,7 @@ const publishedResult = await publishedResponse.json();
 equal(publishedResult.record.status, 'published', 'The publish action sets published status');
 equal(publishedResult.message, 'প্রকাশিত হয়েছে—প্রবন্ধটি প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হয়েছে।', 'Admin articles announce their regular article-collection placement');
 equal(publishedResult.contentUrl, `${origin}/ead/own-writing.html?slug=${fixture.slug}`, 'The returned public URL points to the GitHub Pages reader route');
+equal((await getPublishedContent(env, fixture.slug)).slug, fixture.slug, 'Published content remains available until the admin explicitly deletes it');
 const publicSummary = (await (await publicRead('')).json()).records[0];
 equal((await listPublishedContent(env)).length, 1, 'Published records are queryable without authentication');
 equal(publicSummary.slug, fixture.slug, 'Public listing includes the published slug');
@@ -117,6 +185,21 @@ equal((await getPublishedContent(env, second.slug)).title, second.title, 'Slug c
 await saveAdminContent(env, { article: renamedArticle, status: 'draft', originalSlug: renamedArticle.slug });
 equal(await getPublishedContent(env, renamedArticle.slug), null, 'Unpublishing a record removes it from public reads');
 equal((await listPublishedContent(env)).length, 1, 'Only the other published record remains public');
+const removedPublishedResponse = await deleteContent(second.slug);
+equal(removedPublishedResponse.status, 200, 'The admin can permanently delete content after it has been published');
+const removedPublished = await removedPublishedResponse.json();
+equal(removedPublished.status, 'published', 'The delete response identifies the removed record as published');
+equal(removedPublished.message, 'প্রকাশিত কনটেন্টটি সাইট থেকে সরিয়ে স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'Deleting published content confirms that it was removed from the public site');
+equal(await getPublishedContent(env, second.slug), null, 'Deleted published content no longer resolves through public detail');
+equal((await publicRead(second.slug)).status, 404, 'The public API returns 404 after an admin deletes published content');
+equal((await listPublishedContent(env)).length, 0, 'Deleted published content disappears from public listings');
+equal((await listAdminContent(env)).some((record) => record.slug === second.slug), false, 'Deleted published content disappears from the Admin library');
+const publishedPage = validateArticle({ ...fixture, kind: 'page', slug: 'published-page-to-delete', title: 'প্রকাশিত সাধারণ পৃষ্ঠা' });
+await saveAdminContent(env, { article: publishedPage, status: 'published' });
+const removedPublishedPageResponse = await deleteContent(publishedPage.slug);
+equal(removedPublishedPageResponse.status, 200, 'Published general pages can also be deleted');
+equal((await removedPublishedPageResponse.json()).status, 'published', 'The page deletion reports its published state');
+equal(await getPublishedContent(env, publishedPage.slug), null, 'A deleted published page is no longer publicly addressable');
 const invalidStatus = await submit({ article: fixture, status: 'pending' });
 equal(invalidStatus.status, 400, 'Unsupported content status is rejected');
 const missingDatabase = await submit({ article: fixture, status: 'published' }, { runtimeEnv: { ...env, CONTENT_DB: undefined } });

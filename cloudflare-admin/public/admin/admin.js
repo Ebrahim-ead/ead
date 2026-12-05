@@ -3,6 +3,7 @@
   const API = {
     auth: `${API_ORIGIN}/api/auth`,
     records: `${API_ORIGIN}/api/content/records`,
+    deleteContent: `${API_ORIGIN}/api/content/delete`,
     submit: `${API_ORIGIN}/api/content/submit`,
     comments: `${API_ORIGIN}/api/feedback/comments`,
     moderateComment: `${API_ORIGIN}/api/feedback/comments/moderate`,
@@ -39,6 +40,7 @@
   let recordsLoading = false;
   let feedbackLoadPromise = null;
   let feedbackLoaded = false;
+  const deletingRecords = new Set();
   let comments = [];
   let questions = [];
   let submissions = [];
@@ -248,6 +250,8 @@
     document.querySelector("#overview-pages").textContent = "০";
     document.querySelector("#overview-draft-count").textContent = "০";
     document.querySelector("#overview-draft-badge").textContent = "০";
+    document.querySelector("#records-status").hidden = true;
+    document.querySelector("#overview-record-status").hidden = true;
     document.querySelector("#record-count").textContent = "০";
     document.querySelector("#account-email").textContent = "যাচাই হচ্ছে…";
     document.querySelector("#account-avatar").textContent = "E";
@@ -475,6 +479,7 @@
   function makeOverviewDraft(record) {
     const item = document.createElement("div");
     item.className = "overview-draft-item";
+    item.dataset.recordSlug = record.slug;
     const details = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = record.title || "শিরোনাম নেই";
@@ -485,7 +490,15 @@
     edit.type = "button";
     edit.textContent = "সম্পাদনা";
     edit.addEventListener("click", () => openRecordEditor(record));
-    item.append(details, edit);
+    const actions = document.createElement("div");
+    actions.className = "overview-draft-actions";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "মুছুন";
+    remove.setAttribute("aria-label", `“${record.title || record.slug}” খসড়া মুছুন`);
+    remove.addEventListener("click", () => deleteAdminRecord(record, remove));
+    actions.append(edit, remove);
+    item.append(details, actions);
     return item;
   }
 
@@ -519,6 +532,7 @@
   function makeRecordCard(record) {
     const card = document.createElement("article");
     card.className = "record-card";
+    card.dataset.recordSlug = record.slug;
     const details = document.createElement("div");
     details.className = "record-details";
     const eyebrow = document.createElement("div");
@@ -553,6 +567,14 @@
     edit.textContent = "সম্পাদনা";
     edit.addEventListener("click", () => openRecordEditor(record));
     actions.append(edit);
+    const remove = document.createElement("button");
+    remove.className = "button button-danger button-small record-delete";
+    remove.type = "button";
+    remove.textContent = isDraft ? "খসড়া মুছুন" : "মুছুন";
+    const recordLabel = isDraft ? "খসড়া" : "প্রকাশিত কনটেন্ট";
+    remove.setAttribute("aria-label", `“${record.title || record.slug}” ${recordLabel} স্থায়ীভাবে মুছুন`);
+    remove.addEventListener("click", () => deleteAdminRecord(record, remove));
+    actions.append(remove);
     card.append(details, actions);
     return card;
   }
@@ -585,6 +607,51 @@
             : filter === "page" ? "সাধারণ পৃষ্ঠা পাওয়া যায়নি।"
               : "অন্য শিরোনাম বা slug দিয়ে খুঁজে দেখুন।";
     emptyAction.hidden = !noRecords;
+  }
+
+  function setRecordActionStatus(message, tone = "info") {
+    ["#records-status", "#overview-record-status"].forEach((selector) => {
+      const target = document.querySelector(selector);
+      if (!target) return;
+      target.textContent = message || "";
+      target.hidden = !message;
+      if (tone) target.dataset.tone = tone;
+      else delete target.dataset.tone;
+    });
+  }
+
+  async function deleteAdminRecord(record, button) {
+    if (!["draft", "published"].includes(record.status) || deletingRecords.has(record.slug)) return;
+    const title = record.title || record.slug;
+    const published = record.status === "published";
+    const label = published ? "প্রকাশিত কনটেন্টটি" : "খসড়াটি";
+    const impact = published ? " এটি প্রকাশিত তালিকা ও পাঠকের পাতায় আর দেখা যাবে না।" : "";
+    if (!window.confirm(`“${title}” ${label} স্থায়ীভাবে মুছে ফেলবেন?${impact} এই কাজ ফেরানো যাবে না।`)) return;
+
+    deletingRecords.add(record.slug);
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = "মুছছি…";
+    setRecordActionStatus(published ? "প্রকাশিত কনটেন্ট মুছে ফেলা হচ্ছে…" : "খসড়া মুছে ফেলা হচ্ছে…", "info");
+    try {
+      const result = await requestJson(API.deleteContent, {
+        method: "POST",
+        body: JSON.stringify({ slug: record.slug }),
+      });
+      records = records.filter((item) => item.slug !== record.slug);
+      recordsUpdatedAt = new Date();
+      document.querySelector("#record-count").textContent = bn.format(records.length);
+      renderRecords();
+      renderOverview();
+      setConnectionState("connected");
+      setRecordActionStatus(result.message || "কনটেন্টটি স্থায়ীভাবে মুছে ফেলা হয়েছে।", "success");
+    } catch (error) {
+      setRecordActionStatus(friendlyBackendError(error), "error");
+    } finally {
+      deletingRecords.delete(record.slug);
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
   }
 
   async function loadRecords() {

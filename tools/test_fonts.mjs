@@ -151,8 +151,9 @@ if (cmap) {
     (cp >= 0x2300 && cp <= 0x27bf) ||   // প্রতীক/ডিংব্যাট
     (cp >= 0x1f000) ||                  // ইমোজি
     cp === 0x20b9 ||                    // ₹ (সিস্টেম-ফন্টে)
-    // নিচের ৫টি Noto Sans Bengali-র কোনো ফাইলে নেই (π, ﷺ, ¬, ⁿ, ₂) —
-    // ওগুলো সিস্টেম-ফন্টে ঠিক দেখায়; এগুলোই একমাত্র ব্যতিক্রম।
+    // Latin scholarly transliteration letters (Ṭ, ʿ, ḥ, ʾ) and the five
+    // symbols below are outside this Bengali subset; system-ui supplies them.
+    cp === 0x02be || cp === 0x02bf || cp === 0x1e25 || cp === 0x1e6c ||
     cp === 0x03c0 || cp === 0xfdfa || cp === 0x00ac || cp === 0x207f || cp === 0x2082;
   const need = [...chars].filter((c) => !skip(c.codePointAt(0)));
   const missing = need.filter((c) => !cmap.has(c.codePointAt(0)));
