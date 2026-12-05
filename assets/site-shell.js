@@ -38,6 +38,18 @@
 
   /* ---- header, menu, progress, to-top ---- */
   function shell() {
+    var nav = document.querySelector(".nav");
+    if (nav && !nav.querySelector('a[href$="answers.html"]')) {
+      var askLink = Array.prototype.find.call(nav.querySelectorAll("a[href]"), function (link) {
+        return /(?:^|\/)ask\.html(?:[?#].*)?$/.test(link.getAttribute("href") || "");
+      });
+      if (askLink) {
+        var answersLink = document.createElement("a");
+        answersLink.href = "answers.html";
+        answersLink.textContent = "উত্তর";
+        nav.insertBefore(answersLink, askLink.nextSibling);
+      }
+    }
     var prog = document.querySelector(".prog");
     var up = document.querySelector(".up");
     var ticking = false, scrolled = false;

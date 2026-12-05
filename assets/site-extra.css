@@ -126,6 +126,48 @@ html[data-theme="light"] .inv-pill:hover,html[data-theme="light"] .inv-pill.on{b
 html[data-theme="light"] .inv-clear{color:#704800}
 @media (max-width:760px){.inv-bar{position:static;padding:11px}.inv-pill{min-height:40px}}
 
+/* Moderated article comments and the public question-answer archive. */
+.article-feedback-section{padding:clamp(30px,5vw,58px) 0 48px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.018))}
+.article-feedback-shell{max-width:900px;margin:0 auto;padding:clamp(17px,3vw,28px);border:1px solid var(--line);border-radius:18px;background:var(--bg2);box-shadow:0 16px 42px rgba(0,0,0,.16)}
+.article-feedback-heading{margin-bottom:18px}
+.article-feedback-kicker{display:block;margin-bottom:5px;color:var(--gold2);font-size:12px;font-weight:700;letter-spacing:.03em}
+.article-feedback-heading h2{margin:0;color:var(--text);font-size:clamp(22px,3vw,29px);line-height:1.5}
+.article-feedback-heading p{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.75}
+.article-comment-list{display:grid;gap:10px;margin:16px 0}
+.article-comment{padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.article-comment-head{display:flex;justify-content:space-between;gap:10px;align-items:center;color:var(--gold2);font-size:13px;font-weight:700}
+.article-comment-date{color:var(--muted);font-size:11px;font-weight:400}
+.article-comment-body{margin:8px 0 0;color:var(--text);font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+.article-comment-status,.article-comment-empty{margin:12px 0;color:var(--muted);font-size:12px;line-height:1.75}
+.article-comment-form{display:grid;gap:9px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.article-comment-form h3{margin:0;color:var(--text);font-size:17px}
+.article-comment-form>p{margin:0 0 3px;color:var(--muted);font-size:12px;line-height:1.7}
+.article-comment-form label{display:grid;gap:5px;color:var(--text);font-size:12px;font-weight:600}
+.article-comment-form input,.article-comment-form textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;color:var(--text);background:rgba(255,255,255,.035);font:inherit;font-size:15px;line-height:1.65}
+.article-comment-form textarea{min-height:112px;resize:vertical}
+.article-comment-form input:focus,.article-comment-form textarea:focus{outline:2px solid rgba(245,184,28,.32);outline-offset:1px;border-color:var(--gold)}
+.article-comment-submit{justify-self:start;min-height:44px;padding:9px 16px;border:1px solid var(--gold);border-radius:10px;color:#1b1404;background:linear-gradient(135deg,var(--gold),var(--gold2));font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.article-comment-submit:disabled{opacity:.65;cursor:wait}
+.article-comment-submit-status{min-height:1.5em;color:var(--muted);font-size:12px}
+.article-feedback-honeypot{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+html[data-theme="light"] .article-feedback-shell{background:rgba(255,255,255,.94);box-shadow:0 14px 34px rgba(31,59,76,.09)}
+html[data-theme="light"] .article-comment{background:rgba(27,57,75,.025)}
+html[data-theme="light"] .article-comment-head,html[data-theme="light"] .article-feedback-kicker{color:#7a4f00}
+html[data-theme="light"] .article-comment-form input,html[data-theme="light"] .article-comment-form textarea{color:#203542;background:#fff;border-color:#b8cbd2}
+html[data-theme="light"] .article-comment-submit{color:#fff;background:linear-gradient(135deg,#9b6500,#bd8612)}
+.ask-feedback-privacy{margin:9px 0 13px;padding:10px 12px;border-left:3px solid var(--gold);border-radius:0 9px 9px 0;color:var(--muted);background:rgba(245,184,28,.06);font-size:13px;line-height:1.8}
+.ask-feedback-privacy a{color:var(--gold2);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.answers-feed{display:grid;gap:16px;padding:10px 0 48px}
+.answer-card{padding:clamp(17px,3vw,25px);border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.answer-card-topic{display:inline-flex;margin-bottom:9px;padding:3px 10px;border:1px solid rgba(245,184,28,.3);border-radius:999px;color:var(--gold2);background:rgba(245,184,28,.07);font-size:11px;font-weight:700}
+.answer-card h2{margin:0 0 10px;color:var(--text);font-size:18px;line-height:1.6}
+.answer-card-answer{padding-top:12px;border-top:1px solid var(--line);color:var(--text);font-size:14px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.answer-card-date{margin:11px 0 0;color:var(--muted);font-size:11px}
+#answers-status{min-height:1.6em;color:var(--muted);font-size:13px}
+html[data-theme="light"] .answer-card{background:rgba(255,255,255,.82);box-shadow:0 10px 26px rgba(31,59,76,.08)}
+html[data-theme="light"] .answer-card-topic{color:#765000}
+@media(max-width:600px){.article-feedback-shell{padding:16px;border-radius:14px}.article-comment-submit{width:100%}.answer-card h2{font-size:16px}}
+
 
 
 

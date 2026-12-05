@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=3">
+  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=5">
   <link rel="stylesheet" href="cloudflare-admin/public/admin/login.css?v=2">
-  <script src="cloudflare-admin/public/admin/admin.js?v=5" defer></script>
+  <script src="cloudflare-admin/public/admin/admin.js?v=7" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -56,18 +56,20 @@
         <button class="nav-link is-active" type="button" data-view="overview" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>ড্যাশবোর্ড</span></button>
         <button class="nav-link" type="button" data-view="editor"><span class="nav-icon" aria-hidden="true">＋</span><span>নতুন কনটেন্ট</span></button>
         <button class="nav-link" type="button" data-view="records"><span class="nav-icon" aria-hidden="true">▤</span><span>কনটেন্ট লাইব্রেরি</span><span class="nav-count" id="record-count">০</span></button>
+        <button class="nav-link" type="button" data-view="comments"><span class="nav-icon" aria-hidden="true">◉</span><span>মন্তব্য মডারেশন</span><span class="nav-count" id="comment-pending-count">০</span></button>
+        <button class="nav-link" type="button" data-view="questions"><span class="nav-icon" aria-hidden="true">?</span><span>প্রশ্ন ও উত্তর</span><span class="nav-count" id="question-pending-count">০</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
       <section class="workflow-card" aria-labelledby="workflow-title">
         <span class="workflow-icon" aria-hidden="true">↗</span>
         <h2 id="workflow-title">প্রকাশের ধাপ</h2>
         <ol>
-          <li><span>১</span> এখানে প্রস্তাব লিখুন</li>
-          <li><span>২</span> GitHub PR পর্যালোচনা করুন</li>
-          <li><span>৩</span> Merge হলে GitHub Pages-এ প্রকাশ</li>
+          <li><span>১</span> কনটেন্ট লিখুন</li>
+          <li><span>২</span> খসড়া রাখুন বা সরাসরি প্রকাশ করুন</li>
+          <li><span>৩</span> প্রকাশিত লেখা সাইটে দেখুন</li>
         </ol>
       </section>
-      <p class="sidebar-foot">সাইটের প্রকাশিত ফাইল অপরিবর্তিত থাকবে—পর্যালোচনা ছাড়া কিছুই লাইভ হবে না।</p>
+      <p class="sidebar-foot">খসড়া ব্যক্তিগত থাকে; প্রকাশ করলে Worker থেকে public site-এ পৌঁছায়।</p>
     </aside>
 
     <div class="main-column">
@@ -87,7 +89,7 @@
             <div>
               <p class="eyebrow"><span class="eyebrow-dot"></span> অ্যাডমিন ওভারভিউ</p>
               <h1 id="overview-title">স্বাগতম, <span>কনটেন্ট স্টুডিও</span></h1>
-              <p class="page-lede">লেখা, পর্যালোচনার অপেক্ষায় থাকা প্রস্তাব ও প্রকাশনার অবস্থা এক জায়গায় দেখুন।</p>
+              <p class="page-lede">খসড়া, প্রকাশিত লেখা ও প্রকাশনার অবস্থা এক জায়গায় দেখুন।</p>
             </div>
             <button class="button button-primary" id="overview-new-content" type="button"><span aria-hidden="true">＋</span> নতুন কনটেন্ট</button>
           </div>
@@ -95,8 +97,8 @@
           <section class="connection-card" id="connection-card" data-state="checking" role="status" aria-live="polite">
             <span class="connection-mark" aria-hidden="true">↔</span>
             <div class="connection-copy">
-              <strong id="connection-title">Worker ও GitHub সংযোগ যাচাই হচ্ছে</strong>
-              <p id="connection-detail">কনটেন্ট তালিকা লোড হলে সংযোগের অবস্থা এখানে দেখাবে।</p>
+              <strong id="connection-title">Worker ও D1 সংযোগ যাচাই হচ্ছে</strong>
+              <p id="connection-detail">D1 থেকে কনটেন্ট তালিকা লোড হলে সংযোগের অবস্থা এখানে দেখাবে।</p>
             </div>
             <div class="connection-actions">
               <span id="connection-updated">এখনো যাচাই হয়নি</span>
@@ -114,8 +116,8 @@
             <button class="dashboard-stat" type="button" data-dashboard-filter="page">
               <span class="dashboard-stat-icon" aria-hidden="true">▱</span><span class="dashboard-stat-copy"><small>সাধারণ পৃষ্ঠা</small><strong id="overview-pages">০</strong></span><span class="dashboard-stat-note">স্বতন্ত্র পৃষ্ঠা</span>
             </button>
-            <button class="dashboard-stat dashboard-stat-pending" type="button" data-dashboard-filter="pending">
-              <span class="dashboard-stat-icon" aria-hidden="true">◷</span><span class="dashboard-stat-copy"><small>Review-এ</small><strong id="overview-pending-count">০</strong></span><span class="dashboard-stat-note">GitHub PR অপেক্ষায়</span>
+            <button class="dashboard-stat dashboard-stat-draft" type="button" data-dashboard-filter="draft">
+              <span class="dashboard-stat-icon" aria-hidden="true">◷</span><span class="dashboard-stat-copy"><small>খসড়া</small><strong id="overview-draft-count">০</strong></span><span class="dashboard-stat-note">প্রকাশের অপেক্ষায়</span>
             </button>
           </section>
 
@@ -129,23 +131,23 @@
               <p class="dashboard-empty-note" id="overview-empty" hidden>এখনো প্যানেলে তৈরি কনটেন্ট নেই। নতুন প্রবন্ধ বা পৃষ্ঠা দিয়ে শুরু করুন।</p>
             </section>
 
-            <aside class="dashboard-aside" aria-label="পর্যালোচনা ও প্রকাশনা">
+            <aside class="dashboard-aside" aria-label="খসড়া ও প্রকাশনা">
               <section class="dashboard-panel" aria-labelledby="overview-review-title">
                 <div class="dashboard-panel-heading">
-                  <div><p class="eyebrow">GitHub Pull Request</p><h2 id="overview-review-title">Review-এর অপেক্ষায়</h2></div>
-                  <span class="review-count" id="overview-review-badge">০</span>
+                  <div><p class="eyebrow">প্রকাশের আগে</p><h2 id="overview-review-title">খসড়া</h2></div>
+                  <span class="draft-count" id="overview-draft-badge">০</span>
                 </div>
-                <div class="overview-pending-list" id="overview-pending"></div>
-                <button class="text-link" id="overview-open-pending" type="button">অপেক্ষমাণ প্রস্তাব দেখুন <span aria-hidden="true">→</span></button>
+                <div class="overview-drafts" id="overview-drafts"></div>
+                <button class="text-link" id="overview-open-drafts" type="button">সব খসড়া দেখুন <span aria-hidden="true">→</span></button>
               </section>
 
               <section class="dashboard-panel dashboard-workflow" aria-labelledby="overview-workflow-title">
                 <p class="eyebrow">নিরাপদ প্রকাশনা</p>
                 <h2 id="overview-workflow-title">প্রকাশের ধাপ</h2>
                 <ol>
-                  <li><span>১</span><div><strong>প্রস্তাব লিখুন</strong><small>এখানে কনটেন্ট তৈরি বা সম্পাদনা করুন।</small></div></li>
-                  <li><span>২</span><div><strong>GitHub-এ review</strong><small>প্রতিটি পরিবর্তন Pull Request হিসেবে যায়।</small></div></li>
-                  <li><span>৩</span><div><strong>Merge হলে প্রকাশ</strong><small>অনুমোদনের আগে live সাইট বদলায় না।</small></div></li>
+                  <li><span>১</span><div><strong>কনটেন্ট লিখুন</strong><small>এখানে প্রবন্ধ বা পৃষ্ঠা তৈরি/সম্পাদনা করুন।</small></div></li>
+                  <li><span>২</span><div><strong>খসড়া বা প্রকাশ</strong><small>খসড়া ব্যক্তিগত থাকে; প্রকাশ করলে পাঠকেরা দেখতে পান।</small></div></li>
+                  <li><span>৩</span><div><strong>Worker → D1</strong><small>প্রকাশিত লেখা সঙ্গে সঙ্গে সাইটে লোড হয়।</small></div></li>
                 </ol>
               </section>
             </aside>
@@ -157,14 +159,14 @@
             <div>
               <p class="eyebrow"><span class="eyebrow-dot"></span> কনটেন্ট ওয়ার্কস্পেস</p>
               <h1 id="editor-title">নতুন কনটেন্ট <span>তৈরি করুন</span></h1>
-              <p class="page-lede">বাংলায় লিখুন, তথ্যসূত্র যোগ করুন, তারপর GitHub-এ review-এর জন্য প্রস্তাব পাঠান।</p>
+              <p class="page-lede">বাংলায় লিখুন ও তথ্যসূত্র যোগ করুন; খসড়া সংরক্ষণ করুন অথবা সরাসরি প্রকাশ করুন।</p>
             </div>
             <a class="site-link" href="https://ebrahim-ead.github.io/ead/" target="_blank" rel="noopener noreferrer">প্রকাশিত সাইট <span aria-hidden="true">↗</span></a>
           </div>
 
           <div class="notice-bar" role="note">
             <span class="notice-icon" aria-hidden="true">i</span>
-            <p><strong>এখানে Save করলে সরাসরি প্রকাশ হয় না।</strong> একটি Pull Request তৈরি হবে; review ও merge-এর পরেই GitHub Pages-এ পরিবর্তন দেখা যাবে।</p>
+            <p><strong>খসড়া সংরক্ষণ করলে লেখা ব্যক্তিগত থাকবে।</strong> “এখনই প্রকাশ করুন” বেছে নিলে Worker D1-এ সংরক্ষণ করবে এবং public site-এর নিজস্ব লেখা পাতায় তা দেখা যাবে—GitHub token বা Pull Request লাগবে না।</p>
           </div>
 
           <div class="editor-grid">
@@ -175,7 +177,7 @@
                   <button class="kind-option is-selected" type="button" data-kind="article" aria-pressed="true"><span class="kind-icon" aria-hidden="true">¶</span><span><strong>প্রবন্ধ</strong><small>প্রবন্ধ সংকলনে দেখাবে</small></span><span class="radio-dot" aria-hidden="true"></span></button>
                   <button class="kind-option" type="button" data-kind="page" aria-pressed="false"><span class="kind-icon page-icon" aria-hidden="true">▱</span><span><strong>সাধারণ পৃষ্ঠা</strong><small>স্বতন্ত্র তথ্যপাতা</small></span><span class="radio-dot" aria-hidden="true"></span></button>
                 </div>
-                <p class="kind-hint" id="kind-hint">প্রবন্ধটি প্রবন্ধ তালিকায় যুক্ত হবে।</p>
+                <p class="kind-hint" id="kind-hint">প্রবন্ধটি প্রকাশিত লেখার তালিকায় যুক্ত হবে।</p>
               </section>
 
               <section class="form-card" aria-labelledby="identity-title">
@@ -186,8 +188,8 @@
                     <small>সাইটে বড় শিরোনাম হিসেবে দেখাবে।</small>
                   </label>
                   <label class="field">পাতার URL slug <span class="required-mark">*</span>
-                    <div class="slug-input"><span>…/ead/</span><input name="slug" type="text" maxlength="64" minlength="1" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="new-topic" autocomplete="off" autocapitalize="none" spellcheck="false"><span>.html</span></div>
-                    <small>ইংরেজি ছোট হাতের অক্ষর ও hyphen; পরে বদলালে পুরোনো URL বদলাবে।</small>
+                    <div class="slug-input"><span>…/own-writing.html?slug=</span><input name="slug" type="text" maxlength="64" minlength="1" pattern="[a-z0-9]+(-[a-z0-9]+)*" required placeholder="new-topic" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+                    <small>ইংরেজি ছোট হাতের অক্ষর ও hyphen। slug বদলালে আগের শেয়ার করা লিংক আর কাজ করবে না।</small>
                   </label>
                   <label class="field">বিভাগ <span class="required-mark">*</span>
                     <select name="category" required>
@@ -204,7 +206,7 @@
                   <label class="field field-wide">উপশিরোনাম
                     <input name="subtitle" type="text" maxlength="220" placeholder="শিরোনামের নিচে ঐচ্ছিক সংক্ষিপ্ত লাইন">
                   </label>
-                  <label class="field field-wide">সার্চ ও SEO-র সংক্ষিপ্ত পরিচিতি <span class="required-mark">*</span>
+                  <label class="field field-wide">সার্চের সংক্ষিপ্ত পরিচিতি <span class="required-mark">*</span>
                     <textarea name="excerpt" rows="3" maxlength="280" required placeholder="পাঠক এই লেখা থেকে কী জানতে পারবেন? (সর্বোচ্চ ২৮০ অক্ষর)"></textarea>
                     <small class="field-foot"><span>সংক্ষিপ্ত, নির্ভুল ও তথ্যভিত্তিক রাখুন।</span><span data-count-for="excerpt">০ / ২৮০</span></small>
                   </label>
@@ -232,8 +234,8 @@
               </section>
 
               <div class="form-actions">
-                <p>এই পরিবর্তন GitHub-এ একটি পর্যালোচনাযোগ্য PR হিসেবে যাবে।</p>
-                <button class="button button-primary" id="submit-button" type="submit"><span class="submit-icon" aria-hidden="true">↗</span><span>Pull Request তৈরি করুন</span></button>
+                <p>খসড়া ব্যক্তিগত; প্রকাশ করলে লেখা জনসাধারণের জন্য উন্মুক্ত হবে।</p>
+                <button class="button button-outline" id="save-draft-button" type="button">খসড়া সংরক্ষণ</button><button class="button button-primary" id="submit-button" type="submit"><span class="submit-icon" aria-hidden="true">↗</span><span>এখনই প্রকাশ করুন</span></button>
               </div>
               <div class="toast" id="form-message" role="status" aria-live="polite" hidden></div>
             </form>
@@ -249,7 +251,7 @@
                   <p class="preview-excerpt" id="preview-excerpt">সংক্ষিপ্ত পরিচিতি যোগ করলে এখানে দেখাবে।</p>
                   <div class="preview-meta"><span>EBRAHIM EAD</span><span id="preview-sections">১টি অধ্যায়</span></div>
                 </div>
-                <p class="preview-caption">এটি একটি সরল preview। চূড়ান্ত HTML GitHub PR-এ যাচাই করুন।</p>
+                <p class="preview-caption">এটি একটি সরল preview। প্রকাশের আগে লেখা ও তথ্যসূত্র যাচাই করুন।</p>
               </section>
               <section class="writing-card">
                 <div class="writing-heading"><span aria-hidden="true">✳</span><h2>প্রকাশের আগে</h2></div>
@@ -269,21 +271,57 @@
             <div>
               <p class="eyebrow"><span class="eyebrow-dot"></span> কনটেন্ট লাইব্রেরি</p>
               <h1 id="records-title">আমার <span>কনটেন্ট</span></h1>
-              <p class="page-lede">এই অ্যাডমিন প্যানেলে তৈরি পৃষ্ঠা ও পর্যালোচনাধীন Pull Request।</p>
+              <p class="page-lede">এই অ্যাডমিন প্যানেলে তৈরি খসড়া ও প্রকাশিত কনটেন্ট।</p>
             </div>
             <button class="button button-primary" id="new-content" type="button"><span aria-hidden="true">＋</span> নতুন কনটেন্ট</button>
           </div>
           <div class="library-toolbar">
             <label class="search-field"><span aria-hidden="true">⌕</span><input id="record-search" type="search" placeholder="শিরোনাম বা slug খুঁজুন" aria-label="কনটেন্ট তালিকায় খুঁজুন"></label>
-            <label class="filter-field"><span class="visually-hidden">কনটেন্টের ধরন বা অবস্থা</span><select id="record-filter" aria-label="কনটেন্টের ধরন বা অবস্থা"><option value="all">সব কনটেন্ট</option><option value="pending">Review-এ</option><option value="published">প্রকাশিত</option><option value="article">প্রবন্ধ</option><option value="page">সাধারণ পৃষ্ঠা</option></select></label>
+            <label class="filter-field"><span class="visually-hidden">কনটেন্টের ধরন বা অবস্থা</span><select id="record-filter" aria-label="কনটেন্টের ধরন বা অবস্থা"><option value="all">সব কনটেন্ট</option><option value="draft">খসড়া</option><option value="published">প্রকাশিত</option><option value="article">প্রবন্ধ</option><option value="page">সাধারণ পৃষ্ঠা</option></select></label>
             <span class="library-total" id="library-total">লোড হচ্ছে…</span>
           </div>
           <div class="records-list" id="records-list" aria-live="polite"></div>
           <div class="empty-state" id="records-empty" hidden><span class="empty-icon" aria-hidden="true">▤</span><h2>এখনো কনটেন্ট নেই</h2><p>প্রথম প্রবন্ধ বা সাধারণ পৃষ্ঠা তৈরি করলে এখানে দেখা যাবে।</p><button class="button button-primary" type="button" data-open-editor>নতুন কনটেন্ট লিখুন</button></div>
         </section>
+
+        <section class="view-panel feedback-view" id="comments-view" aria-labelledby="comments-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> পাঠকের অংশগ্রহণ</p>
+              <h1 id="comments-title">মন্তব্য <span>মডারেশন</span></h1>
+              <p class="page-lede">অনুমোদন করলে মন্তব্য সংশ্লিষ্ট প্রবন্ধে সবার জন্য প্রকাশিত হবে।</p>
+            </div>
+            <button class="button button-outline" id="comments-refresh" type="button">তালিকা হালনাগাদ</button>
+          </div>
+          <div class="library-toolbar feedback-toolbar">
+            <label class="filter-field"><span class="visually-hidden">মন্তব্যের অবস্থা</span><select id="comment-filter" aria-label="মন্তব্যের অবস্থা"><option value="pending">অনুমোদনের অপেক্ষায়</option><option value="all">সব মন্তব্য</option><option value="approved">অনুমোদিত</option><option value="rejected">প্রত্যাখ্যাত</option></select></label>
+            <span class="library-total" id="comments-total">লোড হচ্ছে…</span>
+          </div>
+          <p class="feedback-status" id="comments-status" role="status" aria-live="polite"></p>
+          <div class="feedback-list" id="comments-list" aria-live="polite"></div>
+          <div class="empty-state" id="comments-empty" hidden><span class="empty-icon" aria-hidden="true">◉</span><h2>এই তালিকায় মন্তব্য নেই</h2><p>অন্য অবস্থা বেছে নিন বা নতুন পাঠক-মন্তব্য এলে আবার হালনাগাদ করুন।</p></div>
+        </section>
+
+        <section class="view-panel feedback-view" id="questions-view" aria-labelledby="questions-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-dot"></span> পাঠকের ইনবক্স</p>
+              <h1 id="questions-title">প্রশ্ন <span>ও উত্তর</span></h1>
+              <p class="page-lede">প্রশ্নটি ইমেইলেও পাঠানো হয়। এখানে উত্তর লিখে অনুমোদন করলে কেবল প্রশ্ন ও উত্তর public “উত্তর” পাতায় যাবে।</p>
+            </div>
+            <button class="button button-outline" id="questions-refresh" type="button">তালিকা হালনাগাদ</button>
+          </div>
+          <div class="library-toolbar feedback-toolbar">
+            <label class="filter-field"><span class="visually-hidden">প্রশ্নের অবস্থা</span><select id="question-filter" aria-label="প্রশ্নের অবস্থা"><option value="pending">উত্তরের অপেক্ষায়</option><option value="all">সব প্রশ্ন</option><option value="approved">প্রকাশিত উত্তর</option><option value="rejected">প্রত্যাখ্যাত</option></select></label>
+            <span class="library-total" id="questions-total">লোড হচ্ছে…</span>
+          </div>
+          <p class="feedback-status" id="questions-status" role="status" aria-live="polite"></p>
+          <div class="feedback-list" id="questions-list" aria-live="polite"></div>
+          <div class="empty-state" id="questions-empty" hidden><span class="empty-icon" aria-hidden="true">?</span><h2>এই তালিকায় প্রশ্ন নেই</h2><p>ইমেইল ও অ্যাডমিন ইনবক্সে নতুন প্রশ্ন এলে এখানে দেখাবে।</p></div>
+        </section>
       </main>
 
-      <footer class="app-footer"><span>কনটেন্ট স্টুডিও</span><span>প্রকাশনা: GitHub PR → review → GitHub Pages</span></footer>
+      <footer class="app-footer"><span>কনটেন্ট স্টুডিও</span><span>প্রকাশনা: Cloudflare Worker → D1 → public site</span></footer>
     </div>
   </div>
 

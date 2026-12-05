@@ -10,6 +10,7 @@ const encodedPassword = encodeURIComponent(adminPassword);
 const record = {
   slug: 'saved-editorial-note',
   kind: 'article',
+  status: 'published',
   title: '<img src=x onerror=alert(1)>',
   category: 'দর্শন',
   subtitle: 'আগের উপশিরোনাম',
@@ -20,6 +21,15 @@ const record = {
   references: [],
 };
 const calls = [];
+const feedbackComment = {
+  id: 'comment-1234567890', slug: 'bible-alcohol', name: '<img src=x onerror=alert(1)>',
+  body: 'প্রাসঙ্গিক <script>alert(1)</script> মন্তব্য', status: 'pending', createdAt: '2026-10-30T12:00:00.000Z',
+};
+const feedbackQuestion = {
+  id: 'question-1234567890', name: 'প্রশ্নকারী', contact: 'private@example.org', topic: 'দর্শন',
+  religiousIdentity: 'ব্যক্তিগত পরিচয়', question: 'একটি বিস্তারিত পাঠক-প্রশ্ন।', answer: '',
+  status: 'pending', createdAt: '2026-10-30T12:00:00.000Z',
+};
 const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const { window } = dom;
 window.matchMedia = () => ({ matches: true });
@@ -36,13 +46,22 @@ window.fetch = async (url, options = {}) => {
       result = { error: 'অ্যাডমিন পাসওয়ার্ড সঠিক নয়।' };
     } else result = { email: 'অ্যাডমিন' };
   } else if (fullUrl.pathname === '/api/content/records') {
-    result = { records: [{ ...record, article: record, pending: null }] };
+    result = { records: [{ ...record, article: record }] };
+  } else if (fullUrl.pathname === '/api/feedback/comments') {
+    result = { comments: [{ ...feedbackComment }] };
+  } else if (fullUrl.pathname === '/api/feedback/questions') {
+    result = { questions: [{ ...feedbackQuestion }] };
+  } else if (fullUrl.pathname === '/api/feedback/comments/moderate') {
+    result = { ok: true, comment: JSON.parse(options.body) };
+  } else if (fullUrl.pathname === '/api/feedback/questions/moderate') {
+    result = { ok: true, question: { ...JSON.parse(options.body), updatedAt: '2026-10-31T00:00:00.000Z' } };
   } else if (fullUrl.pathname === '/api/content/submit') {
+    const submitted = JSON.parse(options.body);
     result = {
       ok: true,
-      message: 'পর্যালোচনার জন্য pull request তৈরি হয়েছে।',
-      pageUrl: 'https://ebrahim-ead.github.io/ead/ui-smoke-test.html',
-      pullRequest: { number: 42, url: 'https://github.com/Ebrahim-ead/ead/pull/42' },
+      message: submitted.status === 'published' ? 'কনটেন্ট প্রকাশিত হয়েছে।' : 'খসড়া সংরক্ষিত হয়েছে—প্রকাশ না করা পর্যন্ত এটি পাঠকেরা দেখতে পারবেন না।',
+      ...(submitted.status === 'published' ? { contentUrl: `https://ebrahim-ead.github.io/ead/own-writing.html?slug=${submitted.article.slug}` } : {}),
+      record: { ...record, ...submitted.article, article: submitted.article, status: submitted.status },
     };
   } else assert.fail(`Unexpected admin API URL: ${fullUrl.href}`);
   return {
@@ -106,18 +125,67 @@ assert.equal(window.document.querySelector('#overview-view').hidden, false, 'Aft
 assert.equal(window.document.querySelector('#editor-view').hidden, true, 'The editor is not the initial dashboard screen');
 assert.equal(window.document.querySelector('#overview-total').textContent, '১');
 assert.equal(window.document.querySelector('#overview-articles').textContent, '১');
-assert.equal(window.document.querySelector('#overview-pending-count').textContent, '০');
+assert.equal(window.document.querySelector('#overview-draft-count').textContent, '০');
 assert.equal(window.document.querySelector('#connection-card').dataset.state, 'connected');
 assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 1);
+
+window.document.querySelector('[data-view="comments"]').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#comments-view').hidden, false, 'Admin can open comment moderation');
+assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 1, 'Pending comments appear in the moderation inbox');
+assert.equal(window.document.querySelector('#comment-pending-count').textContent, '১', 'The sidebar reports the pending comment count');
+assert.equal(window.document.querySelector('.comment-review-card .feedback-message').textContent, feedbackComment.body, 'Untrusted comment text is rendered literally in Admin');
+assert.equal(window.document.querySelector('.comment-review-card img'), null, 'Comment text cannot inject Admin HTML');
+assert.equal(window.document.querySelector('.comment-review-card script'), null, 'Comment text cannot inject an Admin script');
+assert.equal(window.document.querySelector('.feedback-article-link').href, 'https://ebrahim-ead.github.io/ead/bible-alcohol.html', 'The moderation card links to the correct static article');
+const commentApprove = [...window.document.querySelectorAll('#comments-list button')].find((button) => button.textContent.includes('অনুমোদন'));
+commentApprove.click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const commentModerationCall = calls.find((call) => call.url.endsWith('/api/feedback/comments/moderate'));
+assert.equal(commentModerationCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'Comment moderation remains authenticated');
+assert.deepEqual(JSON.parse(commentModerationCall.options.body), { id: feedbackComment.id, status: 'approved' });
+assert.match(window.document.querySelector('#comments-status').textContent, /প্রকাশিত হয়েছে/);
+assert.equal(window.document.querySelector('#comment-pending-count').textContent, '০', 'Approving a comment decrements the pending count');
+window.document.querySelector('#comment-filter').value = 'approved';
+window.document.querySelector('#comment-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#comments-list .comment-review-card').length, 1, 'Approved comments can be reviewed with the status filter');
+
+window.document.querySelector('[data-view="questions"]').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#questions-view').hidden, false, 'Admin can open the reader-question inbox');
+assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Pending questions appear in the moderation inbox');
+assert.equal(window.document.querySelector('#question-pending-count').textContent, '১', 'The sidebar reports the pending question count');
+assert.match(window.document.querySelector('.feedback-private-meta').textContent, /private@example\.org/);
+assert.match(window.document.querySelector('.feedback-private-meta').textContent, /ব্যক্তিগত পরিচয়/);
+const questionCard = window.document.querySelector('.question-review-card');
+const answerField = questionCard.querySelector('.feedback-answer');
+const publishAnswer = [...questionCard.querySelectorAll('button')].find((button) => button.textContent.includes('অনুমোদন'));
+publishAnswer.click();
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.match(window.document.querySelector('#questions-status').textContent, /উত্তর লিখুন/);
+assert.equal(calls.some((call) => call.url.endsWith('/api/feedback/questions/moderate')), false, 'The UI refuses to publish an unanswered question');
+answerField.value = 'প্রশ্নটির পূর্ণ উত্তর এখানে লিখলাম।';
+publishAnswer.click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const questionModerationCall = calls.find((call) => call.url.endsWith('/api/feedback/questions/moderate'));
+assert.equal(questionModerationCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'Answer publication remains authenticated');
+assert.deepEqual(JSON.parse(questionModerationCall.options.body), {
+  id: feedbackQuestion.id, status: 'approved', answer: 'প্রশ্নটির পূর্ণ উত্তর এখানে লিখলাম।',
+});
+assert.match(window.document.querySelector('#questions-status').textContent, /প্রকাশিত হয়েছে/);
+assert.equal(window.document.querySelector('#question-pending-count').textContent, '০', 'Publishing an answer decrements the pending count');
+window.document.querySelector('#question-filter').value = 'approved';
+window.document.querySelector('#question-filter').dispatchEvent(new window.Event('change', { bubbles: true }));
+assert.equal(window.document.querySelectorAll('#questions-list .question-review-card').length, 1, 'Approved answers remain visible in the Admin status filter');
 
 window.document.querySelector('[data-view="records"]').click();
 assert.equal(window.document.querySelectorAll('.record-card').length, 1);
 assert.equal(window.document.querySelector('.record-card h2').textContent, record.title);
 assert.equal(window.document.querySelector('.record-card img'), null, 'stored title is rendered as text, not markup');
 const recordFilter = window.document.querySelector('#record-filter');
-recordFilter.value = 'pending';
+recordFilter.value = 'draft';
 recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
-assert.equal(window.document.querySelectorAll('.record-card').length, 0, 'The pending-review filter excludes published records');
+assert.equal(window.document.querySelectorAll('.record-card').length, 0, 'The draft filter excludes published records');
 recordFilter.value = 'article';
 recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
 assert.equal(window.document.querySelectorAll('.record-card').length, 1, 'The article filter shows article records');
@@ -158,16 +226,31 @@ await new Promise((resolve) => setTimeout(resolve, 10));
 const submitCall = calls.find((call) => call.url === 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/submit');
 assert.ok(submitCall, 'the editor posts to the Cloudflare API');
 assert.equal(submitCall.options.method, 'POST');
-assert.equal(JSON.parse(submitCall.options.body).slug, 'ui-smoke-test');
-assert.equal(JSON.parse(submitCall.options.body).sections.length, 2);
-assert.equal(JSON.parse(submitCall.options.body).references.length, 1);
+const submitBody = JSON.parse(submitCall.options.body);
+assert.equal(submitBody.article.slug, 'ui-smoke-test');
+assert.equal(submitBody.status, 'published');
+assert.equal(submitBody.originalSlug, 'saved-editorial-note', 'Editing and renaming an existing record preserves its original D1 slug for the update');
+assert.equal(submitBody.article.sections.length, 2);
+assert.equal(submitBody.article.references.length, 1);
 assert.equal(submitCall.headers.get('X-Ead-Admin-Token'), encodedPassword);
-assert.match(window.document.querySelector('#form-message').textContent, /Pull Request #৪২ খুলুন/);
+assert.match(window.document.querySelector('#form-message').textContent, /প্রকাশিত পাতা খুলুন/);
 assert.equal(window.document.querySelector('#submit-button').disabled, false);
+
+window.document.querySelector('#save-draft-button').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const draftCall = calls.filter((call) => call.url.endsWith('/api/content/submit')).at(-1);
+const draftBody = JSON.parse(draftCall.options.body);
+assert.equal(draftBody.status, 'draft', 'The editor offers a direct private-draft save');
+assert.equal(draftBody.article.slug, 'ui-smoke-test');
+assert.equal(draftBody.originalSlug, 'ui-smoke-test', 'Editing the saved record keeps the renamed slug as its update key');
+assert.match(window.document.querySelector('#form-message').textContent, /খসড়া সংরক্ষিত হয়েছে/);
+assert.equal(window.document.querySelector('#form-message a'), null, 'Saving a draft does not expose a public reader link');
 
 window.document.querySelector('#logout-button').click();
 assert.equal(window.document.querySelector('#admin-app').hidden, true);
 assert.equal(window.document.querySelector('#login-screen').hidden, false);
+assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 0, 'Logout clears private record details from the in-memory dashboard');
+assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-item').length, 0, 'Logout clears private drafts from the in-memory dashboard');
 loginInput.value = 'wrong-after-logout';
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 0));
@@ -212,76 +295,51 @@ staticWindow.document.querySelector('#login-form').dispatchEvent(new staticWindo
 await new Promise((resolve) => setTimeout(resolve, 0));
 assert.match(staticWindow.document.querySelector('#login-status').textContent, /Worker runtime deploy.*static assets/s, 'A static-only Worker response explains why the API login cannot work');
 
-const permissionDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
-const permissionWindow = permissionDom.window;
-permissionWindow.matchMedia = () => ({ matches: true });
-permissionWindow.scrollTo = () => {};
-permissionWindow.fetch = async (url) => {
-  const pathname = new URL(url, permissionWindow.location.href).pathname;
+const d1ErrorDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
+const d1ErrorWindow = d1ErrorDom.window;
+d1ErrorWindow.matchMedia = () => ({ matches: true });
+d1ErrorWindow.scrollTo = () => {};
+const d1ErrorCalls = [];
+d1ErrorWindow.fetch = async (url, options = {}) => {
+  d1ErrorCalls.push({ url: String(url), options });
+  const pathname = new URL(url, d1ErrorWindow.location.href).pathname;
   if (pathname === '/api/auth') {
     return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ email: 'অ্যাডমিন' }) };
   }
-  if (pathname === '/api/content/records') {
+  if (pathname === '/api/content/records' || pathname === '/api/content/submit') {
     return {
       ok: false,
-      status: 502,
+      status: 503,
       headers: { get: () => 'application/json' },
-      json: async () => ({ error: 'GitHub API (403): Resource not accessible by personal access token' }),
+      json: async () => ({ error: 'Cloudflare Worker-এ CONTENT_DB D1 binding সেট করা নেই। EAD-এর D1 database bind করে migration চালান।' }),
     };
   }
-  assert.fail(`Unexpected permission-error API URL: ${url}`);
+  assert.fail(`Unexpected D1-error API URL: ${url}`);
 };
-permissionWindow.eval(script);
-permissionWindow.document.querySelector('#login-password').value = adminPassword;
-permissionWindow.document.querySelector('#login-form').dispatchEvent(new permissionWindow.Event('submit', { bubbles: true, cancelable: true }));
+d1ErrorWindow.eval(script);
+d1ErrorWindow.document.querySelector('#login-password').value = adminPassword;
+d1ErrorWindow.document.querySelector('#login-form').dispatchEvent(new d1ErrorWindow.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 10));
-assert.equal(permissionWindow.document.querySelector('#overview-view').hidden, false, 'A GitHub token error does not block the dashboard');
-assert.equal(permissionWindow.document.querySelector('#connection-card').dataset.state, 'error');
-assert.match(permissionWindow.document.querySelector('#connection-title').textContent, /token-এর অনুমতি/);
-assert.match(permissionWindow.document.querySelector('#connection-detail').textContent, /Contents ও Pull requests/);
-assert.match(permissionWindow.document.querySelector('#connection-detail').textContent, /Read and write/);
-assert.equal(permissionWindow.document.querySelector('[data-view="records"]').disabled, false, 'A GitHub permission error leaves admin navigation usable');
-assert.equal(permissionWindow.document.querySelector('#submit-button').disabled, false, 'A GitHub permission error does not permanently disable the editor');
-
-const submitPermissionDom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
-const submitPermissionWindow = submitPermissionDom.window;
-submitPermissionWindow.matchMedia = () => ({ matches: true });
-submitPermissionWindow.scrollTo = () => {};
-submitPermissionWindow.fetch = async (url) => {
-  const pathname = new URL(url, submitPermissionWindow.location.href).pathname;
-  if (pathname === '/api/auth') {
-    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ email: 'অ্যাডমিন' }) };
-  }
-  if (pathname === '/api/content/records') {
-    return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ records: [] }) };
-  }
-  if (pathname === '/api/content/submit') {
-    return {
-      ok: false,
-      status: 502,
-      headers: { get: () => 'application/json' },
-      json: async () => ({ error: 'GitHub API (403): Resource not accessible by personal access token' }),
-    };
-  }
-  assert.fail(`Unexpected submit-permission API URL: ${url}`);
-};
-submitPermissionWindow.eval(script);
-submitPermissionWindow.document.querySelector('#login-password').value = adminPassword;
-submitPermissionWindow.document.querySelector('#login-form').dispatchEvent(new submitPermissionWindow.Event('submit', { bubbles: true, cancelable: true }));
+assert.equal(d1ErrorWindow.document.querySelector('#overview-view').hidden, false, 'A missing D1 binding does not lock the admin out');
+assert.equal(d1ErrorWindow.document.querySelector('#connection-card').dataset.state, 'error');
+assert.match(d1ErrorWindow.document.querySelector('#connection-title').textContent, /D1 সংযোগে সমস্যা/);
+assert.match(d1ErrorWindow.document.querySelector('#connection-detail').textContent, /CONTENT_DB D1 binding/);
+assert.equal(d1ErrorWindow.document.querySelector('[data-view="records"]').disabled, false, 'A D1 binding error leaves admin navigation usable');
+assert.equal(d1ErrorWindow.document.querySelector('#submit-button').disabled, false, 'A D1 error does not permanently disable the editor');
+d1ErrorWindow.document.querySelector('#overview-new-content').click();
+const d1ErrorForm = d1ErrorWindow.document.querySelector('#content-form');
+d1ErrorForm.elements.namedItem('title').value = 'D1 সংযোগ পরীক্ষা';
+d1ErrorForm.elements.namedItem('slug').value = 'd1-connection-check';
+d1ErrorForm.elements.namedItem('excerpt').value = 'D1 binding error test';
+d1ErrorForm.elements.namedItem('introduction').value = 'Test introduction';
+d1ErrorWindow.document.querySelector('.section-card [data-field="heading"]').value = 'Test section';
+d1ErrorWindow.document.querySelector('.section-card [data-field="body"]').value = 'Test body';
+d1ErrorForm.dispatchEvent(new d1ErrorWindow.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 10));
-submitPermissionWindow.document.querySelector('#overview-new-content').click();
-const submitPermissionForm = submitPermissionWindow.document.querySelector('#content-form');
-submitPermissionForm.elements.namedItem('title').value = 'অনুমতি পরীক্ষা';
-submitPermissionForm.elements.namedItem('slug').value = 'permission-check';
-submitPermissionForm.elements.namedItem('excerpt').value = 'GitHub permission test';
-submitPermissionForm.elements.namedItem('introduction').value = 'Test introduction';
-submitPermissionWindow.document.querySelector('.section-card [data-field="heading"]').value = 'Test section';
-submitPermissionWindow.document.querySelector('.section-card [data-field="body"]').value = 'Test body';
-submitPermissionForm.dispatchEvent(new submitPermissionWindow.Event('submit', { bubbles: true, cancelable: true }));
-await new Promise((resolve) => setTimeout(resolve, 10));
-assert.match(submitPermissionWindow.document.querySelector('#form-message').textContent, /Contents ও Pull requests/);
-assert.match(submitPermissionWindow.document.querySelector('#form-message').textContent, /Production deployment/);
-assert.equal(submitPermissionWindow.document.querySelector('#connection-card').dataset.state, 'error', 'A submit-time GitHub permission failure is reflected in dashboard health');
+const d1SubmitBody = JSON.parse(d1ErrorCalls.find((call) => call.url.endsWith('/api/content/submit')).options.body);
+assert.equal(d1SubmitBody.originalSlug, null, 'A new editor entry is distinguished from an update so existing slugs cannot be overwritten');
+assert.match(d1ErrorWindow.document.querySelector('#form-message').textContent, /CONTENT_DB D1 binding/);
+assert.equal(d1ErrorWindow.document.querySelector('#connection-card').dataset.state, 'error', 'A submit-time D1 error is reflected in dashboard health');
 
 const adminCss = readFileSync(new URL('../cloudflare-admin/public/admin/admin.css', import.meta.url), 'utf8');
 for (const weight of ['400', '600', '700', '800']) {
@@ -289,6 +347,6 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=3/, 'Admin UI styles use a cache-busting version after the dashboard update');
-assert.match(html, /admin\.js\?v=5/, 'The dashboard update uses a fresh script cache version');
+assert.match(html, /admin\.css\?v=5/, 'Admin UI styles use a fresh cache-busting version for feedback moderation');
+assert.match(html, /admin\.js\?v=7/, 'Feedback moderation uses a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

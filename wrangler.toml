@@ -13,3 +13,9 @@ ADMIN_ALLOWED_ORIGINS = "https://ebrahim-ead.github.io"
 
 [previews.vars]
 ADMIN_ALLOWED_ORIGINS = "https://preview.ead.invalid"
+
+[[d1_databases]]
+binding = "CONTENT_DB"
+database_name = "eadd1"
+database_id = "d63b188d-43d4-406f-9473-b0413217b2b3"
+migrations_dir = "cloudflare-admin/migrations"

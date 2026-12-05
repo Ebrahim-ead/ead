@@ -35,6 +35,7 @@ DESC_RE = re.compile(r'<meta\s+name="description"\s+content="([^"]*)"', re.I)
 PUB_AT_RE = re.compile(r'<meta\s+name="ead:publish-at"\s+content="([^"]*)"', re.I)
 SCHED_GATE_RE = re.compile(r"<section\b[^>]*\bdata-scheduled-gate\b[^>]*>.*?</section>", re.S | re.I)
 SCHED_CARD_RE = re.compile(r"<article\b[^>]*\bdata-publish-at\b[^>]*>.*?</article>", re.S | re.I)
+FEEDBACK_SECTION_RE = re.compile(r"<section\b[^>]*\bdata-article-feedback\b[^>]*>.*?</section>", re.S | re.I)
 H1_RE = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.S | re.I)
 
 # সাইট-নেভিগেশনে যেসব পাতা আছে — সেগুলোর নাম বাংলায়
@@ -47,6 +48,7 @@ PAGE_NAMES = {
     "quran.html": "কুরআন",
     "hadith.html": "হাদিস",
     "ask.html": "মতবিনিময়",
+    "answers.html": "উত্তর",
     "about.html": "পরিচিতি",
     "contact.html": "যোগাযোগ",
     "policy.html": "উৎস ও সংশোধন নীতি",
@@ -100,6 +102,7 @@ def build_pages() -> list[dict]:
         frag = m.group(1) if m else raw
         frag = SCHED_GATE_RE.sub(" ", frag)
         frag = SCHED_CARD_RE.sub(" ", frag)
+        frag = FEEDBACK_SECTION_RE.sub(" ", frag)
         body = clean_html(frag)
         desc = ""
         dm = DESC_RE.search(raw)

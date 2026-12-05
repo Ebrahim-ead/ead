@@ -40,6 +40,10 @@ need.every((t) => types[t]) ? ok('সব ধরন আছে') : bad('কোন�
 /* প্রতিটি এন্ট্রির বাধ্যতামূলক ক্ষেত্র */
 const malformed = DATA.filter((r) => !r.n || !r.u || !r.t);
 malformed.length === 0 ? ok('সব এন্ট্রিতে নাম ও URL আছে') : bad(`${malformed.length}টি ভাঙা এন্ট্রি`);
+const answerPage = DATA.find((r) => r.u === 'answers.html');
+answerPage && answerPage.n.includes('উত্তর') ? ok('পাবলিক উত্তর-পাতা সার্চ সূচিতে আছে') : bad('উত্তর-পাতা সার্চ সূচিতে নেই');
+const articleUiLeak = DATA.filter((r) => r.t === 'page' && /মন্তব্য জমা দিন|অনুমোদনের অপেক্ষায়/.test(r.k || ''));
+articleUiLeak.length === 0 ? ok('মন্তব্য ফর্মের UI copy প্রবন্ধ-সার্চে ঢোকেনি') : bad(`মন্তব্য UI-এর copy ${articleUiLeak.length}টি প্রবন্ধ-এন্ট্রিতে ঢুকেছে`);
 
 /* ── ২. প্রতিটি পাতায় তারের সংযোগ ── */
 console.log('\nপাতা-সংযোগ');
