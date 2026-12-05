@@ -73,6 +73,7 @@ const treeCall = calls.find((call) => call.method === 'POST' && call.url.pathnam
 assert.equal(treeCall.body.base_tree, snapshot.treeSha);
 assert.deepEqual(new Set(treeCall.body.tree.map((item) => item.path)), new Set(Object.keys(files)));
 assert.ok(calls.every((call) => call.headers.get('Authorization') === 'Bearer test-secret'));
+assert.ok(calls.every((call) => call.headers.get('User-Agent') === 'Ebrahim-ead/ead-content-admin'), 'Every GitHub REST API request identifies the Worker with a User-Agent');
 const prCall = calls.find((call) => call.method === 'POST' && call.url.pathname.endsWith('/pulls'));
 assert.equal(prCall.body.base, 'main');
 assert.equal(prCall.body.head, 'admin-content-github-flow-test');
@@ -107,4 +108,4 @@ await assert.rejects(
   /ওভাররাইট করা যাবে না/,
 );
 assert.equal(calls.length, beforeCollision, 'an unmanaged existing page is never overwritten');
-console.log('Admin GitHub flow: 16 checks passed.');
+console.log('Admin GitHub flow: 18 checks passed.');
