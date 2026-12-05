@@ -1,6 +1,6 @@
 # Local illustration only — replace values locally and never commit .dev.vars.
-# Use a unique, randomly generated password of at least 24 characters.
-ADMIN_PASSWORD=replace-with-a-long-random-admin-password
+# Use a unique, randomly generated password of 10–20 characters (20 recommended).
+ADMIN_PASSWORD=replace-with-a-random-10-to-20-character-password
 # Browser Origin of the GitHub Pages site; no path or trailing slash.
 ADMIN_ALLOWED_ORIGINS=https://ebrahim-ead.github.io
 # Fine-grained token restricted to Ebrahim-ead/ead; keep this value secret.

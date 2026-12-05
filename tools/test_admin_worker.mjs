@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import worker from '../cloudflare-admin/worker.mjs';
 
 const origin = 'https://ebrahim-ead.github.io';
-const password = 'a-worker-admin-password-longer-than-twenty-four-characters';
+const password = 'R8!xq-4Vn2';
 const assetRequests = [];
 const env = {
   ADMIN_PASSWORD: password,

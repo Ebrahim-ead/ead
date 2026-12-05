@@ -27,6 +27,8 @@
   let busy = false;
 
   const bn = new Intl.NumberFormat("bn-BD");
+  const MIN_PASSWORD_LENGTH = 10;
+  const MAX_PASSWORD_LENGTH = 20;
   const field = (name) => form.elements.namedItem(name);
 
   function setMessage(message, type = "info", link = null) {
@@ -122,8 +124,8 @@
       loginPassword.focus();
       return;
     }
-    if (candidate.length < 24) {
-      setLoginStatus("অ্যাডমিন পাসওয়ার্ড অন্তত ২৪ অক্ষরের হতে হবে।", "error");
+    if (candidate.length < MIN_PASSWORD_LENGTH || candidate.length > MAX_PASSWORD_LENGTH) {
+      setLoginStatus("অ্যাডমিন পাসওয়ার্ড ১০–২০ অক্ষরের হতে হবে।", "error");
       loginPassword.focus();
       return;
     }
@@ -154,7 +156,7 @@
         : error.status === 403
           ? "এই ওয়েবসাইট থেকে অ্যাডমিন সংযোগ অনুমোদিত নয়।"
           : error.status === 503
-            ? "অ্যাডমিন সার্ভারের secret/configuration এখনো সেট করা হয়নি।"
+            ? "Cloudflare-এ ADMIN_PASSWORD Secret নেই বা সেটি ১০–২০ অক্ষরের নয়।"
             : error.status === 404 || (error.status >= 200 && error.status < 300)
               ? error.message
               : "Worker-এ সংযোগ করা যায়নি—ইন্টারনেট, Worker URL ও Access restriction পরীক্ষা করুন।";

@@ -1,5 +1,6 @@
 const encoder = new TextEncoder();
-const MIN_PASSWORD_LENGTH = 24;
+const MIN_PASSWORD_LENGTH = 10;
+const MAX_PASSWORD_LENGTH = 20;
 const TOKEN_HEADER = "X-Ead-Admin-Token";
 
 function authError(message, status) {
@@ -40,8 +41,8 @@ export function assertAllowedAdminOrigin(request, env) {
 
 export async function verifyAdminPasswordRequest(request, env) {
   const expected = typeof env.ADMIN_PASSWORD === "string" ? env.ADMIN_PASSWORD : "";
-  if (expected.length < MIN_PASSWORD_LENGTH || expected.length > 512) {
-    throw authError("অ্যাডমিন পাসওয়ার্ড কনফিগার করা নেই বা ২৪–৫১২ অক্ষরের সীমার বাইরে।", 503);
+  if (expected.length < MIN_PASSWORD_LENGTH || expected.length > MAX_PASSWORD_LENGTH) {
+    throw authError("অ্যাডমিন পাসওয়ার্ড কনফিগার করা নেই বা ১০–২০ অক্ষরের সীমার বাইরে।", 503);
   }
 
   const encoded = request.headers.get(TOKEN_HEADER) || "";
@@ -55,7 +56,7 @@ export async function verifyAdminPasswordRequest(request, env) {
   } catch {
     throw authError("অ্যাডমিন পাসওয়ার্ড সঠিক নয়।", 401);
   }
-  if (!supplied || supplied.length > 512) {
+  if (supplied.length < MIN_PASSWORD_LENGTH || supplied.length > MAX_PASSWORD_LENGTH) {
     throw authError("অ্যাডমিন পাসওয়ার্ড সঠিক নয়।", 401);
   }
 
@@ -73,3 +74,4 @@ export async function verifyAdminPasswordRequest(request, env) {
 
 export const ADMIN_TOKEN_HEADER = TOKEN_HEADER;
 export const ADMIN_PASSWORD_MIN_LENGTH = MIN_PASSWORD_LENGTH;
+export const ADMIN_PASSWORD_MAX_LENGTH = MAX_PASSWORD_LENGTH;
