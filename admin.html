@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=6">
+  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=8">
   <link rel="stylesheet" href="cloudflare-admin/public/admin/login.css?v=2">
-  <script src="cloudflare-admin/public/admin/admin.js?v=9" defer></script>
+  <script src="cloudflare-admin/public/admin/admin.js?v=11" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -141,6 +141,7 @@
                   <div><p class="eyebrow">প্রকাশের আগে</p><h2 id="overview-review-title">খসড়া</h2></div>
                   <span class="draft-count" id="overview-draft-badge">০</span>
                 </div>
+                <p class="feedback-status record-action-status" id="overview-record-status" role="status" aria-live="polite" hidden></p>
                 <div class="overview-drafts" id="overview-drafts"></div>
                 <button class="text-link" id="overview-open-drafts" type="button">সব খসড়া দেখুন <span aria-hidden="true">→</span></button>
               </section>
@@ -284,6 +285,7 @@
             <label class="filter-field"><span class="visually-hidden">কনটেন্টের ধরন বা অবস্থা</span><select id="record-filter" aria-label="কনটেন্টের ধরন বা অবস্থা"><option value="all">সব কনটেন্ট</option><option value="draft">খসড়া</option><option value="published">প্রকাশিত</option><option value="article">প্রবন্ধ</option><option value="page">সাধারণ পৃষ্ঠা</option></select></label>
             <span class="library-total" id="library-total">লোড হচ্ছে…</span>
           </div>
+          <p class="feedback-status record-action-status" id="records-status" role="status" aria-live="polite" hidden></p>
           <div class="records-list" id="records-list" aria-live="polite"></div>
           <div class="empty-state" id="records-empty" hidden><span class="empty-icon" aria-hidden="true">▤</span><h2>এখনো কনটেন্ট নেই</h2><p>প্রথম প্রবন্ধ বা সাধারণ পৃষ্ঠা তৈরি করলে এখানে দেখা যাবে।</p><button class="button button-primary" type="button" data-open-editor>নতুন কনটেন্ট লিখুন</button></div>
         </section>

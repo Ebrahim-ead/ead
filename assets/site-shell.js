@@ -46,16 +46,7 @@
           return new RegExp("(?:^|/)" + file.replace(".", "\\.") + "(?:[?#].*)?$").test(link.getAttribute("href") || "");
         }) || null;
       };
-      var ownWritingLink = findLink("own-writing.html");
-      var submitWritingLink = findLink("submit-writing.html");
       var askLink = findLink("ask.html");
-      if (!submitWritingLink) {
-        submitWritingLink = document.createElement("a");
-        submitWritingLink.href = "submit-writing.html";
-        submitWritingLink.textContent = "নিজের লেখা যুক্তকরণ";
-        var writingInsertionPoint = ownWritingLink || askLink;
-        if (writingInsertionPoint) nav.insertBefore(submitWritingLink, writingInsertionPoint.nextSibling);
-      }
       var answersLink = findLink("answers.html");
       if (!answersLink && askLink) {
         answersLink = document.createElement("a");

@@ -177,3 +177,42 @@ export async function saveAdminContent(env, { article, status, originalSlug = nu
     },
   };
 }
+
+export async function deleteAdminContent(env, slug) {
+  if (typeof slug !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 64) {
+    const error = new Error("মুছতে চাওয়া কনটেন্টের slug সঠিক নয়।");
+    error.status = 400;
+    throw error;
+  }
+
+  const db = database(env);
+  const existing = await db
+    .prepare(`SELECT slug, status, updated_at FROM ${TABLE} WHERE slug = ? LIMIT 1`)
+    .bind(slug)
+    .first();
+  if (!existing) {
+    const error = new Error("কনটেন্টটি পাওয়া যায়নি; লাইব্রেরি হালনাগাদ করে আবার চেষ্টা করুন।");
+    error.status = 404;
+    throw error;
+  }
+  if (!["draft", "published"].includes(existing.status)) {
+    const error = new Error("কনটেন্টটির অবস্থা মুছে ফেলার জন্য গ্রহণযোগ্য নয়; লাইব্রেরি হালনাগাদ করুন।");
+    error.status = 409;
+    throw error;
+  }
+
+  // Match both the version and status observed above. A concurrent edit,
+  // unpublish, or publish cannot be deleted from a stale Admin screen.
+  const result = await db
+    .prepare(`DELETE FROM ${TABLE} WHERE slug = ? AND status = ? AND updated_at = ?`)
+    .bind(slug, existing.status, existing.updated_at)
+    .run();
+  const changes = Number(result?.meta?.changes ?? result?.changes ?? 0);
+  if (changes !== 1) {
+    const error = new Error("কনটেন্টটির অবস্থা বা সংস্করণ বদলে গেছে; লাইব্রেরি হালনাগাদ করে আবার চেষ্টা করুন।");
+    error.status = 409;
+    throw error;
+  }
+
+  return { slug, status: existing.status };
+}

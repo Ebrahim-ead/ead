@@ -86,8 +86,10 @@ function equal(actual, expected, message) {
 }
 const shellDocument = new JSDOM(html).window.document;
 ok(Boolean(shellDocument.querySelector('nav#site-nav a[href="answers.html"]')), 'The writing page links directly to the public question-answer archive');
-ok(Boolean(shellDocument.querySelector('nav#site-nav a[href="submit-writing.html"]')), 'The writing navigation links to the reader-submission page');
+ok(!shellDocument.querySelector('nav#site-nav a[href="submit-writing.html"]'), 'The reader-submission link is not in the header');
+ok(!shellDocument.querySelector('nav#site-nav a[href="topics.html"]'), 'The topics link is not in the header');
 ok(Boolean(shellDocument.querySelector('footer a[href="submit-writing.html"]')), 'The writing footer links to reader submissions');
+ok(Boolean(shellDocument.querySelector('footer a[href="topics.html"]')), 'The writing footer links to the topics page');
 ok(Boolean(shellDocument.querySelector('footer a[href="ask.html"]')) && Boolean(shellDocument.querySelector('footer a[href="answers.html"]')), 'The writing footer links to question submission and question-answer archive');
 function domFor(url) {
   return new JSDOM(html, { url, runScripts: 'outside-only' });

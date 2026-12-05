@@ -20,6 +20,15 @@ const record = {
   conclusion: '',
   references: [],
 };
+const draftRecord = {
+  ...record,
+  slug: 'admin-draft-to-delete',
+  status: 'draft',
+  title: 'প্রকাশ না করা খসড়া',
+};
+let libraryRecords = [record, draftRecord];
+let confirmChoice = false;
+const confirmPrompts = [];
 const calls = [];
 const feedbackComment = {
   id: 'comment-1234567890', slug: 'bible-alcohol', name: '<img src=x onerror=alert(1)>',
@@ -41,6 +50,7 @@ const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html
 const { window } = dom;
 window.matchMedia = () => ({ matches: true });
 window.scrollTo = () => {};
+window.confirm = (message) => { confirmPrompts.push(message); return confirmChoice; };
 window.fetch = async (url, options = {}) => {
   const fullUrl = new URL(url, window.location.href);
   const headers = new Headers(options.headers || {});
@@ -53,7 +63,25 @@ window.fetch = async (url, options = {}) => {
       result = { error: 'অ্যাডমিন পাসওয়ার্ড সঠিক নয়।' };
     } else result = { email: 'অ্যাডমিন' };
   } else if (fullUrl.pathname === '/api/content/records') {
-    result = { records: [{ ...record, article: record }] };
+    result = { records: libraryRecords.map((item) => ({ ...item, article: { ...item } })) };
+  } else if (fullUrl.pathname === '/api/content/delete') {
+    const { slug } = JSON.parse(options.body);
+    const existing = libraryRecords.find((item) => item.slug === slug);
+    if (!existing) {
+      status = 404;
+      result = { error: 'খসড়াটি পাওয়া যায়নি।' };
+    } else {
+      const deletedStatus = existing.status;
+      libraryRecords = libraryRecords.filter((item) => item.slug !== slug);
+      result = {
+        ok: true,
+        slug,
+        status: deletedStatus,
+        message: deletedStatus === 'published'
+          ? 'প্রকাশিত কনটেন্টটি সাইট থেকে সরিয়ে স্থায়ীভাবে মুছে ফেলা হয়েছে।'
+          : 'খসড়াটি স্থায়ীভাবে মুছে ফেলা হয়েছে।',
+      };
+    }
   } else if (fullUrl.pathname === '/api/feedback/comments') {
     result = { comments: [{ ...feedbackComment }] };
   } else if (fullUrl.pathname === '/api/feedback/questions') {
@@ -137,7 +165,7 @@ loginInput.value = adminPassword;
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((resolve) => setTimeout(resolve, 10));
 assert.equal(window.document.querySelector('#account-email').textContent, 'অ্যাডমিন');
-assert.equal(window.document.querySelector('#record-count').textContent, '১');
+assert.equal(window.document.querySelector('#record-count').textContent, '২');
 assert.equal(window.document.querySelector('#login-screen').hidden, true);
 assert.equal(window.document.querySelector('#admin-app').hidden, false);
 assert.equal(calls[1].headers.get('X-Ead-Admin-Token'), encodedPassword, 'The password travels only in the authentication header');
@@ -148,11 +176,13 @@ assert.equal(calls[2].url, 'https://ead-content-admin.www-mdrazu55555.workers.de
 assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
 assert.equal(window.document.querySelector('#overview-view').hidden, false, 'After login the admin opens on its dashboard');
 assert.equal(window.document.querySelector('#editor-view').hidden, true, 'The editor is not the initial dashboard screen');
-assert.equal(window.document.querySelector('#overview-total').textContent, '১');
-assert.equal(window.document.querySelector('#overview-articles').textContent, '১');
-assert.equal(window.document.querySelector('#overview-draft-count').textContent, '০');
+assert.equal(window.document.querySelector('#overview-total').textContent, '২');
+assert.equal(window.document.querySelector('#overview-articles').textContent, '২');
+assert.equal(window.document.querySelector('#overview-draft-count').textContent, '১');
 assert.equal(window.document.querySelector('#connection-card').dataset.state, 'connected');
-assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 1);
+assert.equal(window.document.querySelectorAll('#overview-records .overview-record').length, 2);
+assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-item').length, 1, 'The dashboard exposes an unpublished draft');
+assert.equal(window.document.querySelector('#overview-drafts .overview-draft-item button:last-child').textContent, 'মুছুন', 'The dashboard draft card offers deletion');
 
 window.document.querySelector('[data-view="comments"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
@@ -253,18 +283,43 @@ window.document.querySelector('#submission-search').dispatchEvent(new window.Eve
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Reader-writing moderation supports searching');
 
 window.document.querySelector('[data-view="records"]').click();
-assert.equal(window.document.querySelectorAll('.record-card').length, 1);
+assert.equal(window.document.querySelectorAll('.record-card').length, 2);
 assert.equal(window.document.querySelector('.record-card h2').textContent, record.title);
 assert.equal(window.document.querySelector('.record-card img'), null, 'stored title is rendered as text, not markup');
+const publishedCard = window.document.querySelector('.record-card[data-record-slug="saved-editorial-note"]');
+const draftCard = window.document.querySelector('.record-card[data-record-slug="admin-draft-to-delete"]');
+assert.ok(publishedCard);
+assert.ok(draftCard);
+assert.ok(publishedCard.querySelector('.record-delete'), 'Published content exposes an explicit delete action');
+assert.equal(publishedCard.querySelector('.record-delete').textContent, 'মুছুন');
+assert.ok(draftCard.querySelector('.record-delete'), 'Unpublished content exposes the draft-delete action');
 const recordFilter = window.document.querySelector('#record-filter');
 recordFilter.value = 'draft';
 recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
-assert.equal(window.document.querySelectorAll('.record-card').length, 0, 'The draft filter excludes published records');
+assert.equal(window.document.querySelectorAll('.record-card').length, 1, 'The draft filter shows only unpublished records');
 recordFilter.value = 'article';
 recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
-assert.equal(window.document.querySelectorAll('.record-card').length, 1, 'The article filter shows article records');
+assert.equal(window.document.querySelectorAll('.record-card').length, 2, 'The article filter shows all article records');
 recordFilter.value = 'all';
 recordFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
+const deleteButton = window.document.querySelector('.record-card[data-record-slug="admin-draft-to-delete"] .record-delete');
+deleteButton.click();
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.match(confirmPrompts.at(-1), /খসড়াটি স্থায়ীভাবে মুছে ফেলবেন/);
+assert.match(confirmPrompts.at(-1), /এই কাজ ফেরানো যাবে না/);
+assert.equal(calls.some((call) => call.url.endsWith('/api/content/delete')), false, 'Canceling the confirmation leaves the draft untouched');
+confirmChoice = true;
+deleteButton.click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+const deleteCall = calls.find((call) => call.url.endsWith('/api/content/delete'));
+assert.ok(deleteCall, 'Confirming draft deletion calls the protected endpoint');
+assert.equal(deleteCall.options.method, 'POST');
+assert.equal(deleteCall.headers.get('X-Ead-Admin-Token'), encodedPassword, 'Draft deletion remains authenticated');
+assert.deepEqual(JSON.parse(deleteCall.options.body), { slug: 'admin-draft-to-delete' });
+assert.equal(window.document.querySelector('#record-count').textContent, '১', 'Deleting a draft updates the library count');
+assert.equal(window.document.querySelector('#overview-draft-count').textContent, '০', 'Deleting a draft updates the dashboard count');
+assert.equal(window.document.querySelector('#records-status').textContent, 'খসড়াটি স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'Admin receives a deletion confirmation');
+assert.equal(window.document.querySelectorAll('.record-card').length, 1, 'The deleted draft disappears from the library');
 window.document.querySelector('.record-card .button-primary').click();
 assert.equal(window.document.querySelector('#editor-view').hidden, false);
 assert.equal(window.document.querySelector('#content-form [name="title"]').value, record.title);
@@ -320,6 +375,21 @@ assert.equal(draftBody.originalSlug, 'ui-smoke-test', 'Editing the saved record 
 assert.match(window.document.querySelector('#form-message').textContent, /খসড়া সংরক্ষিত হয়েছে/);
 assert.equal(window.document.querySelector('#form-message a'), null, 'Saving a draft does not expose a public reader link');
 
+window.document.querySelector('[data-view="records"]').click();
+const publishedDeleteButton = window.document.querySelector('.record-card[data-record-slug="saved-editorial-note"] .record-delete');
+assert.ok(publishedDeleteButton, 'The library keeps a delete action available after content is published');
+publishedDeleteButton.click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.match(confirmPrompts.at(-1), /প্রকাশিত কনটেন্টটি স্থায়ীভাবে মুছে ফেলবেন/);
+assert.match(confirmPrompts.at(-1), /প্রকাশিত তালিকা ও পাঠকের পাতায় আর দেখা যাবে না/);
+assert.match(confirmPrompts.at(-1), /এই কাজ ফেরানো যাবে না/);
+const publishedDeleteCall = calls.filter((call) => call.url.endsWith('/api/content/delete')).at(-1);
+assert.deepEqual(JSON.parse(publishedDeleteCall.options.body), { slug: 'saved-editorial-note' });
+assert.equal(libraryRecords.length, 0, 'Confirming published-content deletion removes the record from the API fixture');
+assert.equal(window.document.querySelector('#record-count').textContent, '০', 'Deleting published content updates the Admin library count');
+assert.equal(window.document.querySelector('#records-status').textContent, 'প্রকাশিত কনটেন্টটি সাইট থেকে সরিয়ে স্থায়ীভাবে মুছে ফেলা হয়েছে।', 'Admin confirms that published content is no longer public');
+assert.equal(window.document.querySelectorAll('.record-card').length, 0, 'The deleted published article disappears from the library');
+
 window.document.querySelector('#logout-button').click();
 assert.equal(window.document.querySelector('#admin-app').hidden, true);
 assert.equal(window.document.querySelector('#login-screen').hidden, false);
@@ -334,6 +404,8 @@ assert.equal(calls.at(-1).headers.get('X-Ead-Admin-Token'), encodeURIComponent('
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
+assert.match(workerHtml, /admin\.css\?v=8/, 'Worker-hosted Admin uses the current deletion UI styles');
+assert.match(workerHtml, /admin\.js\?v=11/, 'Worker-hosted Admin uses the current deletion API behavior');
 const workerDom = new JSDOM(workerHtml, { url: 'https://ead-content-admin.www-mdrazu55555.workers.dev/admin/', runScripts: 'outside-only' });
 const workerWindow = workerDom.window;
 workerWindow.matchMedia = () => ({ matches: true });
@@ -424,6 +496,6 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=6/, 'Admin UI styles use a fresh cache-busting version for reader-writing moderation');
-assert.match(html, /admin\.js\?v=9/, 'Reader feedback moderation uses a fresh admin-script cache version');
+assert.match(html, /admin\.css\?v=8/, 'Admin UI styles use a fresh cache-busting version for deletion actions');
+assert.match(html, /admin\.js\?v=11/, 'Published-content deletion uses a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

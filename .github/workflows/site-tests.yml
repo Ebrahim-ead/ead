@@ -66,6 +66,7 @@ jobs:
       - name: সাইট-অডিট
         run: |
           node tools/audit_site.mjs 2>&1 | tee /tmp/audit.txt
+          node tools/test_nav_footer.mjs
 
       - name: অ্যাডমিন D1 direct publish, Worker ও UI
         run: |

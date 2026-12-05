@@ -234,7 +234,7 @@ a { color: inherit; }
 .record-card h2 { overflow: hidden; margin: 7px 0 2px; color: #25382e; font-family: "Noto Serif Bengali", "Noto Sans Bengali", Georgia, serif; font-size: 15px; line-height: 1.5; text-overflow: ellipsis; }
 .record-excerpt { display: -webkit-box; max-width: 700px; margin: 0 0 5px; overflow: hidden; color: #7b887f; font-size: 10px; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .record-slug { color: #73837a; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; }
-.record-actions { display: flex; align-items: center; justify-content: flex-end; gap: 11px; flex: 0 0 auto; }
+.record-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 11px; flex: 0 0 auto; }
 .empty-state { display: grid; justify-items: center; max-width: 520px; margin: 65px auto; padding: 20px; text-align: center; }
 .empty-icon { display: grid; place-items: center; width: 50px; height: 50px; border: 1px solid #e0e9e1; border-radius: 15px; color: #4d795d; background: #edf5ee; font-size: 23px; }
 .empty-state h2 { margin: 12px 0 3px; color: #304437; font-size: 16px; }
@@ -569,8 +569,11 @@ button.text-link { padding: 5px 0; border: 0; background: transparent; font: inh
 .overview-draft-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 11px; border: 1px solid #eee5cf; border-radius: 9px; background: #fdfaf3; }
 .overview-draft-item strong { display: block; overflow: hidden; color: #54452b; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .overview-draft-item small { display: block; margin-top: 2px; color: #92794d; font-size: 8px; }
-.overview-draft-item button { padding: 4px 7px; border: 1px solid #eadfca; border-radius: 6px; color: #816126; background: #fffdf8; font: inherit; font-size: 9px; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.overview-draft-item button:hover { border-color: #d1bd95; background: #fff8e8; }
+.overview-draft-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+.overview-draft-item button { min-height: 32px; padding: 4px 7px; border: 1px solid #eadfca; border-radius: 6px; color: #816126; background: #fffdf8; font: inherit; font-size: 9px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.overview-draft-item button:hover:not(:disabled) { border-color: #d1bd95; background: #fff8e8; }
+.overview-draft-item button:disabled { cursor: wait; opacity: .65; }
+.record-action-status { margin: 0 0 10px; }
 .overview-drafts + .text-link { margin-top: 10px; }
 .dashboard-workflow { padding: 17px 19px; background: linear-gradient(155deg, #fff 0%, #f7faf7 100%); }
 .dashboard-workflow > .eyebrow { margin: 0 0 3px; font-size: 9px; }

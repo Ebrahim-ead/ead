@@ -66,6 +66,7 @@ Admin password ১০–২০ অক্ষরের inclusive সীমায�
 - `GET /api/auth` — Worker-এ admin password যাচাইয়ের পর session identity ফেরত দেয়।
 - `GET /api/content/records` — auth-protected D1 library; সর্বোচ্চ ২০০ record।
 - `POST /api/content/submit` — auth-protected JSON; `article`, `status` (`draft` বা `published`) এবং edit/rename-এর `originalSlug` গ্রহণ করে। Server-side `validateArticle`-ই article schema, slug, category, HTTPS references ও size সীমা যাচাই করে।
+- `POST /api/content/delete` — auth-protected JSON `{slug}`; Admin content `draft` বা `published`—দুই অবস্থাতেই স্থায়ীভাবে মুছে দেয়। Published record মুছে গেলে public listing/detail-এ আর ফেরত আসে না; অজানা slug নিরাপদে প্রত্যাখ্যান করে। এটি পাঠক-লেখা বা অন্য feedback row মুছতে পারে না।
 - `GET /api/public/content` — anonymous, lightweight published listing; card metadata ও compact search text ফেরত দেয়, পূর্ণ article body নয়।
 - `GET /api/public/content?slug=<slug>` — anonymous published detail; পূর্ণ article ফেরত দেয়, draft বা অজানা slug-এ 404।
 - `GET /api/public/submissions` এবং `GET /api/public/submissions?slug=<slug>` — কেবল approved পাঠক-লেখার listing/detail; public response-এ private contact, moderation ID বা consent flag থাকে না।
