@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="admin.css?v=13">
+  <link rel="stylesheet" href="admin.css?v=14">
   <link rel="stylesheet" href="login.css?v=3">
-  <script src="admin.js?v=16" defer></script>
+  <script src="admin.js?v=17" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -110,6 +110,19 @@
               <span id="connection-updated">এখনো যাচাই হয়নি</span>
               <button class="button button-outline button-small" id="overview-refresh" type="button">আবার পরীক্ষা</button>
             </div>
+          </section>
+
+          <section class="dashboard-panel maintenance-card" aria-labelledby="maintenance-title">
+            <div class="dashboard-panel-heading"><div><p class="eyebrow">ওয়েবসাইট নিয়ন্ত্রণ</p><h2 id="maintenance-title">সাময়িক বন্ধ</h2></div></div>
+            <p>সময় নির্বাচন করে বন্ধ করলে দর্শকরা সাময়িক বন্ধের বার্তা দেখবেন। নির্ধারিত সময়ে সাইট আবার চালু হবে, চাইলে আগেও চালু করতে পারবেন।</p>
+            <p id="maintenance-status" role="status" aria-live="polite">অবস্থা যাচাই হচ্ছে…</p>
+            <form id="maintenance-form" class="maintenance-controls">
+              <label for="maintenance-until">কখন আবার চালু হবে (আপনার ডিভাইসের স্থানীয় সময়)</label>
+              <input id="maintenance-until" type="datetime-local" required>
+              <button class="button button-danger" id="maintenance-enable" type="submit">সাইট সাময়িক বন্ধ করুন</button>
+              <button class="button button-outline" id="maintenance-disable" type="button">সাইট আবার চালু করুন</button>
+            </form>
+            <p class="maintenance-note">এটি ব্রাউজারে বার্তা দেখায়; অফলাইন ক্যাশ, JavaScript বন্ধ বা সরাসরি ফাইলে প্রবেশ সম্পূর্ণ আটকায় না।</p>
           </section>
 
           <section class="dashboard-stats" aria-label="কনটেন্টের সারাংশ">

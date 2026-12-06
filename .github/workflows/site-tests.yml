@@ -72,6 +72,7 @@ jobs:
 
       - name: অ্যাডমিন D1 direct publish, Worker ও UI
         run: |
+          node --disable-warning=ExperimentalWarning tools/test_maintenance.mjs
           node tools/test_admin_auth.mjs
           node tools/test_admin_content.mjs
           node --disable-warning=ExperimentalWarning tools/test_admin_content_versions.mjs

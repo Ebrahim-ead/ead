@@ -21,10 +21,13 @@ import { onRequestGet as feedbackCommentsGet, onRequest as feedbackCommentsFallb
 import { onRequestPost as feedbackCommentsModerate, onRequest as feedbackCommentsModerateFallback } from "./functions/api/feedback/comments/moderate.js";
 import { onRequestGet as feedbackQuestionsGet, onRequest as feedbackQuestionsFallback } from "./functions/api/feedback/questions.js";
 import { onRequestPost as feedbackQuestionsModerate, onRequest as feedbackQuestionsModerateFallback } from "./functions/api/feedback/questions/moderate.js";
+import { onRequestGet as maintenanceGet, onRequestPost as maintenancePost, onRequest as maintenanceFallback } from "./functions/api/content/maintenance.js";
+import { onRequestGet as publicMaintenanceGet, onRequest as publicMaintenanceFallback } from "./functions/api/public/maintenance.js";
 import { errorResponse } from "./functions/_shared/http.mjs";
 
 const ROUTES = new Map([
   ["/api/auth", { GET: authGet, fallback: authFallback }],
+  ["/api/content/maintenance", { GET: maintenanceGet, POST: maintenancePost, fallback: maintenanceFallback }],
   ["/api/content/records", { GET: recordsGet, fallback: recordsFallback }],
   ["/api/content/delete", { POST: deleteContentPost, fallback: deleteContentFallback }],
   ["/api/content/submit", { POST: submitPost, fallback: submitFallback }],
@@ -42,6 +45,7 @@ const ROUTES = new Map([
 ]);
 
 const PUBLIC_ROUTES = new Map([
+  ["/api/public/maintenance", { GET: publicMaintenanceGet, fallback: publicMaintenanceFallback }],
   ["/api/public/content", { GET: publicContentGet, fallback: publicContentFallback }],
   ["/api/public/comments", { GET: publicCommentsGet, POST: publicCommentsPost, fallback: publicCommentsFallback }],
   ["/api/public/questions", { POST: publicQuestionPost, fallback: publicQuestionFallback }],

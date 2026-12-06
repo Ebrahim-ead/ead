@@ -105,3 +105,11 @@ npx wrangler deploy --dry-run
 ```
 
 এসব local/offline test ও dry-run; এগুলো Cloudflare production D1 তৈরি/পরিবর্তন, migration apply, secret update বা deployment করে না।
+
+## সাময়িক বন্ধ (visitor notice)
+
+অ্যাডমিন ড্যাশবোর্ডে **সাময়িক বন্ধ** থেকে ডিভাইসের স্থানীয় সময়ে ভবিষ্যতের চালুর সময় বেছে **সাইট সাময়িক বন্ধ করুন** চাপুন। নির্ধারিত মুহূর্তে সেটিং নিজে থেকেই নিষ্ক্রিয় হয়; আগে চালু করতে **সাইট আবার চালু করুন** চাপুন। খোলা পৃষ্ঠাগুলো প্রায় ৩০ সেকেন্ড অন্তর অবস্থা যাচাই করে; নতুন পৃষ্ঠায় ঢুকলেও পরীক্ষা হয়। দর্শকের বার্তায় সময় বাংলাদেশ সময়ে দেখায়। অ্যাডমিন ঠিকানা বন্ধ হয় না।
+
+এটি GitHub Pages-এর client-side notice, server-side access control নয়: JavaScript বন্ধ, পুরোনো/offline cache, Worker-এ যোগাযোগ না হলে (প্রথম পরীক্ষায় fail-open), সরাসরি ফাইল/PDF/API অথবা পুরোনো browser-এ বিষয়বস্তু দেখা সম্ভব। খোলা পৃষ্ঠায় পরিবর্তন দেখাতে কিছু সময় লাগতে পারে। সত্যিকারের সব request-এর জন্য HTTP 503 ও নির্ভরযোগ্য ব্লক চাইলে site traffic এমন server/Cloudflare Worker-এর পেছনে স্থানান্তর করা প্রয়োজন যা সব request নিয়ন্ত্রণ করে।
+
+চালু করতে site-এর পরিবর্তন GitHub Pages-এ প্রকাশ, Worker deployment এবং D1 migration `0007_site_maintenance.sql` দরকার। **এখানে deployment বা remote migration করা হয়নি।** উপরের production safety gate এখনও প্রযোজ্য; database identity, backup ও migration history যাচাই ছাড়া migration বা deploy করবেন না। পূর্বের gate অনুযায়ী `0006` বা `0007` pending থাকলে স্বয়ংক্রিয়ভাবে apply করার অনুমতি নেই; আলাদা owner-approved migration পরিকল্পনা প্রয়োজন। Migration বা Worker অনুপস্থিত হলে অ্যাডমিনে ত্রুটি দেখাবে এবং visitor প্রথমবারে fail-open হবে।

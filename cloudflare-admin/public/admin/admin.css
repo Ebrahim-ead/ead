@@ -1093,3 +1093,10 @@ body { background-image: radial-gradient(ellipse at 83% 0, rgba(31, 83, 73, .14)
   .activity-item { grid-template-columns: minmax(0, 1fr); }
   .activity-item time { text-align: left; }
 }
+
+.maintenance-card { margin: 18px 0; }
+.maintenance-card p { line-height: 1.7; }
+.maintenance-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.maintenance-controls label { flex-basis: 100%; font-weight: 600; }
+.maintenance-controls input { padding: 10px; border: 1px solid #46615c; border-radius: 8px; background: #101f22; color: #e4edf1; color-scheme: dark; }
+.maintenance-note { opacity: .8; font-size: 12px; margin-bottom: 0; }

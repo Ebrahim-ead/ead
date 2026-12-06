@@ -49,7 +49,7 @@
 /* শেল ও পাতা আলাদা সংস্করণ নম্বর পায় — শুধু শেল-তালিকা বদলালে
    ব্যবহারকারীর জমানো ডেটা (১৪২ MB পর্যন্ত) মুছে যাওয়া উচিত নয়।
    ডেটা বদলালেই (গঠন বা বিষয়বস্তু) DATA_VERSION বাড়াবেন। */
-var SHELL_VERSION = 'v43';
+var SHELL_VERSION = 'v44';
 var DATA_VERSION = 'v13';
 
 var SHELL_CACHE = 'ead-shell-' + SHELL_VERSION;
@@ -83,6 +83,7 @@ var SHELL = [
   '/ead/assets/site-motion.css',
   '/ead/assets/nav-motion.js',
   '/ead/assets/site-shell.js',
+  '/ead/assets/maintenance.js?v=1',
   '/ead/assets/site-motion.js',
   '/ead/assets/skeleton-charts.js',
   '/ead/assets/site-search.js',

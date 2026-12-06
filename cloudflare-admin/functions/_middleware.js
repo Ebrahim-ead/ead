@@ -62,7 +62,7 @@ function preflightResponse(request, env, { publicRead = false, publicMethods = [
 function allowedPublicMethods(pathname) {
   let path = pathname;
   while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
-  if (path === "/api/public/content" || path === "/api/public/answers") return ["GET"];
+  if (path === "/api/public/maintenance" || path === "/api/public/content" || path === "/api/public/answers") return ["GET"];
   if (path === "/api/public/comments") return ["GET", "POST"];
   if (path === "/api/public/questions") return ["POST"];
   if (path === "/api/public/submissions") return ["GET", "POST"];

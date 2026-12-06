@@ -45,6 +45,7 @@ const priorVersion = {
   },
 };
 let libraryRecords = [record, draftRecord];
+let maintenanceUntil = null;
 let confirmChoice = false;
 const confirmPrompts = [];
 const calls = [];
@@ -102,6 +103,9 @@ window.fetch = async (url, options = {}) => {
       status = 401;
       result = { error: 'অ্যাডমিন পাসওয়ার্ড সঠিক নয়।' };
     } else result = { email: 'অ্যাডমিন' };
+  } else if (fullUrl.pathname === '/api/content/maintenance') {
+    if (options.method === 'POST') maintenanceUntil = JSON.parse(options.body).until;
+    result = { active: !!maintenanceUntil, until: maintenanceUntil };
   } else if (fullUrl.pathname === '/api/content/records') {
     result = { records: libraryRecords.map((item) => ({ ...item, article: { ...item } })) };
   } else if (fullUrl.pathname === '/api/content/health') {
@@ -267,6 +271,21 @@ assert.equal(window.sessionStorage.length, 0, 'The password is not persisted in 
 assert.equal(window.localStorage.length, 0, 'The password is not persisted in localStorage');
 assert.equal(calls[2].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/records');
 assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
+assert.match(window.document.querySelector('#maintenance-status').textContent, /বর্তমানে চালু/);
+const maintenanceInput = window.document.querySelector('#maintenance-until');
+const future = new Date(Date.now() + 86400000);
+const localTime = new Date(future.getTime() - future.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+maintenanceInput.value = localTime;
+confirmChoice = true;
+window.document.querySelector('#maintenance-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(maintenanceUntil, new Date(localTime).toISOString(), 'The local time is converted to an absolute UTC timestamp');
+assert.match(window.document.querySelector('#maintenance-status').textContent, /সাময়িক বন্ধ/);
+window.document.querySelector('#maintenance-disable').click();
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(maintenanceUntil, null, 'Release clears the scheduled end');
+assert.match(window.document.querySelector('#maintenance-status').textContent, /বর্তমানে চালু/);
+confirmChoice = false;
 assert.equal(window.document.querySelector('#overview-view').hidden, false, 'After login the admin opens on its dashboard');
 assert.equal(window.document.querySelector('#editor-view').hidden, true, 'The editor is not the initial dashboard screen');
 const mobileNavToggle = window.document.querySelector('#nav-toggle');
@@ -755,9 +774,9 @@ assert.equal(window.document.querySelector('#review-queue-status').textContent, 
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=13/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
+assert.match(workerHtml, /admin\.css\?v=14/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
 assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
-assert.match(workerHtml, /admin\.js\?v=16/, 'Worker-hosted Admin busts the changed activity-log script cache');
+assert.match(workerHtml, /admin\.js\?v=17/, 'Worker-hosted Admin busts the changed activity-log script cache');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /data-view="activity"/, 'Worker-hosted Admin includes the activity-log navigation');
 assert.match(workerHtml, /id="activity-view"/, 'Worker-hosted Admin includes the protected activity-log panel');
@@ -976,7 +995,7 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=13/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
+assert.match(html, /admin\.css\?v=14/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
 assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
-assert.match(html, /admin\.js\?v=16/, 'Activity-log interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.js\?v=17/, 'Activity-log interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');
