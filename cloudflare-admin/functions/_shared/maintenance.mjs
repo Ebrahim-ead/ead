@@ -3,22 +3,31 @@ function database(env) {
   return env.CONTENT_DB;
 }
 
-// During a staged deployment, the old table can still serve immediate maintenance.
-// Only the specific missing-column error is eligible for this compatibility path.
-function missingStartColumn(error) {
-  return /no such column: (?:site_maintenance\.)?start_at\b/i.test(error?.message || '');
+function missingColumn(error, name) {
+  return new RegExp(`no such column: (?:site_maintenance\\.)?${name}\\b`, 'i').test(error?.message || '');
 }
 
 export async function maintenanceStatus(env) {
   const db = database(env);
   let row;
   let scheduleAvailable = true;
+  let reasonAvailable = true;
   try {
-    row = await db.prepare('SELECT until_at, start_at FROM site_maintenance WHERE id = 1').first();
+    row = await db.prepare('SELECT until_at, start_at, reason FROM site_maintenance WHERE id = 1').first();
   } catch (error) {
-    if (!missingStartColumn(error)) throw error;
-    row = await db.prepare('SELECT until_at FROM site_maintenance WHERE id = 1').first();
-    scheduleAvailable = false;
+    if (missingColumn(error, 'reason')) {
+      reasonAvailable = false;
+      try { row = await db.prepare('SELECT until_at, start_at FROM site_maintenance WHERE id = 1').first(); }
+      catch (startError) {
+        if (!missingColumn(startError, 'start_at')) throw startError;
+        row = await db.prepare('SELECT until_at FROM site_maintenance WHERE id = 1').first();
+        scheduleAvailable = false;
+      }
+    } else if (missingColumn(error, 'start_at')) {
+      row = await db.prepare('SELECT until_at FROM site_maintenance WHERE id = 1').first();
+      scheduleAvailable = false;
+      reasonAvailable = false;
+    } else throw error;
   }
   const until = row?.until_at || null;
   const startAt = row?.start_at || null;
@@ -29,23 +38,32 @@ export async function maintenanceStatus(env) {
   return {
     active: Boolean(valid && end > now && (start === null || start <= now)),
     scheduled: Boolean(valid && end > now && start !== null && start > now),
-    startAt, until, scheduleAvailable,
+    startAt, until, scheduleAvailable, reasonAvailable, reason: row?.reason || '',
   };
 }
 
-export async function setMaintenance(env, until, startAt = null) {
+export async function setMaintenance(env, until, startAt = null, reason = '') {
   const db = database(env);
   try {
-    await db.prepare('INSERT INTO site_maintenance (id, until_at, start_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET until_at = excluded.until_at, start_at = excluded.start_at').bind(until, startAt).run();
+    await db.prepare('INSERT INTO site_maintenance (id, until_at, start_at, reason) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET until_at = excluded.until_at, start_at = excluded.start_at, reason = excluded.reason').bind(until, startAt, reason).run();
   } catch (error) {
-    // SQLite reports the INSERT missing-column error differently from SELECT.
-    if (!/site_maintenance has no column named start_at/i.test(error?.message || '')) throw error;
-    if (startAt) {
-      const migrationError = new Error('নির্ধারিত সময়ে বন্ধ করতে D1 migration 0008 প্রয়োজন।');
+    if (!/site_maintenance has no column named (?:reason|start_at)/i.test(error?.message || '')) throw error;
+    if (reason) {
+      const migrationError = new Error('কারণ সংরক্ষণ করতে D1 migration 0010 প্রয়োজন।');
       migrationError.status = 503;
       throw migrationError;
     }
-    await db.prepare('INSERT INTO site_maintenance (id, until_at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET until_at = excluded.until_at').bind(until).run();
+    try {
+      await db.prepare('INSERT INTO site_maintenance (id, until_at, start_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET until_at = excluded.until_at, start_at = excluded.start_at').bind(until, startAt).run();
+    } catch (startError) {
+      if (!/site_maintenance has no column named start_at/i.test(startError?.message || '')) throw startError;
+      if (startAt) {
+        const migrationError = new Error('নির্ধারিত সময়ে বন্ধ করতে D1 migration 0008 প্রয়োজন।');
+        migrationError.status = 503;
+        throw migrationError;
+      }
+      await db.prepare('INSERT INTO site_maintenance (id, until_at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET until_at = excluded.until_at').bind(until).run();
+    }
   }
   return maintenanceStatus(env);
 }
