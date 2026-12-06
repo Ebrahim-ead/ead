@@ -1,4 +1,5 @@
 import { maintenanceStatus, setMaintenance } from '../../_shared/maintenance.mjs';
+import { maintenanceHistoryReady } from '../../_shared/maintenance-history.mjs';
 import { assertAdminOrigin, errorResponse, jsonResponse, methodNotAllowed } from '../../_shared/http.mjs';
 import { readJsonObject } from '../../_shared/request-json.mjs';
 import { verifyAdminPasswordRequest } from '../../_shared/admin-auth.mjs';
@@ -12,7 +13,7 @@ function validDate(value) {
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 }
 export async function onRequestGet(context) {
-  try { await authorize(context); return jsonResponse(await maintenanceStatus(context.env)); }
+  try { await authorize(context); return jsonResponse({ ...await maintenanceStatus(context.env), historyAvailable: await maintenanceHistoryReady(context.env) }); }
   catch (error) { return errorResponse(error.message || 'অবস্থা জানা যায়নি।', error.status || 503); }
 }
 export async function onRequestPost(context) {
@@ -25,7 +26,12 @@ export async function onRequestPost(context) {
       || (startAt !== null && (!validDate(startAt) || Date.parse(startAt) <= now || input.until === null || Date.parse(startAt) >= Date.parse(input.until)))) {
       return errorResponse('ভবিষ্যতের সঠিক সময় নির্বাচন করুন; বন্ধের সময় চালুর সময়ের আগে হতে হবে।', 400);
     }
-    return jsonResponse(await setMaintenance(context.env, input.until, startAt));
+    const historyAvailable = await maintenanceHistoryReady(context.env);
+    if (input.until !== null && !historyAvailable) {
+      return errorResponse('বন্ধকরণের ইতিহাস সংরক্ষণের জন্য D1 migration 0009 আগে প্রয়োজন।', 503);
+    }
+    // Emergency release remains possible even if the history schema is unavailable.
+    return jsonResponse({ ...await setMaintenance(context.env, input.until, startAt), historyAvailable });
   } catch (error) { return errorResponse(error.message || 'অবস্থা সংরক্ষণ করা যায়নি।', error.status || 503); }
 }
 export function onRequest() { return methodNotAllowed('GET, POST'); }

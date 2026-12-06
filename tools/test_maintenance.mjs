@@ -3,9 +3,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import worker from '../cloudflare-admin/worker.mjs';
+import { setMaintenance } from '../cloudflare-admin/functions/_shared/maintenance.mjs';
 
 function d1(sqlite) {
-  return { prepare(sql) { let values = []; return { bind(...args) { values = args; return this; }, async first() { return sqlite.prepare(sql).get(...values) || null; }, async run() { return sqlite.prepare(sql).run(...values); } }; } };
+  return { prepare(sql) { let values = []; return { bind(...args) { values = args; return this; }, async first() { return sqlite.prepare(sql).get(...values) || null; }, async run() { return sqlite.prepare(sql).run(...values); }, async all() { return { results: sqlite.prepare(sql).all(...values) }; } }; } };
 }
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec(readFileSync('cloudflare-admin/migrations/0007_site_maintenance.sql', 'utf8'));
@@ -27,17 +28,21 @@ for (const until of ['not-a-date', '2000-01-01T00:00:00.000Z', 123, '2026-02-30T
 const future = ms => new Date(Date.now() + ms).toISOString();
 let until = future(7200000), startAt = future(3600000);
 let response = await post({ until });
-assert.equal(response.status, 200);
-assert.deepEqual(await response.json(), { active: true, scheduled: false, startAt: null, until, scheduleAvailable: false });
-assert.equal((await post({ until, startAt })).status, 503, 'Scheduling is rejected safely until migration exists');
-assert.equal((await (await call(pub)).json()).active, true, 'Rejected schedule preserves the existing active notice');
+assert.equal(response.status, 503, 'New closure is blocked until history is configured');
+await setMaintenance(env, until);
+assert.deepEqual(await (await call(pub)).json(), { active: true, scheduled: false, startAt: null, until, scheduleAvailable: false });
+assert.equal((await post({ until, startAt })).status, 503);
 sqlite.exec(readFileSync('cloudflare-admin/migrations/0008_maintenance_start.sql', 'utf8'));
 assert.deepEqual(await (await call(pub)).json(), { active: true, scheduled: false, startAt: null, until, scheduleAvailable: true }, 'Migration preserves the active legacy period');
+sqlite.exec(readFileSync('cloudflare-admin/migrations/0009_maintenance_history.sql', 'utf8'));
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM site_maintenance_history').get().n, 0, 'No historical times are invented for a prior closure');
+sqlite.exec(readFileSync('cloudflare-admin/migrations/0009_maintenance_history.sql', 'utf8'));
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM site_maintenance_history').get().n, 0, 'Reapplying 0009 does not duplicate data');
 for (const value of ['invalid', future(-3600000), until, future(10800000)]) assert.equal((await post({ until, startAt: value })).status, 400);
 assert.equal((await post({ until: null, startAt })).status, 400);
 response = await post({ until, startAt });
 assert.equal(response.status, 200);
-assert.deepEqual(await response.json(), { active: false, scheduled: true, startAt, until, scheduleAvailable: true });
+assert.deepEqual(await response.json(), { active: false, scheduled: true, startAt, until, scheduleAvailable: true, historyAvailable: true });
 response = await call(pub);
 assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
 assert.match(response.headers.get('Cache-Control'), /no-store/);
@@ -50,6 +55,26 @@ assert.equal((await (await call(pub)).json()).active, false, 'Expiry requires no
 await post({ until, startAt });
 await post({ until: null });
 assert.deepEqual(await (await call(pub)).json(), { active: false, scheduled: false, startAt: null, until: null, scheduleAvailable: true }, 'Manual release clears the schedule');
+sqlite.prepare("INSERT INTO site_maintenance_history (action, recorded_at, until_at) VALUES ('set', ?, ?)").run(future(-7200000), future(-3600000));
+assert.equal((await call('/api/content/maintenance-history')).status, 401, 'History is private');
+response = await call('/api/content/maintenance-history', { token });
+assert.equal(response.status, 200);
+const history = (await response.json()).events;
+assert.ok(history.some(event => event.action === 'release'));
+assert.ok(history.some(event => event.period?.state === 'cancelled'), 'A schedule cancelled before it starts is not described as an actual closure');
+assert.ok(history.some(event => event.period?.state === 'completed'), 'Elapsed periods are reconstructed without a background job');
+const beforeRollback = sqlite.prepare('SELECT COUNT(*) AS n FROM site_maintenance_history').get().n;
+sqlite.exec("BEGIN; UPDATE site_maintenance SET until_at = NULL WHERE id = 1; ROLLBACK;");
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM site_maintenance_history').get().n, beforeRollback, 'Audit and mutation roll back atomically');
+const countsBeforeDelete = sqlite.prepare('SELECT COUNT(*) AS n FROM site_maintenance_history').get().n;
+sqlite.exec('DELETE FROM site_maintenance WHERE id = 1');
+assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM site_maintenance_history').get().n, countsBeforeDelete + 1, 'Direct deletion is also recorded as a release');
+sqlite.exec('DROP TRIGGER site_maintenance_history_update');
+assert.equal((await post({ until })).status, 503, 'New closures fail closed if an audit trigger is missing');
+response = await post({ until: null });
+assert.equal(response.status, 200, 'Emergency release is not blocked by missing audit schema');
+assert.equal((await response.json()).historyAvailable, false, 'A missing audit trail is reported');
+assert.equal((await call('/api/content/maintenance-history', { token })).status, 503);
 assert.equal((await worker.fetch(new Request('https://example.workers.dev' + pub), {})).status, 503);
 
 const script = readFileSync('assets/maintenance.js', 'utf8');

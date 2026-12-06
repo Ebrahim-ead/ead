@@ -1115,3 +1115,8 @@ body { background-image: radial-gradient(ellipse at 83% 0, rgba(31, 83, 73, .14)
 .maintenance-timezone, .maintenance-actions { grid-column: 1 / -1; margin: 0; }
 .maintenance-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 @media (max-width: 600px) { .maintenance-shortcut { align-items: flex-start; flex-direction: column; } .maintenance-controls { grid-template-columns: 1fr; } }
+.maintenance-history { margin: 18px 0; }
+.maintenance-history-list { display: grid; gap: 10px; }
+.maintenance-history-item { padding: 13px 16px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .025); }
+.maintenance-history-item strong { color: #dff3eb; }
+.maintenance-history-item p { margin: 5px 0 0; font-size: 13px; line-height: 1.7; color: #b3c9c3; }
