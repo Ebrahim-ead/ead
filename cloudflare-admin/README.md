@@ -106,10 +106,18 @@ npx wrangler deploy --dry-run
 
 এসব local/offline test ও dry-run; এগুলো Cloudflare production D1 তৈরি/পরিবর্তন, migration apply, secret update বা deployment করে না।
 
-## সাময়িক বন্ধ (visitor notice)
+## সাইট বন্ধকরণ (visitor notice)
 
-অ্যাডমিন ড্যাশবোর্ডে **সাময়িক বন্ধ** থেকে ডিভাইসের স্থানীয় সময়ে ভবিষ্যতের চালুর সময় বেছে **সাইট সাময়িক বন্ধ করুন** চাপুন। নির্ধারিত মুহূর্তে সেটিং নিজে থেকেই নিষ্ক্রিয় হয়; আগে চালু করতে **সাইট আবার চালু করুন** চাপুন। খোলা পৃষ্ঠাগুলো প্রায় ৩০ সেকেন্ড অন্তর অবস্থা যাচাই করে; নতুন পৃষ্ঠায় ঢুকলেও পরীক্ষা হয়। দর্শকের বার্তায় সময় বাংলাদেশ সময়ে দেখায়। অ্যাডমিন ঠিকানা বন্ধ হয় না।
+অ্যাডমিনের **বন্ধকরণ** বিভাগে ডিভাইসের স্থানীয় সময় অনুযায়ী আবার চালুর তারিখ ও সময় দিন। বন্ধের সময় খালি রাখলে নিশ্চিত করার পরই সাইট বন্ধ হয়; ভবিষ্যতের বন্ধের তারিখ ও সময় দিলে সাইট ততক্ষণ চালু থাকে, পরে নির্ধারিত সময়ে বন্ধ হয়। চালুর সময় অবশ্যই বন্ধের সময়ের পরে হবে। সময়সূচি পরিবর্তন বা **সাইট এখনই চালু করুন** দিয়ে বন্ধ বাতিল করা যায়; চালু করলে ভবিষ্যতের সময়সূচিও বাতিল হয়। সংরক্ষণ করা সময় UTC-তে থাকে, দর্শক বাংলাদেশ সময়ে চালুর সময় দেখেন। Admin কখনো বন্ধ হয় না। Server-এর সময় অনুযায়ী শুরু/শেষ নির্ণয় হয়, আলাদা scheduled job প্রয়োজন নেই।
 
-এটি GitHub Pages-এর client-side notice, server-side access control নয়: JavaScript বন্ধ, পুরোনো/offline cache, Worker-এ যোগাযোগ না হলে (প্রথম পরীক্ষায় fail-open), সরাসরি ফাইল/PDF/API অথবা পুরোনো browser-এ বিষয়বস্তু দেখা সম্ভব। খোলা পৃষ্ঠায় পরিবর্তন দেখাতে কিছু সময় লাগতে পারে। সত্যিকারের সব request-এর জন্য HTTP 503 ও নির্ভরযোগ্য ব্লক চাইলে site traffic এমন server/Cloudflare Worker-এর পেছনে স্থানান্তর করা প্রয়োজন যা সব request নিয়ন্ত্রণ করে।
+খোলা ও নতুন পৃষ্ঠাগুলো প্রতি ৫ সেকেন্ড অন্তর অবস্থা পরীক্ষা করে (নেটওয়ার্ক দেরি, background-tab throttling বা offline হলে বেশি লাগতে পারে)। প্রথম অনুরোধে সর্বোচ্চ ৩ সেকেন্ড অপেক্ষার পর API অনুপলব্ধ হলে সাইট খোলে; আগে বন্ধের অবস্থা জানা থাকলে সংযোগ ফিরে না আসা পর্যন্ত সেই বার্তা থাকে। বেশি ঘন ঘন পরীক্ষা D1 read ও Worker request বাড়ায়।
 
-চালু করতে site-এর পরিবর্তন GitHub Pages-এ প্রকাশ, Worker deployment এবং D1 migration `0007_site_maintenance.sql` দরকার। **এখানে deployment বা remote migration করা হয়নি।** উপরের production safety gate এখনও প্রযোজ্য; database identity, backup ও migration history যাচাই ছাড়া migration বা deploy করবেন না। পূর্বের gate অনুযায়ী `0006` বা `0007` pending থাকলে স্বয়ংক্রিয়ভাবে apply করার অনুমতি নেই; আলাদা owner-approved migration পরিকল্পনা প্রয়োজন। Migration বা Worker অনুপস্থিত হলে অ্যাডমিনে ত্রুটি দেখাবে এবং visitor প্রথমবারে fail-open হবে।
+এটি GitHub Pages-এর client-side notice, server-side access control নয়: JavaScript বন্ধ, পুরোনো/offline cache, Worker-এ যোগাযোগ না হলে (প্রথম পরীক্ষায় fail-open), সরাসরি ফাইল/PDF/API অথবা পুরোনো browser-এ বিষয়বস্তু দেখা সম্ভব। সত্যিকারের সব request-এর জন্য HTTP 503 ও নির্ভরযোগ্য ব্লক চাইলে site traffic এমন server/Cloudflare Worker-এর পেছনে স্থানান্তর করা প্রয়োজন যা সব request নিয়ন্ত্রণ করে।
+
+### Migration এবং deployment
+
+নতুন সময়সূচির জন্য `0008_maintenance_start.sql` দিয়ে বিদ্যমান `site_maintenance` table-এ nullable `start_at` যোগ করতে হবে; আগে থেকে চালু বন্ধের `until_at` অক্ষত থাকে এবং `start_at` NULL হলে তা আগের মতোই তৎক্ষণাৎ বন্ধ বোঝায়। নতুন Worker ও GitHub Pages প্রকাশও প্রয়োজন। **এই branch থেকে কোনো remote migration বা deployment করা হয়নি।**
+
+Production-এ কিছু করার আগে D1-এর আসল identity, বর্তমান schema, migration history এবং verified local-only backup পরীক্ষা করুন। `0007` dashboard-এর SQL console থেকে হাতে চালানো হয়ে থাকলে migration tracker-এ তা নথিভুক্ত নাও থাকতে পারে। `0008`-এর `ALTER TABLE` পুনরায় চালালে duplicate-column error হবে; আগে `PRAGMA table_info(site_maintenance)` দিয়ে `start_at` আছে কি না ও Wrangler migration list দেখুন, অনুমান করে dashboard SQL ও migration tracker দুইভাবে apply করবেন না। উপরের কঠোর production migration gate পূর্বের মতো প্রযোজ্য: pending list/backup/identity ও owner-approved plan যাচাই না করে migration বা deploy করবেন না।
+
+Migration আগে না থাকলে নতুন Worker পুরোনো তাৎক্ষণিক বন্ধ/চালু সমর্থন করে, কিন্তু নির্ধারিত ভবিষ্যৎ শুরু গ্রহণ না করে migration-এর ত্রুটি দেখায়। পুরোনো Worker থাকলে নতুন UI ভবিষ্যৎ সময়সূচি পাঠাতে অস্বীকার করে, যেন ভুল করে সাইট তখনই বন্ধ না হয়।

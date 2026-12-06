@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=14">
+  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=15">
   <link rel="stylesheet" href="cloudflare-admin/public/admin/login.css?v=3">
-  <script src="cloudflare-admin/public/admin/admin.js?v=17" defer></script>
+  <script src="cloudflare-admin/public/admin/admin.js?v=18" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -63,6 +63,7 @@
         <button class="nav-link" type="button" data-view="questions"><span class="nav-icon" aria-hidden="true">?</span><span>প্রশ্নোত্তর</span><span class="nav-count" id="question-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="submissions"><span class="nav-icon" aria-hidden="true">✎</span><span>পাঠকের লেখা</span><span class="nav-count" id="submission-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="suggestions"><span class="nav-icon" aria-hidden="true">✧</span><span>পরামর্শ ইনবক্স</span><span class="nav-count" id="suggestion-pending-count">০</span></button>
+        <button class="nav-link" type="button" data-view="maintenance"><span class="nav-icon" aria-hidden="true">◷</span><span>বন্ধকরণ</span></button>
         <button class="nav-link" type="button" data-view="activity"><span class="nav-icon" aria-hidden="true">◷</span><span>কার্যকলাপের লগ</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
@@ -112,18 +113,7 @@
             </div>
           </section>
 
-          <section class="dashboard-panel maintenance-card" aria-labelledby="maintenance-title">
-            <div class="dashboard-panel-heading"><div><p class="eyebrow">ওয়েবসাইট নিয়ন্ত্রণ</p><h2 id="maintenance-title">সাময়িক বন্ধ</h2></div></div>
-            <p>সময় নির্বাচন করে বন্ধ করলে দর্শকরা সাময়িক বন্ধের বার্তা দেখবেন। নির্ধারিত সময়ে সাইট আবার চালু হবে, চাইলে আগেও চালু করতে পারবেন।</p>
-            <p id="maintenance-status" role="status" aria-live="polite">অবস্থা যাচাই হচ্ছে…</p>
-            <form id="maintenance-form" class="maintenance-controls">
-              <label for="maintenance-until">কখন আবার চালু হবে (আপনার ডিভাইসের স্থানীয় সময়)</label>
-              <input id="maintenance-until" type="datetime-local" required>
-              <button class="button button-danger" id="maintenance-enable" type="submit">সাইট সাময়িক বন্ধ করুন</button>
-              <button class="button button-outline" id="maintenance-disable" type="button">সাইট আবার চালু করুন</button>
-            </form>
-            <p class="maintenance-note">এটি ব্রাউজারে বার্তা দেখায়; অফলাইন ক্যাশ, JavaScript বন্ধ বা সরাসরি ফাইলে প্রবেশ সম্পূর্ণ আটকায় না।</p>
-          </section>
+          <section class="dashboard-panel maintenance-shortcut"><div><p class="eyebrow">ওয়েবসাইট নিয়ন্ত্রণ</p><h2>সাইট বন্ধকরণ</h2><p>সাময়িক বন্ধ অথবা নির্দিষ্ট সময়ের জন্য সময়সূচি নির্ধারণ করুন।</p></div><button class="button button-outline" type="button" id="overview-open-maintenance">বন্ধকরণ খুলুন →</button></section>
 
           <section class="dashboard-stats" aria-label="কনটেন্টের সারাংশ">
             <button class="dashboard-stat" type="button" data-dashboard-filter="all">
@@ -203,6 +193,21 @@
               </section>
             </aside>
           </div>
+        </section>
+
+        <section class="view-panel maintenance-view" id="maintenance-view" aria-labelledby="maintenance-title" hidden>
+          <div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-dot"></span> ওয়েবসাইট নিয়ন্ত্রণ</p><h1 id="maintenance-title">সাইট <span>বন্ধকরণ</span></h1><p class="page-lede">এখনই বন্ধ করুন অথবা তারিখ ও সময় ঠিক করে রাখুন।</p></div></div>
+          <section class="dashboard-panel maintenance-card" aria-labelledby="maintenance-settings-title">
+            <div class="dashboard-panel-heading"><div><p class="eyebrow">বন্ধের সময়সূচি</p><h2 id="maintenance-settings-title">কখন বন্ধ ও চালু হবে?</h2></div><button class="button button-outline button-small" id="maintenance-refresh" type="button">অবস্থা দেখুন</button></div>
+            <p id="maintenance-status" class="maintenance-state" role="status" aria-live="polite">অবস্থা যাচাই হচ্ছে…</p>
+            <form id="maintenance-form" class="maintenance-controls">
+              <div class="maintenance-field"><label for="maintenance-start">বন্ধের তারিখ ও সময় <span>(ঐচ্ছিক)</span></label><input id="maintenance-start" type="datetime-local"><small>খালি রাখলে নিশ্চিত করার পর এখনই বন্ধ হবে।</small></div>
+              <div class="maintenance-field"><label for="maintenance-until">আবার চালুর তারিখ ও সময়</label><input id="maintenance-until" type="datetime-local" required><small>নির্বাচিত সময়ে সাইট স্বয়ংক্রিয়ভাবে খুলবে।</small></div>
+              <p class="maintenance-timezone">সময় আপনার ডিভাইসের স্থানীয় সময় অনুযায়ী ধরা হবে। চালুর সময় অবশ্যই বন্ধের সময়ের পরে হতে হবে।</p>
+              <div class="maintenance-actions"><button class="button button-danger" id="maintenance-enable" type="submit">বন্ধের সময়সূচি সংরক্ষণ করুন</button><button class="button button-outline" id="maintenance-disable" type="button">সাইট এখনই চালু করুন</button></div>
+            </form>
+            <p class="maintenance-note">চালু করলে নির্ধারিত বন্ধের সময়সূচিও বাতিল হবে। খোলা পৃষ্ঠায় পরিবর্তন দেখতে সাধারণত কয়েক সেকেন্ড লাগতে পারে। এটি ব্রাউজারে বার্তা দেখায়; অফলাইন ক্যাশ, JavaScript বন্ধ বা সরাসরি ফাইলে প্রবেশ সম্পূর্ণ আটকায় না।</p>
+          </section>
         </section>
 
         <section class="view-panel" id="editor-view" aria-labelledby="editor-title" hidden>

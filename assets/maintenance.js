@@ -1,15 +1,31 @@
 /* GitHub Pages is static: this is a visitor-facing notice, not an access-control boundary. */
 (() => {
   const endpoint = 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/public/maintenance';
+  const POLL_MS = 5000;
   const style = document.createElement('style');
-  style.textContent = `html.ead-maintenance-pending body > *, html.ead-maintenance-active body > :not(#ead-maintenance-screen) { display: none !important; }
-    #ead-maintenance-screen { position: fixed; inset: 0; z-index: 2147483647; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 24px; background: #07151b; color: #edf8f5; text-align: center; font-family: sans-serif; }
-    #ead-maintenance-screen div { max-width: 520px; } #ead-maintenance-screen h1 { color: #edf8f5; font-size: clamp(24px, 5vw, 36px); line-height: 1.5; } #ead-maintenance-screen p { color: #b9ccc9; font-size: 17px; line-height: 1.8; }`;
+  style.textContent = `
+    html.ead-maintenance-pending body > *, html.ead-maintenance-active body > :not(#ead-maintenance-screen) { display: none !important; }
+    #ead-maintenance-screen { position: fixed; inset: 0; z-index: 2147483647; overflow-y: auto; box-sizing: border-box; display: flex; justify-content: center; align-items: center; padding: 32px 20px; background: radial-gradient(ellipse at 50% 0%, #173b3a 0%, #0b2229 42%, #06151c 100%); color: #edf8f5; font-family: 'Noto Sans Bengali', sans-serif; text-align: center; }
+    #ead-maintenance-screen *, #ead-maintenance-screen *::before, #ead-maintenance-screen *::after { box-sizing: border-box; }
+    #ead-maintenance-screen .maintenance-notice { width: min(100%, 650px); margin: auto; padding: clamp(28px, 6vw, 60px); border: 1px solid rgba(162, 222, 200, .17); border-radius: 28px; background: rgba(11, 32, 37, .88); box-shadow: 0 28px 80px rgba(0, 0, 0, .3); }
+    #ead-maintenance-screen .maintenance-symbol { display: grid; place-items: center; width: 70px; height: 70px; margin: 0 auto 24px; border: 1px solid rgba(127, 224, 178, .36); border-radius: 22px; background: rgba(106, 212, 160, .1); color: #a3e9c2; }
+    #ead-maintenance-screen .maintenance-symbol svg { width: 32px; height: 32px; }
+    #ead-maintenance-screen .maintenance-kicker { margin: 0 0 12px; color: #a7e2bd; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+    #ead-maintenance-screen h1 { margin: 0 0 18px; color: #f1faf6; font-size: clamp(27px, 4.8vw, 38px); line-height: 1.48; }
+    #ead-maintenance-screen .maintenance-copy { max-width: 490px; margin: 0 auto; color: #c5d8d4; font-size: clamp(15px, 2vw, 17px); line-height: 1.95; }
+    #ead-maintenance-screen .maintenance-time-box { margin: 28px 0 22px; padding: 17px 16px; border: 1px solid rgba(146, 211, 184, .16); border-radius: 16px; background: rgba(167, 226, 189, .07); }
+    #ead-maintenance-screen .maintenance-time-label { display: block; margin-bottom: 5px; color: #a9c5ba; font-size: 13px; }
+    #ead-maintenance-screen #ead-maintenance-time { color: #e5f7ed; font-size: 16px; font-weight: 700; line-height: 1.7; }
+    #ead-maintenance-screen .maintenance-thanks { margin: 0; color: #a8c4b9; font-size: 14px; line-height: 1.8; }
+    @media (max-height: 600px) { #ead-maintenance-screen { align-items: flex-start; } }
+  `;
   document.head.appendChild(style);
   const root = document.documentElement;
   root.classList.add('ead-maintenance-pending');
   let active = false;
   let screen;
+  let pollTimer;
+  let checking = false;
   function show(until) {
     const render = () => {
       if (!active) return;
@@ -17,25 +33,28 @@
         screen = document.createElement('main');
         screen.id = 'ead-maintenance-screen';
         screen.setAttribute('role', 'status');
-        const card = document.createElement('div');
-        const title = document.createElement('h1');
-        title.textContent = 'ওয়েবসাইট সাময়িকভাবে বন্ধ';
-        const message = document.createElement('p');
-        message.textContent = 'কিছু সময়ের জন্য ওয়েবসাইট বন্ধ রাখা হয়েছে। অনুগ্রহ করে পরে আবার আসুন।';
-        const time = document.createElement('p');
-        time.id = 'ead-maintenance-time';
-        card.append(title, message, time);
-        screen.append(card);
+        // Fixed markup only; the server-provided time is inserted via textContent below.
+        screen.innerHTML = `<div class="maintenance-notice">
+          <div class="maintenance-symbol" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="1.5"/><path d="M16 9v7l5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <p class="maintenance-kicker">একটু অপেক্ষা, আবার দেখা হবে</p>
+          <h1>ওয়েবসাইট সাময়িকভাবে বন্ধ</h1>
+          <p class="maintenance-copy">আমাদের ওয়েবসাইটটি এই মুহূর্তে সাময়িকভাবে বন্ধ রাখা হয়েছে। নির্ধারিত সময়ে আমরা আবার ফিরে আসব। ততক্ষণ আপনার অপেক্ষা ও ধৈর্যের জন্য আন্তরিকভাবে কৃতজ্ঞ।</p>
+          <div class="maintenance-time-box"><span class="maintenance-time-label">সম্ভাব্য চালুর সময়</span><span id="ead-maintenance-time"></span></div>
+          <p class="maintenance-thanks">আমাদের সঙ্গে থাকার জন্য ধন্যবাদ।<br>অনুগ্রহ করে কিছুক্ষণ পর আবার আসুন।</p>
+        </div>`;
         document.body.append(screen);
       }
-      screen.querySelector('#ead-maintenance-time').textContent = 'সম্ভাব্য চালুর সময়: ' + new Intl.DateTimeFormat('bn-BD', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' }).format(new Date(until)) + ' (বাংলাদেশ সময়)';
+      screen.querySelector('#ead-maintenance-time').textContent = new Intl.DateTimeFormat('bn-BD', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Dhaka' }).format(new Date(until)) + ' (বাংলাদেশ সময়)';
     };
     if (document.body) render();
     else document.addEventListener('DOMContentLoaded', render, { once: true });
   }
   async function check() {
+    if (checking) return;
+    checking = true;
+    clearTimeout(pollTimer);
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 3000);
     try {
       const response = await fetch(endpoint, { cache: 'no-store', credentials: 'omit', signal: controller.signal });
       if (!response.ok) throw new Error('status unavailable');
@@ -49,9 +68,11 @@
       // If the status service is unreachable, keep a known active notice; initially fail open.
     } finally {
       clearTimeout(timeout);
+      checking = false;
       root.classList.remove('ead-maintenance-pending');
-      setTimeout(check, 30000);
+      pollTimer = setTimeout(check, POLL_MS);
     }
   }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
   check();
 })();

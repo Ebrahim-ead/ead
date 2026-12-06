@@ -181,26 +181,32 @@
   const maintenanceStatus = document.querySelector("#maintenance-status");
   const maintenanceForm = document.querySelector("#maintenance-form");
   const maintenanceUntil = document.querySelector("#maintenance-until");
+  const maintenanceStart = document.querySelector("#maintenance-start");
   const maintenanceEnable = document.querySelector("#maintenance-enable");
   const maintenanceDisable = document.querySelector("#maintenance-disable");
 
+  let maintenanceScheduleAvailable = false;
   function renderMaintenance(data) {
-    maintenanceStatus.textContent = data.active
-      ? `সাইট সাময়িক বন্ধ। চালুর সময়: ${new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeStyle: "short" }).format(new Date(data.until))} (আপনার স্থানীয় সময়)।`
-      : "সাইট বর্তমানে চালু আছে।";
+    maintenanceScheduleAvailable = data.scheduleAvailable === true;
+    const format = (time) => new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeStyle: "short" }).format(new Date(time));
+    const state = data.active ? `সাইট সাময়িক বন্ধ। চালু হবে: ${format(data.until)}।`
+      : data.scheduled ? `সাইট এখন চালু আছে। বন্ধ হবে: ${format(data.startAt)}; আবার চালু হবে: ${format(data.until)}।`
+        : "সাইট বর্তমানে চালু আছে।";
+    maintenanceStatus.textContent = state + (!maintenanceScheduleAvailable ? " নির্দিষ্ট সময়ে বন্ধ করতে হালনাগাদ Worker ও D1 migration 0008 প্রয়োজন।" : "") + " (আপনার স্থানীয় সময়)";
+    maintenanceStatus.dataset.state = data.active ? "active" : data.scheduled ? "scheduled" : "open";
   }
   let maintenanceRevision = 0;
   async function loadMaintenance() {
     const revision = maintenanceRevision;
     try { const data = await requestJson(API.maintenance); if (revision === maintenanceRevision) renderMaintenance(data); }
-    catch (error) { if (error.name !== "AbortError") maintenanceStatus.textContent = `অবস্থা জানা যায়নি: ${friendlyBackendError(error)}`; }
+    catch (error) { if (error.name !== "AbortError" && revision === maintenanceRevision) maintenanceStatus.textContent = `অবস্থা জানা যায়নি: ${friendlyBackendError(error)}`; }
   }
-  async function saveMaintenance(until) {
+  async function saveMaintenance(until, startAt = null) {
     maintenanceRevision++;
     maintenanceEnable.disabled = true;
     maintenanceDisable.disabled = true;
     try {
-      renderMaintenance(await requestJson(API.maintenance, { method: "POST", body: JSON.stringify({ until }) }));
+      renderMaintenance(await requestJson(API.maintenance, { method: "POST", body: JSON.stringify({ until, startAt }) }));
     } catch (error) {
       if (error.name !== "AbortError") maintenanceStatus.textContent = `পরিবর্তন সংরক্ষিত হয়নি: ${friendlyBackendError(error)}`;
     } finally {
@@ -211,15 +217,27 @@
   maintenanceForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const time = new Date(maintenanceUntil.value);
+    const start = maintenanceStart.value ? new Date(maintenanceStart.value) : null;
     if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) {
-      maintenanceStatus.textContent = "অনুগ্রহ করে ভবিষ্যতের একটি সময় নির্বাচন করুন।";
+      maintenanceStatus.textContent = "আবার চালুর জন্য ভবিষ্যতের একটি সঠিক তারিখ ও সময় নির্বাচন করুন।";
       return;
     }
-    if (window.confirm("নির্বাচিত সময় পর্যন্ত সাইট সাময়িক বন্ধ করতে চান?")) saveMaintenance(time.toISOString());
+    if (start && !maintenanceScheduleAvailable) {
+      maintenanceStatus.textContent = "সময়সূচি সংরক্ষণের আগে হালনাগাদ Worker ও D1 migration 0008 চালু করতে হবে।";
+      return;
+    }
+    if (start && (!Number.isFinite(start.getTime()) || start.getTime() <= Date.now() || start.getTime() >= time.getTime())) {
+      maintenanceStatus.textContent = "বন্ধের সময় ভবিষ্যতে এবং চালুর সময়ের আগে হতে হবে।";
+      return;
+    }
+    const prompt = start ? "নির্বাচিত সময় অনুযায়ী সাইট বন্ধ ও চালু করার সময়সূচি রাখতে চান?" : "এখনই সাইট সাময়িক বন্ধ করতে চান?";
+    if (window.confirm(prompt)) saveMaintenance(time.toISOString(), start ? start.toISOString() : null);
   });
   maintenanceDisable.addEventListener("click", () => {
-    if (window.confirm("সাইট আবার চালু করতে চান?")) saveMaintenance(null);
+    if (window.confirm("সাইট এখনই চালু করে নির্ধারিত বন্ধের সময়সূচি বাতিল করতে চান?")) saveMaintenance(null);
   });
+  document.querySelector("#maintenance-refresh").addEventListener("click", loadMaintenance);
+  document.querySelector("#overview-open-maintenance").addEventListener("click", () => setView("maintenance"));
 
   function friendlyBackendError(error) {
     return typeof error === "string"
@@ -370,6 +388,10 @@
     autosaveTimer = null;
     authSession++;
     adminPassword = "";
+    maintenanceScheduleAvailable = false;
+    maintenanceForm.reset();
+    maintenanceStatus.textContent = "অবস্থা যাচাই হচ্ছে…";
+    delete maintenanceStatus.dataset.state;
     records = [];
     comments = [];
     questions = [];
@@ -1033,7 +1055,7 @@
   }
 
   function setView(view, filter = "all") {
-    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions", "activity"].includes(view) ? view : "editor";
+    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions", "activity", "maintenance"].includes(view) ? view : "editor";
     if (nextView !== activeView && activeView === "editor" && busy) {
       setMessage("সংরক্ষণ চলমান—শেষ না হওয়া পর্যন্ত editor ছেড়ে যাবেন না।", "warning");
       return false;
@@ -1049,6 +1071,7 @@
     document.querySelector("#submissions-view").hidden = activeView !== "submissions";
     document.querySelector("#suggestions-view").hidden = activeView !== "suggestions";
     document.querySelector("#activity-view").hidden = activeView !== "activity";
+    document.querySelector("#maintenance-view").hidden = activeView !== "maintenance";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const selected = button.dataset.view === activeView;
       button.classList.toggle("is-active", selected);
@@ -1080,6 +1103,7 @@
       else loadSuggestions().catch((error) => setSuggestionStatus(friendlyBackendError(error), "error"));
     }
     if (activeView === "activity") loadActivity({ force: true }).catch(() => {});
+    if (activeView === "maintenance" && adminPassword) loadMaintenance();
     if (activeView === "overview") renderOverview();
     scrollToTop();
   }

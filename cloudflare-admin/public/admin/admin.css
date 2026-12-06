@@ -1100,3 +1100,18 @@ body { background-image: radial-gradient(ellipse at 83% 0, rgba(31, 83, 73, .14)
 .maintenance-controls label { flex-basis: 100%; font-weight: 600; }
 .maintenance-controls input { padding: 10px; border: 1px solid #46615c; border-radius: 8px; background: #101f22; color: #e4edf1; color-scheme: dark; }
 .maintenance-note { opacity: .8; font-size: 12px; margin-bottom: 0; }
+
+.maintenance-shortcut { margin: 18px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.maintenance-shortcut h2 { margin: 0; font-size: 17px; }
+.maintenance-shortcut p:last-child { margin: 6px 0 0; line-height: 1.7; }
+.maintenance-view { max-width: 850px; }
+.maintenance-state { padding: 14px 16px; border: 1px solid #31584e; border-radius: 10px; background: #132d29; }
+.maintenance-state[data-state="active"] { border-color: #835452; background: #302021; }
+.maintenance-state[data-state="scheduled"] { border-color: #796849; background: #302b1d; }
+.maintenance-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.maintenance-field { display: grid; gap: 8px; }
+.maintenance-field label span, .maintenance-field small, .maintenance-timezone { opacity: .8; font-size: 13px; line-height: 1.7; }
+.maintenance-field input { width: 100%; min-width: 0; }
+.maintenance-timezone, .maintenance-actions { grid-column: 1 / -1; margin: 0; }
+.maintenance-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 600px) { .maintenance-shortcut { align-items: flex-start; flex-direction: column; } .maintenance-controls { grid-template-columns: 1fr; } }
