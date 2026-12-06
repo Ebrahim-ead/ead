@@ -2,6 +2,7 @@
   const API_ORIGIN = (document.documentElement.dataset.apiOrigin || "").replace(/\/+$/, "");
   const API = {
     auth: `${API_ORIGIN}/api/auth`,
+    maintenance: `${API_ORIGIN}/api/content/maintenance`,
     records: `${API_ORIGIN}/api/content/records`,
     deleteContent: `${API_ORIGIN}/api/content/delete`,
     submit: `${API_ORIGIN}/api/content/submit`,
@@ -177,6 +178,49 @@
     return data;
   }
 
+  const maintenanceStatus = document.querySelector("#maintenance-status");
+  const maintenanceForm = document.querySelector("#maintenance-form");
+  const maintenanceUntil = document.querySelector("#maintenance-until");
+  const maintenanceEnable = document.querySelector("#maintenance-enable");
+  const maintenanceDisable = document.querySelector("#maintenance-disable");
+
+  function renderMaintenance(data) {
+    maintenanceStatus.textContent = data.active
+      ? `সাইট সাময়িক বন্ধ। চালুর সময়: ${new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeStyle: "short" }).format(new Date(data.until))} (আপনার স্থানীয় সময়)।`
+      : "সাইট বর্তমানে চালু আছে।";
+  }
+  let maintenanceRevision = 0;
+  async function loadMaintenance() {
+    const revision = maintenanceRevision;
+    try { const data = await requestJson(API.maintenance); if (revision === maintenanceRevision) renderMaintenance(data); }
+    catch (error) { if (error.name !== "AbortError") maintenanceStatus.textContent = `অবস্থা জানা যায়নি: ${friendlyBackendError(error)}`; }
+  }
+  async function saveMaintenance(until) {
+    maintenanceRevision++;
+    maintenanceEnable.disabled = true;
+    maintenanceDisable.disabled = true;
+    try {
+      renderMaintenance(await requestJson(API.maintenance, { method: "POST", body: JSON.stringify({ until }) }));
+    } catch (error) {
+      if (error.name !== "AbortError") maintenanceStatus.textContent = `পরিবর্তন সংরক্ষিত হয়নি: ${friendlyBackendError(error)}`;
+    } finally {
+      maintenanceEnable.disabled = false;
+      maintenanceDisable.disabled = false;
+    }
+  }
+  maintenanceForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const time = new Date(maintenanceUntil.value);
+    if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) {
+      maintenanceStatus.textContent = "অনুগ্রহ করে ভবিষ্যতের একটি সময় নির্বাচন করুন।";
+      return;
+    }
+    if (window.confirm("নির্বাচিত সময় পর্যন্ত সাইট সাময়িক বন্ধ করতে চান?")) saveMaintenance(time.toISOString());
+  });
+  maintenanceDisable.addEventListener("click", () => {
+    if (window.confirm("সাইট আবার চালু করতে চান?")) saveMaintenance(null);
+  });
+
   function friendlyBackendError(error) {
     return typeof error === "string"
       ? error
@@ -273,7 +317,9 @@
       setLoginStatus("");
       setView("overview");
       try {
-        await loadRecords();
+        const recordsRequest = loadRecords();
+        loadMaintenance();
+        await recordsRequest;
       } catch (error) {
         if (session !== authSession) return;
         showAccessError(error);
