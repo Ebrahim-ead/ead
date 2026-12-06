@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
-  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=16">
+  <link rel="stylesheet" href="cloudflare-admin/public/admin/admin.css?v=17">
   <link rel="stylesheet" href="cloudflare-admin/public/admin/login.css?v=3">
-  <script src="cloudflare-admin/public/admin/admin.js?v=19" defer></script>
+  <script src="cloudflare-admin/public/admin/admin.js?v=20" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -198,15 +198,36 @@
         <section class="view-panel maintenance-view" id="maintenance-view" aria-labelledby="maintenance-title" hidden>
           <div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-dot"></span> ওয়েবসাইট নিয়ন্ত্রণ</p><h1 id="maintenance-title">সাইট <span>বন্ধকরণ</span></h1><p class="page-lede">এখনই বন্ধ করুন অথবা তারিখ ও সময় ঠিক করে রাখুন।</p></div></div>
           <section class="dashboard-panel maintenance-card" aria-labelledby="maintenance-settings-title">
-            <div class="dashboard-panel-heading"><div><p class="eyebrow">বন্ধের সময়সূচি</p><h2 id="maintenance-settings-title">কখন বন্ধ ও চালু হবে?</h2></div><button class="button button-outline button-small" id="maintenance-refresh" type="button">অবস্থা দেখুন</button></div>
-            <p id="maintenance-status" class="maintenance-state" role="status" aria-live="polite">অবস্থা যাচাই হচ্ছে…</p>
-            <form id="maintenance-form" class="maintenance-controls">
-              <div class="maintenance-field"><label for="maintenance-start">বন্ধের তারিখ ও সময় <span>(ঐচ্ছিক)</span></label><input id="maintenance-start" type="datetime-local"><small>খালি রাখলে নিশ্চিত করার পর এখনই বন্ধ হবে।</small></div>
-              <div class="maintenance-field"><label for="maintenance-until">আবার চালুর তারিখ ও সময়</label><input id="maintenance-until" type="datetime-local" required><small>নির্বাচিত সময়ে সাইট স্বয়ংক্রিয়ভাবে খুলবে।</small></div>
-              <p class="maintenance-timezone">সময় আপনার ডিভাইসের স্থানীয় সময় অনুযায়ী ধরা হবে। চালুর সময় অবশ্যই বন্ধের সময়ের পরে হতে হবে।</p>
-              <div class="maintenance-actions"><button class="button button-danger" id="maintenance-enable" type="submit">বন্ধের সময়সূচি সংরক্ষণ করুন</button><button class="button button-outline" id="maintenance-disable" type="button">সাইট এখনই চালু করুন</button></div>
-            </form>
-            <p class="maintenance-note">চালু করলে নির্ধারিত বন্ধের সময়সূচিও বাতিল হবে। খোলা পৃষ্ঠায় পরিবর্তন দেখতে সাধারণত কয়েক সেকেন্ড লাগতে পারে। এটি ব্রাউজারে বার্তা দেখায়; অফলাইন ক্যাশ, JavaScript বন্ধ বা সরাসরি ফাইলে প্রবেশ সম্পূর্ণ আটকায় না।</p>
+            <div class="maintenance-card-header"><h2 id="maintenance-settings-title">সাইট বন্ধকরণ</h2><div class="maintenance-header-actions"><span id="maintenance-badge">যাচাই হচ্ছে</span><button class="maintenance-refresh" id="maintenance-refresh" type="button">অবস্থা দেখুন</button></div></div>
+            <div class="maintenance-card-body">
+              <p class="maintenance-intro">বন্ধ থাকলে দর্শকরা সাইটে ঢুকলে একটি সাময়িক বন্ধের বার্তা দেখবেন। নির্ধারিত সময় পার হলে সাইট আবার খুলে যাবে; এই প্যানেল কখনো বন্ধ হবে না।</p>
+              <form id="maintenance-form" class="maintenance-controls">
+                <div class="maintenance-step"><span class="maintenance-step-number">১</span><h3>এখনই বন্ধ করুন — কতক্ষণ?</h3></div>
+                <div class="maintenance-chips" id="maintenance-duration-options" aria-label="এখন বন্ধ রাখার সময়">
+                  <button type="button" class="maintenance-chip is-selected" data-maintenance-duration="30" aria-pressed="true">৩০ মিনিট</button>
+                  <button type="button" class="maintenance-chip" data-maintenance-duration="120" aria-pressed="false">২ ঘণ্টা</button>
+                  <button type="button" class="maintenance-chip" data-maintenance-duration="1440" aria-pressed="false">১ দিন</button>
+                  <button type="button" class="maintenance-chip" data-maintenance-duration="4320" aria-pressed="false">৩ দিন</button>
+                </div>
+                <p class="maintenance-explanation">নির্বাচিত সময় সাইট বন্ধ করার মুহূর্ত থেকে গণনা হবে।</p>
+                <div class="maintenance-step"><span class="maintenance-step-number">২</span><h3>অথবা নির্দিষ্ট সময় ঠিক করুন</h3></div>
+                <p class="maintenance-explanation">বন্ধের সময় খালি রাখলে এখনই বন্ধ হবে। শুরুর ও চালুর সময় দিলে সেই অনুযায়ী বন্ধ ও চালু হবে।</p>
+                <div class="maintenance-date-grid">
+                  <div class="maintenance-field"><label for="maintenance-start">বন্ধ শুরু <span>(ঐচ্ছিক)</span></label><input id="maintenance-start" type="datetime-local"></div>
+                  <div class="maintenance-field"><label for="maintenance-until">আবার খুলবে</label><input id="maintenance-until" type="datetime-local" required></div>
+                </div>
+                <div class="maintenance-chips maintenance-end-chips" aria-label="চালুর সময় দ্রুত নির্বাচন">
+                  <button type="button" class="maintenance-chip" data-maintenance-end="60">১ ঘণ্টা পরে খুলবে</button>
+                  <button type="button" class="maintenance-chip" data-maintenance-end="360">৬ ঘণ্টা পরে</button>
+                  <button type="button" class="maintenance-chip" data-maintenance-end="tomorrow">কাল একই সময়</button>
+                </div>
+                <p class="maintenance-timezone">সময় আপনার ডিভাইসের স্থানীয় সময় অনুযায়ী ধরা হবে।</p>
+                <div class="maintenance-field maintenance-reason-field"><label for="maintenance-reason">কারণ <span>(ঐচ্ছিক — পাঠকের পর্দায় দেখা যাবে)</span></label><input id="maintenance-reason" type="text" maxlength="200" placeholder="যেমন: রক্ষণাবেক্ষণ" aria-describedby="maintenance-reason-hint"><small id="maintenance-reason-hint">কারণ লিখলে সেটি দর্শকদের বন্ধের পাতায় দেখাবে।</small></div>
+                <div class="maintenance-actions"><button class="maintenance-primary" id="maintenance-enable" type="submit">সাইট বন্ধ করুন</button><button class="maintenance-secondary" id="maintenance-disable" type="button">সাইট চালু করুন</button></div>
+              </form>
+              <p id="maintenance-status" class="maintenance-state" role="status" aria-live="polite">অবস্থা যাচাই হচ্ছে…</p>
+              <p class="maintenance-note">চালু করলে নির্ধারিত বন্ধের সময়সূচিও বাতিল হবে। ইন্টারনেট বা background tab-এর কারণে পরিবর্তন দেখাতে কিছুটা দেরি হতে পারে। JavaScript বন্ধ, অফলাইন ক্যাশ বা সরাসরি ফাইলের ক্ষেত্রে এটি সম্পূর্ণ ব্লক নয়।</p>
+            </div>
           </section>
           <section class="dashboard-panel maintenance-history" aria-labelledby="maintenance-history-title">
             <div class="dashboard-panel-heading"><div><p class="eyebrow">ডেটাবেসের রেকর্ড</p><h2 id="maintenance-history-title">বন্ধ ও চালুর ইতিহাস</h2></div><button class="button button-outline button-small" id="maintenance-history-refresh" type="button">ইতিহাস হালনাগাদ</button></div>

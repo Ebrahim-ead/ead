@@ -47,6 +47,9 @@ const priorVersion = {
 let libraryRecords = [record, draftRecord];
 let maintenanceUntil = null;
 let maintenanceStart = null;
+let maintenanceReasonValue = '';
+let reasonAvailable = true;
+const maintenanceSignals = [];
 let scheduleAvailable = true;
 let confirmChoice = false;
 const confirmPrompts = [];
@@ -93,6 +96,7 @@ if (window.HTMLDialogElement) {
 }
 window.matchMedia = () => ({ matches: true });
 window.scrollTo = () => {};
+window.BroadcastChannel = class { constructor(name) { this.name = name; } postMessage(message) { maintenanceSignals.push({ name: this.name, message }); } close() {} };
 window.confirm = (message) => { confirmPrompts.push(message); return confirmChoice; };
 window.fetch = async (url, options = {}) => {
   const fullUrl = new URL(url, window.location.href);
@@ -108,8 +112,8 @@ window.fetch = async (url, options = {}) => {
   } else if (fullUrl.pathname === '/api/content/maintenance-history') {
     result = { events: [] };
   } else if (fullUrl.pathname === '/api/content/maintenance') {
-    if (options.method === 'POST') { const data = JSON.parse(options.body); maintenanceUntil = data.until; maintenanceStart = data.startAt; }
-    result = { active: !!maintenanceUntil && !maintenanceStart, scheduled: !!maintenanceStart, startAt: maintenanceStart, until: maintenanceUntil, scheduleAvailable, historyAvailable: true };
+    if (options.method === 'POST') { const data = JSON.parse(options.body); maintenanceUntil = data.until; maintenanceStart = data.startAt; maintenanceReasonValue = data.reason || ''; }
+    result = { active: !!maintenanceUntil && !maintenanceStart, scheduled: !!maintenanceStart, startAt: maintenanceStart, until: maintenanceUntil, scheduleAvailable, reasonAvailable, reason: maintenanceReasonValue, historyAvailable: true };
   } else if (fullUrl.pathname === '/api/content/records') {
     result = { records: libraryRecords.map((item) => ({ ...item, article: { ...item } })) };
   } else if (fullUrl.pathname === '/api/content/health') {
@@ -316,6 +320,35 @@ await new Promise(resolve => setTimeout(resolve, 0));
 window.document.querySelector('#maintenance-start').value = localTime;
 window.document.querySelector('#maintenance-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 assert.match(window.document.querySelector('#maintenance-status').textContent, /চালুর সময়ের আগে/);
+const durationButton = window.document.querySelector('[data-maintenance-duration="120"]');
+durationButton.click();
+assert.equal(durationButton.getAttribute('aria-pressed'), 'true', 'Duration selection is accessible');
+assert.equal(window.document.querySelector('#maintenance-start').value, '', 'Immediate duration clears any scheduled start');
+window.document.querySelector('#maintenance-reason').value = 'রক্ষণাবেক্ষণ';
+const clickedAt = Date.now();
+window.document.querySelector('#maintenance-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.ok(Math.abs(Date.parse(maintenanceUntil) - clickedAt - 120 * 60000) < 3000, 'Duration starts at the click, not when the page opened');
+assert.equal(maintenanceReasonValue, 'রক্ষণাবেক্ষণ');
+assert.ok(maintenanceSignals.some(item => item.name === 'ead-maintenance-updates' && item.message === 'changed'), 'Same-origin tabs are notified immediately');
+window.document.querySelector('#maintenance-disable').click();
+await new Promise(resolve => setTimeout(resolve, 0));
+assert.equal(maintenanceReasonValue, '');
+const futureStart = window.document.querySelector('#maintenance-start');
+futureStart.value = startLocal;
+futureStart.dispatchEvent(new window.Event('input', { bubbles: true }));
+window.document.querySelector('[data-maintenance-end="60"]').click();
+assert.equal(Date.parse(window.document.querySelector('#maintenance-until').value) - Date.parse(startLocal), 3600000, 'End shortcut is relative to a scheduled start');
+reasonAvailable = false;
+window.document.querySelector('#maintenance-refresh').click();
+await new Promise(resolve => setTimeout(resolve, 0));
+window.document.querySelector('#maintenance-reason').value = 'পরীক্ষা';
+const beforeReasonWrites = calls.filter(call => call.url.endsWith('/api/content/maintenance') && call.options.method === 'POST').length;
+window.document.querySelector('#maintenance-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+assert.match(window.document.querySelector('#maintenance-status').textContent, /migration 0010/);
+assert.equal(calls.filter(call => call.url.endsWith('/api/content/maintenance') && call.options.method === 'POST').length, beforeReasonWrites, 'Cannot silently discard the public reason on an older Worker');
+window.document.querySelector('#maintenance-reason').value = '';
+reasonAvailable = true;
 window.document.querySelector('[data-view="overview"]').click();
 confirmChoice = false;
 assert.equal(window.document.querySelector('#overview-view').hidden, false, 'After login the admin opens on its dashboard');
@@ -806,9 +839,9 @@ assert.equal(window.document.querySelector('#review-queue-status').textContent, 
 
 const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.html', import.meta.url), 'utf8');
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
-assert.match(workerHtml, /admin\.css\?v=16/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
+assert.match(workerHtml, /admin\.css\?v=17/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
 assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
-assert.match(workerHtml, /admin\.js\?v=19/, 'Worker-hosted Admin busts the changed activity-log script cache');
+assert.match(workerHtml, /admin\.js\?v=20/, 'Worker-hosted Admin busts the changed activity-log script cache');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /data-view="activity"/, 'Worker-hosted Admin includes the activity-log navigation');
 assert.match(workerHtml, /id="activity-view"/, 'Worker-hosted Admin includes the protected activity-log panel');
@@ -1027,7 +1060,7 @@ for (const weight of ['400', '600', '700', '800']) {
   assert.ok(adminCss.includes(`fonts/noto-sans-bengali-${weight}.woff2`), `Admin styles register the local Bengali ${weight} font`);
   assert.ok(readFileSync(new URL(fontFile, import.meta.url)).byteLength > 10_000, `The Bengali ${weight} font asset is present`);
 }
-assert.match(html, /admin\.css\?v=16/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
+assert.match(html, /admin\.css\?v=17/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
 assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
-assert.match(html, /admin\.js\?v=19/, 'Activity-log interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.js\?v=20/, 'Activity-log interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

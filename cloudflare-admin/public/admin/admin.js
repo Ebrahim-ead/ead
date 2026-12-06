@@ -183,14 +183,24 @@
   const maintenanceForm = document.querySelector("#maintenance-form");
   const maintenanceUntil = document.querySelector("#maintenance-until");
   const maintenanceStart = document.querySelector("#maintenance-start");
+  const maintenanceReason = document.querySelector("#maintenance-reason");
+  const maintenanceReasonHint = document.querySelector("#maintenance-reason-hint");
+  const maintenanceBadge = document.querySelector("#maintenance-badge");
   const maintenanceEnable = document.querySelector("#maintenance-enable");
   const maintenanceDisable = document.querySelector("#maintenance-disable");
 
   let maintenanceScheduleAvailable = false;
   let maintenanceHistoryAvailable = false;
+  let maintenanceReasonAvailable = false;
+  let maintenanceDuration = 30;
+  let maintenanceDurationDisplay = "";
   function renderMaintenance(data) {
     maintenanceScheduleAvailable = data.scheduleAvailable === true;
     maintenanceHistoryAvailable = data.historyAvailable === true;
+    maintenanceReasonAvailable = data.reasonAvailable === true;
+    maintenanceReasonHint.textContent = maintenanceReasonAvailable ? "কারণ লিখলে সেটি দর্শকদের বন্ধের পাতায় দেখাবে।" : "কারণ চালু করতে Worker হালনাগাদ ও D1 migration 0010 প্রয়োজন।";
+    maintenanceBadge.textContent = data.active ? "সাইট এখন বন্ধ" : data.scheduled ? "বন্ধের সময় নির্ধারিত" : "সাইট এখন চালু";
+    maintenanceBadge.dataset.state = data.active ? "active" : data.scheduled ? "scheduled" : "open";
     const format = (time) => new Intl.DateTimeFormat("bn-BD", { dateStyle: "long", timeStyle: "short" }).format(new Date(time));
     const state = data.active ? `সাইট সাময়িক বন্ধ। চালু হবে: ${format(data.until)}।`
       : data.scheduled ? `সাইট এখন চালু আছে। বন্ধ হবে: ${format(data.startAt)}; আবার চালু হবে: ${format(data.until)}।`
@@ -202,17 +212,38 @@
   async function loadMaintenance() {
     const revision = maintenanceRevision;
     try { const data = await requestJson(API.maintenance); if (revision === maintenanceRevision) renderMaintenance(data); }
-    catch (error) { if (error.name !== "AbortError" && revision === maintenanceRevision) maintenanceStatus.textContent = `অবস্থা জানা যায়নি: ${friendlyBackendError(error)}`; }
+    catch (error) {
+      if (error.name !== "AbortError" && revision === maintenanceRevision) {
+        maintenanceStatus.textContent = `অবস্থা জানা যায়নি: ${friendlyBackendError(error)}`;
+        maintenanceBadge.textContent = "অবস্থা অজানা";
+        delete maintenanceBadge.dataset.state;
+      }
+    }
   }
-  async function saveMaintenance(until, startAt = null) {
+  function notifyMaintenanceChanged() {
+    try {
+      if (typeof window.BroadcastChannel === "function") {
+        const channel = new window.BroadcastChannel("ead-maintenance-updates");
+        channel.postMessage("changed");
+        channel.close();
+      }
+    } catch (_) { /* Polling remains the cross-device fallback. */ }
+  }
+  async function saveMaintenance(until, startAt = null, reason = "") {
     maintenanceRevision++;
     maintenanceEnable.disabled = true;
     maintenanceDisable.disabled = true;
     try {
-      renderMaintenance(await requestJson(API.maintenance, { method: "POST", body: JSON.stringify({ until, startAt }) }));
+      renderMaintenance(await requestJson(API.maintenance, { method: "POST", body: JSON.stringify({ until, startAt, reason }) }));
+      notifyMaintenanceChanged();
+      if (until === null) maintenanceReason.value = "";
       loadMaintenanceHistory();
     } catch (error) {
-      if (error.name !== "AbortError") maintenanceStatus.textContent = `পরিবর্তন সংরক্ষিত হয়নি: ${friendlyBackendError(error)}`;
+      if (error.name !== "AbortError") {
+        maintenanceStatus.textContent = `পরিবর্তন নিশ্চিত করা যায়নি। অবস্থা পরীক্ষা করুন: ${friendlyBackendError(error)}`;
+        maintenanceBadge.textContent = "অবস্থা অজানা";
+        delete maintenanceBadge.dataset.state;
+      }
     } finally {
       maintenanceEnable.disabled = false;
       maintenanceDisable.disabled = false;
@@ -220,8 +251,9 @@
   }
   maintenanceForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    const time = new Date(maintenanceUntil.value);
     const start = maintenanceStart.value ? new Date(maintenanceStart.value) : null;
+    const time = maintenanceDuration && !start && maintenanceUntil.value === maintenanceDurationDisplay
+      ? new Date(Date.now() + maintenanceDuration * 60000) : new Date(maintenanceUntil.value);
     if (!Number.isFinite(time.getTime()) || time.getTime() <= Date.now()) {
       maintenanceStatus.textContent = "আবার চালুর জন্য ভবিষ্যতের একটি সঠিক তারিখ ও সময় নির্বাচন করুন।";
       return;
@@ -238,11 +270,15 @@
       maintenanceStatus.textContent = "বন্ধের সময় ভবিষ্যতে এবং চালুর সময়ের আগে হতে হবে।";
       return;
     }
-    const prompt = start ? "নির্বাচিত সময় অনুযায়ী সাইট বন্ধ ও চালু করার সময়সূচি রাখতে চান?" : "এখনই সাইট সাময়িক বন্ধ করতে চান?";
-    if (window.confirm(prompt)) saveMaintenance(time.toISOString(), start ? start.toISOString() : null);
+    const reason = maintenanceReason.value.trim();
+    if (reason && !maintenanceReasonAvailable) {
+      maintenanceStatus.textContent = "কারণ ও তার ইতিহাসের জন্য D1 migration 0010 প্রয়োজন; খালি রাখলে এখনই বন্ধ করা যাবে।";
+      return;
+    }
+    saveMaintenance(time.toISOString(), start ? start.toISOString() : null, reason);
   });
   maintenanceDisable.addEventListener("click", () => {
-    if (window.confirm("সাইট এখনই চালু করে নির্ধারিত বন্ধের সময়সূচি বাতিল করতে চান?")) saveMaintenance(null);
+    saveMaintenance(null);
   });
   async function loadMaintenanceHistory() {
     const status = document.querySelector("#maintenance-history-status");
@@ -259,6 +295,11 @@
         const recorded = document.createElement("p");
         recorded.textContent = `পরিবর্তনের সময়: ${format(event.recordedAt)}`;
         card.append(title, recorded);
+        if (event.reason) {
+          const reason = document.createElement("p");
+          reason.textContent = `কারণ: ${event.reason}`;
+          card.append(reason);
+        }
         if (event.period) {
           const period = document.createElement("p");
           period.textContent = event.period.state === "cancelled"
@@ -276,6 +317,33 @@
       status.textContent = `ইতিহাস পাওয়া যায়নি: ${friendlyBackendError(error)}`;
     }
   }
+  function localDateTime(date) {
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  function setDuration(minutes) {
+    maintenanceDuration = minutes;
+    document.querySelectorAll("[data-maintenance-duration]").forEach((button) => {
+      const selected = Number(button.dataset.maintenanceDuration) === minutes;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+    if (minutes) {
+      maintenanceStart.value = "";
+      maintenanceDurationDisplay = localDateTime(new Date(Date.now() + minutes * 60000));
+      maintenanceUntil.value = maintenanceDurationDisplay;
+    } else maintenanceDurationDisplay = "";
+  }
+  document.querySelectorAll("[data-maintenance-duration]").forEach((button) => button.addEventListener("click", () => setDuration(Number(button.dataset.maintenanceDuration))));
+  [maintenanceStart, maintenanceUntil].forEach((input) => input.addEventListener("input", () => setDuration(null)));
+  document.querySelectorAll("[data-maintenance-end]").forEach((button) => button.addEventListener("click", () => {
+    const start = maintenanceStart.value ? new Date(maintenanceStart.value) : new Date();
+    if (!Number.isFinite(start.getTime())) { maintenanceStatus.textContent = "বন্ধের সঠিক সময় নির্বাচন করুন।"; return; }
+    const end = new Date(start);
+    if (button.dataset.maintenanceEnd === "tomorrow") end.setDate(end.getDate() + 1);
+    else end.setTime(end.getTime() + Number(button.dataset.maintenanceEnd) * 60000);
+    setDuration(null);
+    maintenanceUntil.value = localDateTime(end);
+  }));
   document.querySelector("#maintenance-history-refresh").addEventListener("click", loadMaintenanceHistory);
   document.querySelector("#maintenance-refresh").addEventListener("click", loadMaintenance);
   document.querySelector("#overview-open-maintenance").addEventListener("click", () => setView("maintenance"));
@@ -431,7 +499,9 @@
     adminPassword = "";
     maintenanceScheduleAvailable = false;
     maintenanceHistoryAvailable = false;
+    maintenanceReasonAvailable = false;
     maintenanceForm.reset();
+    setDuration(30);
     maintenanceStatus.textContent = "অবস্থা যাচাই হচ্ছে…";
     delete maintenanceStatus.dataset.state;
     document.querySelector("#maintenance-history-list").replaceChildren();
@@ -1147,7 +1217,7 @@
       else loadSuggestions().catch((error) => setSuggestionStatus(friendlyBackendError(error), "error"));
     }
     if (activeView === "activity") loadActivity({ force: true }).catch(() => {});
-    if (activeView === "maintenance" && adminPassword) { loadMaintenance(); loadMaintenanceHistory(); }
+    if (activeView === "maintenance" && adminPassword) { if (!maintenanceUntil.value) setDuration(30); loadMaintenance(); loadMaintenanceHistory(); }
     if (activeView === "overview") renderOverview();
     scrollToTop();
   }
