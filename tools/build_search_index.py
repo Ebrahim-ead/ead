@@ -119,6 +119,13 @@ def build_pages() -> list[dict]:
             "d": (desc or body)[:140],
             "k": norm(body[:480]),
         }
+        # The kind and visible category support search filters and related reading.
+        kicker = re.search(r'<span\s+class="article-kicker"[^>]*>(.*?)</span>', raw, re.I | re.S)
+        if kicker and re.search(r'class="[^"]*\barticle-body\b', raw):
+            row["c"] = "article"
+            row["cat"] = clean_html(kicker.group(1)).replace("প্রবন্ধ", "", 1).strip(" ·")
+        elif path.name == "books.html" or path.name.startswith("book-"):
+            row["c"] = "book"
         pm = PUB_AT_RE.search(raw)
         if pm and pm.group(1).strip():
             row["p"] = pm.group(1).strip()

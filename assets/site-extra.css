@@ -259,3 +259,67 @@ html[data-theme="light"] .theme-toggle-icon::before { border:0; width:13px; heig
 .article-body .rd-inline-toc a:hover { color:var(--gold2); }
 @media (min-width:1000px) { #article-collection-list { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (min-width:620px) and (max-width:999px) { #article-collection-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Search scope, article topics and reading assistance. */
+.ss-filter { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:10px 16px; border-bottom:1px solid var(--line); color:var(--muted); font-size:13px; }
+.ss-filter select, .article-filters select { min-height:44px; padding:7px 34px 7px 12px; border:1px solid var(--line2); border-radius:10px; background:var(--bg2); color:var(--text); font:inherit; }
+.article-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-top:20px; }
+.article-filters label { color:var(--text); font-weight:700; font-size:14px; }
+.article-filter-status { color:var(--muted); font-size:13px; }
+.article-list-grid .article-card[hidden] { display:none!important; }
+.reading-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 14px; margin-bottom:20px; border:1px solid var(--line); border-radius:14px; background:var(--card); font-size:14px; }
+.reading-controls > span:first-child { font-weight:700; margin-right:auto; }
+.reading-controls button { min-width:44px; min-height:44px; padding:6px 12px; border:1px solid var(--line2); border-radius:10px; background:var(--bg2); color:var(--text); font:inherit; cursor:pointer; }
+.reading-controls button:disabled { opacity:.45; cursor:default; }
+.reading-size-status { color:var(--muted); font-size:13px; min-width:45px; text-align:center; }
+.article-body { font-size:calc(18px * var(--read-scale, 1)); }
+.continue-reading { display:flex; align-items:center; gap:12px; margin:20px 0; padding:15px 18px; border:1px solid rgba(245,184,28,.35); border-radius:16px; background:var(--card); }
+.continue-reading[hidden] { display:none; }
+.continue-reading-link { display:flex; flex:1; min-width:0; flex-direction:column; gap:2px; }
+.continue-reading-link > span { color:var(--gold2); font-size:12px; font-weight:700; }
+.continue-reading-link strong { color:var(--text); overflow-wrap:anywhere; }
+.continue-reading-link small { color:var(--muted); }
+.continue-reading-clear { min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; color:var(--muted); background:transparent; font:inherit; font-size:13px; cursor:pointer; }
+.related-reading { max-width:760px; margin:44px auto 0; padding-top:28px; border-top:1px solid var(--line); }
+.related-reading h2 { color:var(--text); font-size:22px; margin-bottom:14px; }
+.related-reading ul { list-style:none; display:grid; gap:10px; padding:0; margin:0; }
+.related-reading a { display:flex; flex-direction:column; gap:4px; padding:15px 18px; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+.related-reading a:hover { border-color:var(--gold); }
+.related-reading a span { color:var(--gold2); font-size:12px; }
+.related-reading a strong { color:var(--text); font-size:15px; line-height:1.6; }
+.reading-controls button:focus-visible, .article-filters select:focus-visible, .ss-filter select:focus-visible, .continue-reading a:focus-visible, .continue-reading button:focus-visible, .related-reading a:focus-visible { outline:2px solid var(--gold2); outline-offset:3px; }
+html[data-theme="light"] .ss-filter select, html[data-theme="light"] .article-filters select, html[data-theme="light"] .reading-controls button { background:#fff; color:#162b37; }
+html[data-theme="light"] .continue-reading-link > span, html[data-theme="light"] .related-reading a span { color:#765000; }
+@media (max-width:760px) { .article-body { font-size:calc(17px * var(--read-scale, 1)); } .article-filters select { flex:1; } .related-reading { margin-top:32px; } }
+@media print { .reading-controls, .related-reading, .continue-reading { display:none!important; } }
+
+/* Editorial hierarchy and compact mobile section shortcuts. */
+.aura { opacity:.5; }
+.quick-nav { display:none; }
+@media (min-width:761px) { .home-article-grid { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } }
+.home-article-grid .article-card:first-child { border-color:rgba(245,184,28,.38); }
+.home-article-grid .article-card:first-child .article-card-link { padding:28px; }
+.home-article-grid .article-card:first-child h3 { font-size:clamp(21px,2.3vw,28px); }
+footer .footer-heading { color:var(--text); }
+footer ul { line-height:1.85; }
+@media (max-width:760px) {
+  .quick-nav { display:flex; gap:8px; padding:8px 14px; overflow-x:auto; overscroll-behavior-x:contain; background:var(--bg2); border-bottom:1px solid var(--line); scrollbar-width:none; }
+  .quick-nav::-webkit-scrollbar { display:none; }
+  .quick-nav a { flex:1 0 auto; min-height:44px; display:grid; place-items:center; padding:6px 13px; border:1px solid var(--line); border-radius:10px; color:var(--text); font-size:13px; font-weight:600; white-space:nowrap; }
+  .quick-nav a[aria-current="page"] { border-color:rgba(245,184,28,.5); background:rgba(245,184,28,.1); color:var(--gold2); }
+  .quick-nav a:focus-visible { outline:2px solid var(--gold2); outline-offset:-3px; }
+  html[data-theme="light"] .quick-nav a[aria-current="page"] { color:#765000; }
+  .hero-photo { width:min(52vw,230px); }
+  .hero { padding-top:36px; padding-bottom:44px; }
+  .hero .scrollhint { margin-top:20px; }
+  .home-article-grid .article-card:first-child .article-card-link { padding:22px; }
+}
+#article-collection-list .article-card-kicker::before { content:''; width:7px; height:7px; border-radius:50%; background:#b0bfd1; flex:none; }
+#article-collection-list .article-card[data-topic="history"] .article-card-kicker::before { background:#dcae73; }
+#article-collection-list .article-card[data-topic="philosophy"] .article-card-kicker::before { background:#c3a2e8; }
+#article-collection-list .article-card[data-topic="science"] .article-card-kicker::before { background:#70c7db; }
+#article-collection-list .article-card[data-topic="religion"] .article-card-kicker::before { background:#8bcba6; }
+@media (max-width:420px) { .reading-controls > span:first-child { flex-basis:100%; } }
+.home-discover-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:11px; color:var(--gold2); background:rgba(245,184,28,.1); }
+.home-discover-icon svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+html[data-theme="light"] .home-discover-icon { color:#765000; background:rgba(155,101,0,.09); }

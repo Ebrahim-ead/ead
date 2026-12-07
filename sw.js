@@ -49,7 +49,7 @@
 /* শেল ও পাতা আলাদা সংস্করণ নম্বর পায় — শুধু শেল-তালিকা বদলালে
    ব্যবহারকারীর জমানো ডেটা (১৪২ MB পর্যন্ত) মুছে যাওয়া উচিত নয়।
    ডেটা বদলালেই (গঠন বা বিষয়বস্তু) DATA_VERSION বাড়াবেন। */
-var SHELL_VERSION = 'v48';
+var SHELL_VERSION = 'v49';
 var DATA_VERSION = 'v13';
 
 var SHELL_CACHE = 'ead-shell-' + SHELL_VERSION;
@@ -115,6 +115,7 @@ var PREFETCH = [
   '/ead/assets/fonts/noto-sans-bengali-800.woff2',
   '/ead/assets/search-index.js',
   '/ead/assets/reader-tools.js',
+  '/ead/assets/reading-assist.js',
   '/ead/assets/grantho/grantho-common.js',
   '/ead/assets/inventions-nav.js',
   '/ead/assets/book-pdf.js',

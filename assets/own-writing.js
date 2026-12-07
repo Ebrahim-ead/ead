@@ -360,6 +360,7 @@
     articleRoot.replaceChildren(hero, contentSection, endSection);
     articleRoot.dataset.contentKind = article.kind;
     articleRoot.hidden = false;
+    if (article.kind === 'article') window.dispatchEvent(new window.Event('ead:reader-ready'));
   }
 
   function insertAdminArticles(records) {
