@@ -210,24 +210,5 @@
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 
-  /* Direct mobile shortcuts, kept in normal flow so they do not cover readers. */
-  function mobileShortcuts() {
-    var header = document.querySelector('header.top');
-    if (!header || document.querySelector('.quick-nav')) return;
-    var src = document.querySelector('script[src*="site-shell.js"]');
-    var base = src ? new URL('../', src.src) : new URL('./', location.href);
-    var nav = document.createElement('nav');
-    nav.className = 'quick-nav';
-    nav.setAttribute('aria-label', 'দ্রুত বিভাগ');
-    [['index.html', 'হোম'], ['atheism.html', 'প্রবন্ধ'], ['grantho.html', 'ধর্মগ্রন্থ'], ['books.html', 'বই']].forEach(function (item) {
-      var a = document.createElement('a');
-      a.href = new URL(item[0], base).href;
-      a.textContent = item[1];
-      if (location.pathname === new URL(a.href).pathname) a.setAttribute('aria-current', 'page');
-      nav.appendChild(a);
-    });
-    header.parentNode.insertBefore(nav, header.nextSibling);
-  }
-
-  document.addEventListener("DOMContentLoaded", function () { shell(); revealObs(); mobileShortcuts(); });
+  document.addEventListener("DOMContentLoaded", function () { shell(); revealObs(); });
 })();

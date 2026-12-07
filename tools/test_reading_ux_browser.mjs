@@ -35,7 +35,11 @@ try {
   const page = await context.newPage();
   await page.goto(base + 'atheism.html', { waitUntil: 'domcontentloaded' });
   await page.locator('[data-direct-admin-article]').waitFor();
-  assert.equal(await page.locator('.quick-nav a').count(), 4);
+  assert.equal(await page.locator('.quick-nav').count(), 0, 'extra mobile shortcuts are absent');
+  await page.locator('.burger').click();
+  assert.equal(await page.locator('.burger').getAttribute('aria-expanded'), 'true', 'main mobile menu remains available');
+  await page.locator('#site-nav a[href="books.html"]').waitFor({ state: 'visible' });
+  await page.locator('.burger').click();
   const select = page.locator('#article-topic');
   await select.selectOption('science');
   assert.equal(new URL(page.url()).searchParams.get('topic'), 'science');
@@ -120,7 +124,7 @@ try {
   assert.ok(await noStorage.locator('.article-body').evaluate(el => parseFloat(getComputedStyle(el).fontSize)) > 17, 'reading works with storage blocked');
   await noStorage.close();
   await context.close();
-  console.log('Reading UX: topic filters, pagination/history, search scopes, mobile shortcuts, font size, local resume and related content passed.');
+  console.log('Reading UX: topic filters, pagination/history, search scopes, mobile menu, font size, local resume and related content passed.');
 } finally {
   if (browser) await browser.close();
   await new Promise(resolve => server.close(resolve));
