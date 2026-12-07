@@ -156,6 +156,40 @@ const question = {
   name: 'প্রশ্নকারী', contact: 'reader@example.org', topic: 'দর্শন',
   religiousIdentity: 'বলতে চাই না', body: 'একটি বিস্তারিত পাঠক-প্রশ্ন এখানে লেখা হয়েছে।',
 };
+// The optional server-side sender never needs browser credentials and never rolls back storage.
+const emailDb = new FakeD1();
+const emailEnv = { ...env, CONTENT_DB: emailDb, BREVO_API_KEY: 'test-key', BREVO_SENDER_EMAIL: 'verified@example.org' };
+const originalFetch = globalThis.fetch;
+const sentMail = [];
+try {
+  globalThis.fetch = async (url, init) => {
+    sentMail.push({ url: String(url), init });
+    return new Response(JSON.stringify({ messageId: '<test>' }), { status: 201 });
+  };
+  let res = await call('/api/public/questions', { method: 'POST', body: question }, emailEnv);
+  let ack = await res.json();
+  equal(res.status, 201, 'Brevo acceptance follows successful Admin inbox storage');
+  equal(ack.email, 'accepted', 'API reports provider acceptance, not delivered');
+  equal(sentMail.length, 1, 'One question sends one provider request');
+  equal(sentMail[0].url, 'https://api.brevo.com/v3/smtp/email', 'The transactional API is the fixed endpoint');
+  const mail = JSON.parse(sentMail[0].init.body);
+  equal(mail.sender.email, 'verified@example.org', 'Only the configured sender can be used');
+  equal(mail.to[0].email, 'www.mdrazu55555@gmail.com', 'Recipient cannot be supplied by a public request');
+  ok(mail.textContent.includes(question.body) && mail.textContent.includes(question.contact), 'The notification contains the submitted question and contact');
+  ok(!JSON.stringify(ack).includes('test-key'), 'The API response never exposes credentials');
+  globalThis.fetch = async () => { throw new Error('provider down'); };
+  res = await call('/api/public/questions', { method: 'POST', body: question }, emailEnv);
+  ack = await res.json();
+  equal(res.status, 201, 'Provider failure does not roll back a saved question');
+  equal(ack.email, 'unavailable', 'Provider failure is not reported as delivery');
+  const saved = await call('/api/feedback/questions?status=pending', { token: password }, emailEnv);
+  equal((await saved.json()).questions.length, 2, 'Both accepted and failed notifications remain in Admin inbox');
+  res = await call('/api/public/questions', { method: 'POST', body: { ...question, honeypot: 'bot' } }, emailEnv);
+  equal((await res.json()).email, 'suppressed', 'Honeypot submissions never invoke a fallback email');
+  res = await call('/api/public/questions', { method: 'POST', body: question }, { ...emailEnv, BREVO_SENDER_EMAIL: '' });
+  equal((await res.json()).email, 'unavailable', 'Partially configured email does not trigger another provider');
+} finally { globalThis.fetch = originalFetch; }
+
 const noOriginQuestion = await call('/api/public/questions', { method: 'POST', requestOrigin: null, body: question });
 equal(noOriginQuestion.status, 403, 'Question writes also require the approved site Origin');
 const badQuestion = await call('/api/public/questions', { method: 'POST', body: { ...question, contact: '' } });

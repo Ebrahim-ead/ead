@@ -90,7 +90,7 @@
   <input type="text" name="_honey" id="ah" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
   <label for="aq" style="margin-top:14px">আপনার যুক্তি, প্রশ্ন বা মতামত <span class="req" aria-hidden="true">*</span></label><textarea id="aq" name="body" minlength="8" maxlength="5000" required aria-required="true" placeholder="নাস্তিকতা বা তুলনামূলক ধর্মতত্ত্বের বিষয়টি সংক্ষেপে লিখুন…"></textarea>
   <p class="req-note"><span aria-hidden="true">*</span> চিহ্নিত ঘরগুলো পূরণ করা আবশ্যক।</p>
-  <p class="ask-feedback-privacy">বার্তাটি অ্যাডমিন ইনবক্সে জমা দেওয়ার ও ইমেইল সেবায় পাঠানোর চেষ্টা হবে। প্রশ্নের লেখা উত্তরসহ Admin অনুমোদন করলে <a href="answers.html">“প্রশ্নোত্তর” পাতায়</a> প্রকাশিত হতে পারে; আপনার নাম, যোগাযোগ ও ধর্মীয় পরিচয় সেখানে দেখানো হবে না।</p>
+  <p class="ask-feedback-privacy">বার্তাটি অ্যাডমিন ইনবক্সে জমা দেওয়ার ও ইমেইল সেবায় (Brevo অথবা FormSubmit) পাঠানোর চেষ্টা হবে। প্রশ্নের লেখা উত্তরসহ Admin অনুমোদন করলে <a href="answers.html">“প্রশ্নোত্তর” পাতায়</a> প্রকাশিত হতে পারে; আপনার নাম, যোগাযোগ ও ধর্মীয় পরিচয় সেখানে দেখানো হবে না।</p>
   <button type="submit" class="askbtn" id="askbtn" disabled>বার্তা পাঠান</button><noscript><p>বার্তা পাঠাতে JavaScript চালু করুন, অথবা <a href="contact.html">যোগাযোগের অন্য মাধ্যম</a> ব্যবহার করুন।</p></noscript><div id="askm" role="status" aria-live="polite"></div>
   <p style="color:var(--muted);font-size:13.6px;margin-top:14px">তথ্য বা অনুবাদ সংশোধনের ক্ষেত্রে আমাদের <a href="policy.html" style="color:var(--gold2);text-decoration:underline;text-underline-offset:3px">উৎস ও সংশোধন নীতি</a> দেখে নির্দিষ্ট পাতা ও সূত্র উল্লেখ করুন।</p>
 </form>
@@ -256,11 +256,11 @@
             })
           }).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (d) {
-              return Boolean(r.ok && d && d.ok);
+              return { saved: Boolean(r.ok && d && d.ok), email: d && d.email };
             });
           });
-        }).catch(function () { return false; });
-        var emailAttempt = withDeadline(function (signal) {
+        }).catch(function () { return { saved: false, email: "unknown" }; });
+        function legacyEmailAttempt() { return withDeadline(function (signal) {
           return fetch(FS_FORM, {
             method: "POST",
             signal: signal || undefined,
@@ -273,9 +273,15 @@
               return { accepted: false };
             });
           });
-        }).catch(function () { return { accepted: false }; });
-        Promise.all([inboxAttempt, emailAttempt]).then(function (results) {
-          var inboxSaved = results[0], email = results[1];
+        }).catch(function () { return { accepted: false }; }); }
+        inboxAttempt.then(function (inbox) {
+          // An old Worker or a fully unconfigured new one uses the previous service.
+          // On an unknown or failed new-provider outcome, do not send a duplicate.
+          var emailAttempt = (!inbox.email || inbox.email === "unconfigured")
+            ? legacyEmailAttempt() : Promise.resolve({ accepted: inbox.email === "accepted" });
+          return emailAttempt.then(function (email) { return { inboxSaved: inbox.saved, email: email }; });
+        }).then(function (results) {
+          var inboxSaved = results.inboxSaved, email = results.email;
           m.textContent = "";
           if (inboxSaved) {
             var okP = document.createElement("p");

@@ -238,6 +238,24 @@ async function askScenario(emailResponse, options = {}) {
   await new Promise(resolve => setTimeout(resolve, 60));
   return { win, calls };
 }
+// When the Worker handles email, the browser does not also send via FormSubmit.
+async function serverMailScenario(status) {
+  const dom = new JSDOM(askHtml, { url: `${siteOrigin}/ead/ask.html`, runScripts: 'outside-only' });
+  const win = dom.window, calls = [];
+  win.fetch = async (url) => { calls.push(String(url)); return response({ok:true, email:status}, 201); };
+  win.eval(askBehavior); await tick();
+  win.document.getElementById('an').value = 'পরীক্ষা';
+  win.document.getElementById('ac').value = 'test@example.org';
+  win.document.getElementById('ar').value = 'ধর্মীয় নয়';
+  win.document.getElementById('aq').value = 'এটি একটি পরীক্ষামূলক প্রশ্ন।';
+  win.document.getElementById('askbtn').click(); await tick();
+  equal(calls.length, 1, 'Configured Worker never causes duplicate browser email');
+  ok(win.document.getElementById('askm').textContent.includes('Admin inbox-এ জমা হয়েছে'), 'Server email result preserves inbox confirmation');
+  ok(!win.document.getElementById('askm').textContent.includes('ইমেইলে পাঠানো হয়েছে'), 'Server response does not claim receipt');
+  win.close();
+}
+await serverMailScenario('accepted');
+await serverMailScenario('unavailable');
 const activation = await askScenario(response({success:'false', message:'This form needs activation'}));
 ok(!activation.win.document.getElementById('askm').textContent.includes('ইমেইলে পাঠানো হয়েছে'), 'An activation response is not mistaken for email delivery');
 ok(activation.win.document.getElementById('askm').textContent.includes('Admin inbox-এ জমা হয়েছে'), 'Email activation failure does not hide successful inbox saving');
@@ -251,6 +269,7 @@ equal(hungEmail.win.document.getElementById('askbtn').disabled, false, 'The form
 equal(hungEmail.calls.length, 2, 'A timeout does not automatically send duplicates');
 const hungInbox = await askScenario(response({success:'true'}), {hangInbox:true});
 ok(hungInbox.win.document.getElementById('askm').textContent.includes('দুবার জমা হতে পারে'), 'An uncertain inbox outcome warns against accidental duplicate submissions');
+equal(hungInbox.calls.length, 1, 'Unknown Worker outcome does not start a second email request');
 for (const scenario of [activation,httpError,hungEmail,hungInbox]) scenario.win.close();
 
 console.log(`Reader feedback browser UI: ${checks} checks passed.`);
