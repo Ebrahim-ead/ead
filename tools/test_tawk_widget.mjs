@@ -39,7 +39,7 @@ check(/window\.Tawk_API\s*=\s*window\.Tawk_API\s*\|\|\s*\{\}/.test(widget), 'Taw
 check(/s1\.async\s*=\s*true/.test(widget), 'third-party widget loads asynchronously');
 check(/setAttribute\("crossorigin",\s*"\*"\)/.test(widget), 'cross-origin attribute is preserved');
 check(/__eadTawkWidgetStarted/.test(widget), 'duplicate bootstrap is guarded');
-check(/new URL\("tawk-chat\.js",\s*shellScript\.src\)/.test(shell), 'shared site shell resolves the widget asset relative to itself');
+check(/new URL\("tawk-chat\.js\?v=\d+",\s*shellScript\.src\)/.test(shell), 'shared site shell resolves the widget asset relative to itself');
 const shellVersion = Number(sw.match(/SHELL_VERSION\s*=\s*'v(\d+)'/)?.[1]);
 check(shellVersion >= 43, 'service-worker shell version includes the responsive-navigation accessibility styles');
 

@@ -103,20 +103,20 @@ if(!btn||!panel)return;
 var nav=document.getElementById("site-nav");
 var wide=window.matchMedia("(min-width:1081px)");
 var hoverOK=window.matchMedia("(hover:hover) and (pointer:fine)");
-var hoverTimer=null;
+var hoverTimer=null, hoverOpened=false;
 
 function isOpen(){return btn.getAttribute("aria-expanded")==="true";}
 function set(open){
   btn.setAttribute("aria-expanded",open?"true":"false");
   panel.classList.toggle("open",open);
 }
-function close(){if(isOpen())set(false);}
+function close(){hoverOpened=false;if(isOpen())set(false);}
 
-btn.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();set(!isOpen());});
+btn.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();clearTimeout(hoverTimer);if(isOpen() && hoverOpened){hoverOpened=false;return;}hoverOpened=false;set(!isOpen());});
 if(hoverOK){
   item.addEventListener("pointerenter",function(e){
     if(e.pointerType==="touch"||!wide.matches)return;
-    clearTimeout(hoverTimer);if(!isOpen())set(true);
+    clearTimeout(hoverTimer);if(!isOpen()){hoverOpened=true;set(true);}
   });
   item.addEventListener("pointerleave",function(e){
     if(e.pointerType==="touch"||!wide.matches)return;

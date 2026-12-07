@@ -92,6 +92,18 @@ def norm(text: str) -> str:
     return t.translate(_FOLD)
 
 
+def clip_words(text: str, limit: int) -> str:
+    """Cut at a word boundary, keeping Bengali graphemes intact."""
+    if len(text) <= limit:
+        return text
+    prefix = text[:limit]
+    match = re.search(r"\s+\S*$", prefix)
+    if match:
+        return prefix[:match.start()].rstrip() + "…"
+    # A single unusually long word is better left whole than cut mid-grapheme.
+    return text.split(None, 1)[0] + "…"
+
+
 def build_pages() -> list[dict]:
     rows: list[dict] = []
     for path in sorted(ROOT.glob("*.html")):
@@ -116,7 +128,7 @@ def build_pages() -> list[dict]:
             "t": "page",
             "u": path.name,
             "n": title or PAGE_NAMES.get(path.name, path.stem),
-            "d": (desc or body)[:140],
+            "d": clip_words(desc or body, 140),
             "k": norm(body[:480]),
         }
         # The kind and visible category support search filters and related reading.

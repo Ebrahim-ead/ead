@@ -49,7 +49,7 @@
 /* শেল ও পাতা আলাদা সংস্করণ নম্বর পায় — শুধু শেল-তালিকা বদলালে
    ব্যবহারকারীর জমানো ডেটা (১৪২ MB পর্যন্ত) মুছে যাওয়া উচিত নয়।
    ডেটা বদলালেই (গঠন বা বিষয়বস্তু) DATA_VERSION বাড়াবেন। */
-var SHELL_VERSION = 'v52';
+var SHELL_VERSION = 'v53';
 var DATA_VERSION = 'v13';
 
 var SHELL_CACHE = 'ead-shell-' + SHELL_VERSION;
@@ -76,17 +76,18 @@ var SHELL = [
   '/ead/offline.html',
   '/ead/manifest.json',
 
-  '/ead/assets/site.css',
-  '/ead/assets/site-extra.css',
+  '/ead/assets/site.css?v=53',
+  '/ead/assets/site-extra.css?v=53',
   '/ead/assets/submit-writing.css?v=1',
-  '/ead/assets/nav-motion.css',
+  '/ead/assets/nav-motion.css?v=53',
   '/ead/assets/site-motion.css',
-  '/ead/assets/nav-motion.js',
-  '/ead/assets/site-shell.js',
+  '/ead/assets/nav-motion.js?v=53',
+  '/ead/assets/site-shell.js?v=53',
+  '/ead/assets/tawk-chat.js?v=53',
   '/ead/assets/maintenance.js?v=3',
   '/ead/assets/site-motion.js',
   '/ead/assets/skeleton-charts.js',
-  '/ead/assets/site-search.js',
+  '/ead/assets/site-search.js?v=53',
   '/ead/assets/own-writing.js?v=5',
   '/ead/assets/submit-writing.js?v=1',
   '/ead/assets/suggestions.js?v=1',

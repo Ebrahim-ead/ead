@@ -183,7 +183,7 @@ EOF
 
 **সীমা কীভাবে মানা হয়:** প্রতিটি ক্যাশের দুই বাজেট — এন্ট্রি-সংখ্যা আর মোট বাইট। যেটা আগে ছাড়ায়, সেই অনুযায়ী পুরোনো এন্ট্রি বাদ যায় (`trimCache` → `sizeOf`)। আকার আসে `Content-Length` থেকে; না থাকলে `blob()` করে সত্যিকারের মাপ। স্ক্যানগুলো serialized — একসাথে অনেক fetch এলে বারবার পুরো ক্যাশ স্ক্যান করে না।
 
-**সংস্করণ:** শেল/পাতার কিছু বদলালে `SHELL_VERSION` বাড়ান — শুধু শেল-ক্যাশ বদলাবে, **ব্যবহারকারীর জমানো ডেটা অটুট থাকবে**। ডেটার JSON-গঠন বদলালে তবেই `DATA_VERSION`।
+**সংস্করণ:** শেল/পাতার কিছু বদলালে `SHELL_VERSION` বাড়ান — শুধু শেল-ক্যাশ বদলাবে, **ব্যবহারকারীর জমানো ডেটা অটুট থাকবে**। `site.css`, `site-extra.css`, `nav-motion.css`, `nav-motion.js`, `site-shell.js` বা `site-search.js` বদলালে HTML-এর সংশ্লিষ্ট `?v=` ও `sw.js`-এর `SHELL` তালিকার একই URL-ও বদলান; `tawk-chat.js` বদলালে `site-shell.js`-এর চ্যাট স্ক্রিপ্ট URL এবং `SHELL`-এর সংস্করণ একসঙ্গে বদলান; এতে HTTP ক্যাশ ও অফলাইন precache একই সংস্করণ পায়। ডেটার JSON-গঠন বদলালে তবেই `DATA_VERSION`।
 
 - **SHELL:** ২.২৬ → **৫৩৩ KB** (−৭৬%)। `search-index.js` (২৭৮ KB) আর প্রিক্যাশে নেই, ১.৪ MB TTF বাদ
 - **PREFETCH:** SHELL শেষ হলে `search-index.js` ও পঠন-স্ক্রিপ্টগুলো (**৬৮৭ KB**) নীরবে নামে — প্রথম সার্চও তাৎক্ষণিক। `waitUntil`-এ **নেই**, তাই install-সমাপ্তি আটকায় না
@@ -263,3 +263,7 @@ ZIP extract করে `ebrahim-ead-website/` ফোল্ডারের সব 
 
 Admin panel-এর স্থায়ী URL `https://ebrahim-ead.github.io/ead/admin.html`; এটি বর্তমান `ead-content-admin` Cloudflare Worker-এর password-protected API ব্যবহার করে। নতুন লেখা GitHub token/Pull Request ছাড়াই Worker-এর D1 database-এ draft হিসেবে রাখা, draft অবস্থায় বা publish করার পর মুছে ফেলা, কিংবা সরাসরি publish করা যায়। ১৬টি static article ও প্রকাশিত D1 article-এ pending মন্তব্য Admin অনুমোদনের পরে দেখায়; `ask.html`-এর প্রশ্ন আগের FormSubmit email-এর পাশাপাশি Admin inbox-এও যায় এবং উত্তর Admin লিখে অনুমোদন করলেই [প্রশ্নোত্তর পাতায়](answers.html) প্রকাশিত হয়। [পরামর্শ পাতায়](suggestions.html) দেওয়া উন্নয়ন-প্রস্তাব ও সমস্যা-রিপোর্ট ঐচ্ছিক নাম/যোগাযোগসহ private D1 inbox-এ যায়; public suggestion read/list নেই, Admin বার্তা archive করতে পারেন। এই branch-এর Admin activity log কাজের ধরন/slug/time রাখে; migration 0006 ও Worker release-এর পর slug rename-এ পুরোনো public query URL নতুন slug-এ পৌঁছানোর alias থাকবে। Public reader URL `own-writing.html?slug=...` অপরিবর্তিত। Per-article static `.html` file/offline caching নেই; নতুন GitHub Actions schedule main-এ চালু হলে প্রতি ৬ ঘণ্টায় public D1 feed থেকে `sitemap.xml`-এ published query URL refresh করবে। Backup `.private-d1-backups/`-এ local-only, checksum/identity manifest-সহ; freshness checker স্থানীয়ভাবে কাজ করে এবং কোনো third-party storage-এ upload করে না। `wrangler.toml`-এ নির্বাচিত `eadd1` database-এর binding আছে; production migration বা Worker deployment এখনো চালানো হয়নি। Production migration-এর কঠোর pending-list gate, backup ও SEO সীমার জন্য [কনটেন্ট অ্যাডমিন guide](cloudflare-admin/README.md) দেখুন।
 
+
+### চ্যাট ও ফর্ম
+
+চ্যাট পৃষ্ঠার ওপর স্বয়ংক্রিয়ভাবে ভাসে না; ফুটারের **লাইভ চ্যাট খুলুন** বোতামে চাপলে তৃতীয় পক্ষের উইজেট লোড হয়। চ্যাট লোড না হলে যোগাযোগ পাতার অন্য মাধ্যম ব্যবহার করা যায়। প্রশ্ন জমায় Admin inbox ও ইমেইল—দুই পথ চেষ্টা হয়; পরামর্শ ও লেখা জমা তৃতীয় পক্ষের সেবার প্রাপ্যতার ওপর নির্ভর করে। ব্যর্থ হলে পাঠকের লেখা মুছে ফেলা হয় না।

@@ -391,3 +391,22 @@ footer .fgrid{grid-template-columns:1.3fr repeat(3,minmax(0,1fr));gap:28px}foote
   footer .fgrid > div:first-child, footer .fgrid > div:last-child { grid-column:auto; }
   footer .fgrid ul { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Solid mobile navigation, readable light-theme accents and an in-flow chat entry. */
+@media (max-width:1080px) {
+  .nav.open { background:#081720!important; padding-bottom:calc(22px + env(safe-area-inset-bottom)); }
+  html[data-theme="light"] .nav.open { background:#f8fbfd!important; }
+  .nav-backdrop.on { background:rgba(0,0,0,.58); }
+  html[data-theme="light"] .nav-backdrop.on { background:rgba(21,38,50,.38); }
+}
+html[data-theme="light"] { background:#f4f7f9; color-scheme:light; }
+html[data-theme="light"]::-webkit-scrollbar-track { background:#e9f0f4; }
+html[data-theme="light"]::-webkit-scrollbar-thumb { background:#94aab9; border-color:#e9f0f4; }
+html[data-theme="light"] .article-card-more,
+html[data-theme="light"] .article-card-kicker,
+html[data-theme="light"] .scrollhint { color:#704900; }
+.chat-launcher { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
+.chat-launcher-button { min-height:44px; padding:8px 14px; border:1px solid var(--line2); border-radius:11px; background:var(--bg2); color:var(--text); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+.chat-launcher-button:hover { border-color:var(--gold); }
+.chat-launcher-button:disabled { opacity:.7; cursor:wait; }
+.chat-launcher-status { color:var(--muted); font-size:13px; line-height:1.6; }
