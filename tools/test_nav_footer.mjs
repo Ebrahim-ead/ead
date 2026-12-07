@@ -174,7 +174,7 @@ for (const file of files) {
       check(matches.length === 1 && matches[0].textContent.trim() === label, `${page}: shared footer includes one correctly labelled ${label} link`);
     }
     check(footer.querySelector('.footer-contact a[href^="tel:"]') && footer.querySelector('.footer-contact a[href^="https://wa.me/"]'), `${page}: shared footer includes phone and WhatsApp contacts`);
-    check(footer.querySelectorAll('.fgrid > div').length === 3 && [...footer.querySelectorAll('.footer-heading')].map((heading) => heading.textContent.trim()).join('|') === 'দ্রুত লিংক|পাঠ্য', `${page}: shared footer includes quick links and reading columns`);
+    check(footer.querySelectorAll('.fgrid > div').length === 4 && [...footer.querySelectorAll('.footer-heading')].map((heading) => heading.textContent.trim()).join('|') === 'গুরুত্বপূর্ণ লিংক|বই ও ধর্মীয় গ্রন্থ|যোগাযোগ ও অংশগ্রহণ', `${page}: shared footer has categorized links`);
   }
   window.close();
 }

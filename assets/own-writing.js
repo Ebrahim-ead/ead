@@ -391,6 +391,19 @@
     window.dispatchEvent(new window.Event('ead:article-list-updated'));
   }
 
+  function retryIn(target, message) {
+    if (!target) return;
+    target.replaceChildren(document.createTextNode(message + ' '));
+    var retry = element('button', 'load-retry', 'আবার চেষ্টা করুন');
+    retry.type = 'button';
+    retry.addEventListener('click', function () {
+      retry.disabled = true;
+      target.textContent = 'লোড হচ্ছে…';
+      start();
+    });
+    target.appendChild(retry);
+  }
+
   async function start() {
     if (!pageList && !articleCollection && !articleRoot) return;
     var showingArticle = Boolean(articleRoot && ownWritingSlug);
@@ -439,18 +452,21 @@
         });
         var count = renderCards(pageList, auxiliaryRecords);
         pageList.hidden = false;
-        if (listStatus) listStatus.textContent = submissionLoadError
-          ? 'তথ্যপাতা দেখানো হয়েছে; পাঠকের লেখা এই মুহূর্তে লোড করা যাচ্ছে না।'
-          : count ? '' : 'এখনো কোনো তথ্যপাতা বা পাঠকের লেখা প্রকাশিত হয়নি।';
+        if (listStatus) {
+          if (submissionLoadError) retryIn(listStatus, 'তথ্যপাতা দেখানো হয়েছে; পাঠকের লেখা এই মুহূর্তে লোড করা যাচ্ছে না।');
+          else listStatus.textContent = count ? '' : 'এখনো কোনো তথ্যপাতা বা পাঠকের লেখা প্রকাশিত হয়নি।';
+        }
       }
     } catch (error) {
       if (showingArticle && articleRoot) {
-        articleRoot.replaceChildren(element('p', 'own-writing-error', error.message || 'প্রকাশিত কনটেন্ট এই মুহূর্তে লোড করা যাচ্ছে না।'));
+        var articleError = element('p', 'own-writing-error');
+        articleRoot.replaceChildren(articleError);
+        retryIn(articleError, error.status === 404 ? 'প্রকাশিত কনটেন্ট পাওয়া যায়নি।' : 'লেখাটি লোড করা যাচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
         articleRoot.hidden = false;
       }
-      if (listStatus) listStatus.textContent = error.message || 'প্রকাশিত কনটেন্ট এই মুহূর্তে লোড করা যাচ্ছে না।';
+      if (listStatus && !showingArticle) retryIn(listStatus, 'প্রকাশিত কনটেন্ট লোড করা যাচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
       if (collectionStatus && articleCollection) {
-        collectionStatus.textContent = 'নতুন প্রকাশিত প্রবন্ধগুলো এই মুহূর্তে লোড করা যাচ্ছে না।';
+        retryIn(collectionStatus, 'নতুন প্রকাশিত প্রবন্ধগুলো লোড করা যাচ্ছে না। নিচের পুরোনো প্রবন্ধগুলো পড়তে পারবেন।');
         collectionStatus.hidden = false;
       }
       if (!showingArticle && pageList) pageList.hidden = false;

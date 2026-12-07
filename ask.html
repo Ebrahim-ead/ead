@@ -88,7 +88,7 @@
   <label for="at">আলোচনার বিষয়</label><select id="at"><option>নাস্তিকতা ও অজ্ঞেয়বাদ</option><option>তুলনামূলক ধর্মতত্ত্ব</option><option>স্রষ্টার অস্তিত্বের যুক্তি</option><option>বিজ্ঞান, জীবন ও মহাবিশ্ব</option><option>দুর্ভোগ ও ঈশ্বরের নীরবতা</option><option>নৈতিকতা ও জীবনের অর্থ</option><option value="প্রবন্ধ বা গ্রন্থের সূত্র ও সংশোধনী">প্রবন্ধ বা গ্রন্থের সূত্র ও সংশোধনী</option></select>
   <label for="ar" style="margin-top:14px">ধর্মীয় পরিচয় <span class="req" aria-hidden="true">*</span></label><select id="ar" required aria-required="true"><option value="" selected disabled>বেছে নিন…</option><option value="বলতে চাই না">বলতে চাই না</option><option>ইসলাম</option><option>হিন্দু</option><option>খ্রিস্টান</option><option>বৌদ্ধ</option><option>ইহুদি</option><option>নাস্তিক / অজ্ঞেয়বাদী</option><option>অন্য ধর্ম</option><option>ধর্মীয় নয়</option></select>
   <input type="text" name="_honey" id="ah" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-  <label for="aq" style="margin-top:14px">আপনার যুক্তি, প্রশ্ন বা মতামত <span class="req" aria-hidden="true">*</span></label><textarea id="aq" maxlength="5000" required aria-required="true" placeholder="নাস্তিকতা বা তুলনামূলক ধর্মতত্ত্বের বিষয়টি সংক্ষেপে লিখুন…"></textarea>
+  <label for="aq" style="margin-top:14px">আপনার যুক্তি, প্রশ্ন বা মতামত <span class="req" aria-hidden="true">*</span></label><textarea id="aq" minlength="8" maxlength="5000" required aria-required="true" placeholder="নাস্তিকতা বা তুলনামূলক ধর্মতত্ত্বের বিষয়টি সংক্ষেপে লিখুন…"></textarea>
   <p class="req-note"><span aria-hidden="true">*</span> চিহ্নিত ঘরগুলো পূরণ করা আবশ্যক।</p>
   <p class="ask-feedback-privacy">বার্তাটি ইমেইলেও যাবে এবং অ্যাডমিন ইনবক্সে সংরক্ষিত হবে। প্রশ্নের লেখা উত্তরসহ Admin অনুমোদন করলে <a href="answers.html">“প্রশ্নোত্তর” পাতায়</a> প্রকাশিত হতে পারে; আপনার নাম, যোগাযোগ ও ধর্মীয় পরিচয় সেখানে দেখানো হবে না।</p>
   <button type="button" class="askbtn" id="askbtn">বার্তা পাঠান</button><div id="askm" role="status" aria-live="polite"></div>
@@ -125,31 +125,27 @@
         <a href="https://x.com/ebrahimn23o" target="_blank" rel="noopener" aria-label="X"><svg class="ic"><use href="#xbrand"/></svg></a>
       </div>
     </div>
-    <div>
-      <h2 class="footer-heading">দ্রুত লিংক</h2>
-      <ul>
-        <li><a href="index.html">হোম</a></li>
-        <li><a href="topics.html">বিষয়সমূহ</a></li>
-        <li><a href="ask.html">প্রশ্ন করুন</a></li>
-        <li><a href="answers.html">প্রশ্নোত্তর</a></li>
-        <li><a href="about.html">পরিচিতি</a></li>
-        <li><a href="contact.html">যোগাযোগ</a></li>
-        <li><a href="suggestions.html">পরামর্শ</a></li>
-        <li><a href="policy.html">উৎস ও সংশোধন নীতি</a></li>
-        <li><a href="submit-writing.html">নিজের লেখা যুক্তকরণ</a></li>
-      </ul>
-    </div>
-    <div>
-      <h2 class="footer-heading">পাঠ্য</h2>
-      <ul>
-        <li><a href="atheism.html">প্রবন্ধ</a></li>
-        <li><a href="books.html">বই</a></li>
-        <li><a href="grantho.html">ধর্মীয় গ্রন্থ</a></li>
-        <li><a href="hadith.html">হাদিস</a></li>
-        <li><a href="quran.html">কুরআন</a></li>
-        <li><a href="https://ebrahim-ead.github.io/DAWAH-X/" target="_blank" rel="noopener">DAWAH X — ইসলামি দাওয়াহ সাইট</a></li>
-      </ul>
-    </div>
+    <div><h2 class="footer-heading">গুরুত্বপূর্ণ লিংক</h2><ul>
+      <li><a href="index.html">হোম</a></li>
+      <li><a href="topics.html">বিষয়সমূহ</a></li>
+      <li><a href="answers.html">প্রশ্নোত্তর</a></li>
+      <li><a href="about.html">পরিচিতি</a></li>
+      <li><a href="policy.html">উৎস ও সংশোধন নীতি</a></li>
+      <li><a href="https://ebrahim-ead.github.io/DAWAH-X/" target="_blank" rel="noopener">DAWAH X — ইসলামি দাওয়াহ সাইট</a></li>
+    </ul></div>
+    <div><h2 class="footer-heading">বই ও ধর্মীয় গ্রন্থ</h2><ul>
+      <li><a href="atheism.html">প্রবন্ধ</a></li>
+      <li><a href="books.html">বই</a></li>
+      <li><a href="grantho.html">ধর্মীয় গ্রন্থ</a></li>
+      <li><a href="hadith.html">হাদিস</a></li>
+      <li><a href="quran.html">কুরআন</a></li>
+    </ul></div>
+    <div><h2 class="footer-heading">যোগাযোগ ও অংশগ্রহণ</h2><ul>
+      <li><a href="ask.html">প্রশ্ন করুন</a></li>
+      <li><a href="contact.html">যোগাযোগ</a></li>
+      <li><a href="suggestions.html">পরামর্শ</a></li>
+      <li><a href="submit-writing.html">নিজের লেখা যুক্তকরণ</a></li>
+    </ul></div>
   </div>
   <div class="copy">© <span id="yr"></span> <b>Ebrahim Ead</b> · নাস্তিকতা ও তুলনামূলক ধর্মতত্ত্ব</div>
 </div></footer>
@@ -193,20 +189,19 @@
             ar = document.getElementById("ar"),
             m = document.getElementById("askm");
         var q = (aq.value || "").trim();
+        [an, ac, ar, aq].forEach(function (field) { field.removeAttribute("aria-invalid"); });
+        function invalid(field, message) { m.textContent = message; field.setAttribute("aria-invalid", "true"); field.setAttribute("aria-describedby", "askm"); field.focus(); }
         /* বাধ্যতামূলক ঘর — খালি থাকলে আটকায় ও সংশ্লিষ্ট ঘরে ফোকাস যায় */
         if (!(an.value || "").trim()) {
-          m.textContent = "অনুগ্রহ করে আপনার নাম লিখুন।";
-          an.focus(); return;
+          invalid(an, "অনুগ্রহ করে আপনার নাম লিখুন।"); return;
         }
         if (!(ac.value || "").trim()) {
-          m.textContent = "অনুগ্রহ করে ইমেইল বা ফোন নম্বর লিখুন।";
-          ac.focus(); return;
+          invalid(ac, "অনুগ্রহ করে ইমেইল বা ফোন নম্বর লিখুন।"); return;
         }
         if (!(ar && ar.value)) {
-          m.textContent = "অনুগ্রহ করে আপনার ধর্মীয় পরিচয় বেছে নিন।";
-          if (ar) ar.focus(); return;
+          if (ar) invalid(ar, "অনুগ্রহ করে আপনার ধর্মীয় পরিচয় বেছে নিন।"); return;
         }
-        if (q.length < 8) { m.textContent = "অনুগ্রহ করে আপনার প্রশ্নটি একটু বিস্তারিত লিখুন।"; aq.focus(); return; }
+        if (q.length < 8) { invalid(aq, "অনুগ্রহ করে প্রশ্নটি অন্তত ৮ অক্ষরে লিখুন।"); return; }
 
         /* পুরোনো পথ — প্রস্তুত-বার্তা, কপি, WhatsApp, Messenger */
         function prepare(note) {

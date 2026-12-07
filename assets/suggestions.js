@@ -9,6 +9,48 @@
   var API = "https://ead-content-admin.www-mdrazu55555.workers.dev/api/public/suggestions";
   var busy = false;
 
+  function validateFields() {
+    var first = null;
+    Array.prototype.forEach.call(form.querySelectorAll('[required]'), function (field) {
+      var msg = '';
+      var value = field.value.trim();
+      if (field.type === 'checkbox' ? !field.checked : !value) msg = field.type === 'checkbox' ? 'সম্মতি দিন।' : 'এই ঘরটি পূরণ করুন।';
+      else if (field.minLength > 0 && value.length < field.minLength) msg = 'অন্তত ' + new Intl.NumberFormat('bn-BD').format(field.minLength) + ' অক্ষর লিখুন।';
+      else if (!field.validity.valid) msg = 'এই ঘরের তথ্য পরীক্ষা করুন।';
+      var id = field.id + '-error';
+      var error = document.getElementById(id);
+      if (msg) {
+        if (!error) {
+          error = document.createElement('span'); error.id = id; error.className = 'field-error';
+          (field.type === 'checkbox' ? field.parentNode : field).insertAdjacentElement('afterend', error);
+        }
+        error.textContent = msg;
+        field.setAttribute('aria-invalid', 'true');
+        var descriptions = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+        if (descriptions.indexOf(id) < 0) descriptions.push(id);
+        field.setAttribute('aria-describedby', descriptions.join(' '));
+        if (!first) first = field;
+      } else {
+        if (error) error.remove();
+        field.removeAttribute('aria-invalid');
+        var ids = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (entry) { return entry && entry !== id; });
+        if (ids.length) field.setAttribute('aria-describedby', ids.join(' ')); else field.removeAttribute('aria-describedby');
+      }
+    });
+    if (first) { setStatus('চিহ্নিত ঘরগুলো ঠিক করুন।', 'error'); first.focus(); return false; }
+    return true;
+  }
+  form.addEventListener('input', function (event) {
+    var field = event.target;
+    if (!field.hasAttribute('aria-invalid')) return;
+    var error = document.getElementById(field.id + '-error');
+    if (error) error.remove();
+    field.removeAttribute('aria-invalid');
+    var ids = (field.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (id) { return id && id !== field.id + '-error'; });
+    if (ids.length) field.setAttribute('aria-describedby', ids.join(' ')); else field.removeAttribute('aria-describedby');
+  });
+
+
   function setStatus(message, tone) {
     status.textContent = message || "";
     if (tone) status.dataset.tone = tone;
@@ -18,10 +60,7 @@
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     if (busy) return;
-    if (!form.checkValidity()) {
-      form.reportValidity();
-      return;
-    }
+    if (!validateFields()) return;
 
     var payload = {
       kind: form.elements.namedItem("kind").value,

@@ -103,6 +103,7 @@ try {
   const beforeGate = await future.evaluate(() => localStorage.getItem('ead.reading.last.v1'));
   await future.goto(base + 'universe-infinite.html', { waitUntil: 'domcontentloaded' });
   assert.equal(await future.locator('.article-body').isVisible(), false, 'scheduled article remains hidden');
+  assert.equal(await future.locator('.reading-save').isVisible(), false, 'scheduled bookmark control stays behind gate');
   assert.equal(await future.locator('.related-reading').isVisible(), false, 'related content remains inside the scheduled gate');
   await future.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
   await future.clock.runFor(1000);

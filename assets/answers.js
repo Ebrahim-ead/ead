@@ -21,6 +21,7 @@
   }
 
   async function load() {
+    status.textContent = 'উত্তর লোড হচ্ছে…';
     try {
       var response = await fetch(API, {
         method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
@@ -45,7 +46,11 @@
     } catch (error) {
       list.replaceChildren();
       empty.hidden = true;
-      status.textContent = error.message || 'প্রকাশিত উত্তর এই মুহূর্তে লোড করা যাচ্ছে না।';
+      status.textContent = 'উত্তর লোড করা যাচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন। ';
+      var retry = element('button', 'load-retry', 'আবার চেষ্টা করুন');
+      retry.type = 'button';
+      retry.addEventListener('click', function () { retry.disabled = true; load(); });
+      status.appendChild(retry);
     }
   }
 

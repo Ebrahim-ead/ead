@@ -5,6 +5,7 @@
   var base = script && script.src ? new URL('../', script.src) : new URL('./', location.href);
   var LAST_KEY = 'ead.reading.last.v1';
   var SIZE_KEY = 'ead.reading.size.v1';
+  var SAVED_KEY = 'ead.reading.saved.v1';
   var api = 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/public/content';
   function get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function set(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
@@ -50,6 +51,77 @@
     });
     target.replaceChildren(link, clear);
     target.hidden = false;
+  }
+  function savedItems() {
+    try {
+      var data = JSON.parse(get(SAVED_KEY) || '[]');
+      if (!Array.isArray(data)) return [];
+      return data.filter(function (item) {
+        if (!item || typeof item.title !== 'string' || typeof item.url !== 'string') return false;
+        try {
+          var u = new URL(item.url, base);
+          return u.origin === base.origin && u.pathname.indexOf(base.pathname) === 0 && /\.html$/.test(u.pathname);
+        } catch (e) { return false; }
+      }).slice(0, 100);
+    } catch (e) { return []; }
+  }
+  function saveItems(items) {
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(items)); return true; } catch (e) { return false; }
+  }
+  function renderSaved() {
+    var box = document.getElementById('reading-saved');
+    if (!box) return;
+    var items = savedItems();
+    var collection = /\/atheism\.html$/.test(location.pathname);
+    box.hidden = !collection && !items.length;
+    box.replaceChildren();
+    if (box.hidden) return;
+    box.appendChild(make('h2', '', 'পরে পড়ার তালিকা'));
+    box.appendChild(make('p', '', 'এই তালিকা শুধু এই ব্রাউজারে থাকে।'));
+    if (!items.length) { box.appendChild(make('p', 'reading-saved-empty', 'কোনো প্রবন্ধ সংরক্ষিত নেই। প্রবন্ধ খুলে “পরে পড়ব” চাপুন।')); return; }
+    var list = make('ul');
+    items.forEach(function (item) {
+      var row = make('li'), link = make('a', '', item.title.slice(0, 180));
+      link.href = new URL(item.url, base).href;
+      var remove = make('button', '', 'সরান'); remove.type = 'button';
+      remove.setAttribute('aria-label', item.title.slice(0, 180) + ' তালিকা থেকে সরান');
+      remove.addEventListener('click', function () {
+        var updated = savedItems().filter(function (entry) { return !sameArticle(entry.url, item.url); });
+        if (!saveItems(updated)) { message.textContent = 'তালিকা পরিবর্তন করা যায়নি। ব্রাউজারের সংরক্ষণের অনুমতি দেখুন।'; return; }
+        renderSaved();
+        if (!box.hidden) box.querySelector('h2').focus();
+      });
+      row.appendChild(link); row.appendChild(remove); list.appendChild(row);
+    });
+    var heading = box.querySelector('h2'); heading.tabIndex = -1;
+    var message = make('p', 'reading-saved-message'); message.setAttribute('role', 'status');
+    box.appendChild(list); box.appendChild(message);
+  }
+  function initBookmark(title) {
+    var heading = document.querySelector('.article-heading .wrap');
+    if (!heading || heading.querySelector('.reading-save')) return;
+    var url = new URL(location.href); url.hash = ''; url.searchParams.delete('resume');
+    var button = make('button', 'reading-save'); button.type = 'button';
+    var feedback = make('span', 'reading-save-feedback'); feedback.setAttribute('role', 'status'); feedback.setAttribute('aria-live', 'polite');
+    function update() {
+      var isSaved = savedItems().some(function (item) { return sameArticle(item.url, url.href); });
+      button.textContent = isSaved ? 'তালিকা থেকে সরান' : 'পরে পড়ব';
+      button.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    }
+    button.addEventListener('click', function () {
+      var items = savedItems();
+      var exists = items.some(function (item) { return sameArticle(item.url, url.href); });
+      if (exists) items = items.filter(function (item) { return !sameArticle(item.url, url.href); });
+      else {
+        if (items.length >= 100) { feedback.textContent = 'তালিকায় ১০০টি লেখা আছে; নতুনটি রাখতে আগে একটি সরান।'; return; }
+        items.unshift({ url: url.href, title: title.slice(0, 180) });
+      }
+      if (!saveItems(items)) { feedback.textContent = 'সংরক্ষণ করা যায়নি। ব্রাউজারের সংরক্ষণের অনুমতি দেখুন।'; return; }
+      update();
+      feedback.textContent = exists ? 'তালিকা থেকে সরানো হয়েছে।' : 'এই ব্রাউজারের পড়ার তালিকায় রাখা হয়েছে।';
+    });
+    window.addEventListener('storage', function (event) { if (event.key === SAVED_KEY || event.key === null) update(); });
+    heading.appendChild(button); heading.appendChild(feedback); update();
   }
   function tags(text) {
     var groups = { history: /ইতিহাস|ঐতিহাসিক/, philosophy: /দর্শন|যুক্তিবিদ্যা|যুক্তি/, science: /বিজ্ঞান|কসমোলজি|মহাকাশ/, religion: /ধর্ম|তত্ত্ব|ইসলাম|বাইবেল|কুরআন|আকীদা|আক্বীদা/ };
@@ -121,6 +193,7 @@
     if (!body || !heading || body.dataset.readingAssist === 'ready') return;
     body.dataset.readingAssist = 'ready';
     var title = heading.textContent.replace(/\s+/g, ' ').trim();
+    initBookmark(title);
     var kicker = document.querySelector('.article-heading .article-kicker');
     var category = kicker ? kicker.textContent.replace(/\s+/g, ' ').trim() : '';
     var controls = make('div', 'reading-controls');
@@ -192,6 +265,8 @@
     window.addEventListener('pagehide', function () { if (timer) { clearTimeout(timer); savePosition(); } });
   }
   showHome();
+  renderSaved();
+  window.addEventListener('storage', function (event) { if (event.key === SAVED_KEY || event.key === null) renderSaved(); });
   window.addEventListener('storage', function (event) { if (event.key === LAST_KEY || event.key === null) showHome(); });
   initReader();
   window.addEventListener('ead:reader-ready', initReader);
