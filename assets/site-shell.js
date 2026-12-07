@@ -96,6 +96,9 @@
       function applyTheme(theme, save) {
         theme = theme === "light" ? "light" : "dark";
         document.documentElement.setAttribute("data-theme", theme);
+        document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+          meta.setAttribute("content", theme === "light" ? "#f6fafc" : "#040c10");
+        });
         var nextLabel = theme === "light" ? "ডার্ক" : "লাইট";
         var nextAction = theme === "light" ? "ডার্ক থিমে যান" : "লাইট থিমে যান";
         if (themeIcon) themeIcon.textContent = theme === "light" ? "☾" : "☀";
@@ -205,8 +208,8 @@
     var chatScript = document.createElement("script");
     chatScript.async = true;
     chatScript.src = shellScript && shellScript.src
-      ? new URL("tawk-chat.js", shellScript.src).href
-      : "/ead/assets/tawk-chat.js";
+      ? new URL("tawk-chat.js?v=53", shellScript.src).href
+      : "/ead/assets/tawk-chat.js?v=53";
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 
