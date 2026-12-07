@@ -1,7 +1,6 @@
 (function(){
 "use strict";
 var reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-var fine=window.matchMedia("(hover:hover) and (pointer:fine)");
 var supportsVT=typeof document.startViewTransition==="function";
 
 function stagger(){
@@ -17,50 +16,6 @@ function stagger(){
       el.style.transitionDelay=(d/1000)+"s";
     });
   });
-}
-
-function cursor(){
-  if(!fine.matches||reduced.matches)return;
-  var ring=document.createElement("div");
-  ring.className="m-cursor";
-  ring.setAttribute("aria-hidden","true");
-  ring.style.cssText="position:fixed;left:0;top:0;pointer-events:none;z-index:9999;";
-  document.body.appendChild(ring);
-  var x=-100,y=-100,rx=-100,ry=-100,hot=false,shown=false,lastTarget=null,dirty=false;
-
-  document.addEventListener("pointermove",function(e){
-    if(e.pointerType==="touch")return;
-    x=e.clientX;y=e.clientY;dirty=true;
-    if(!shown){rx=x;ry=y;shown=true;ring.classList.add("on");}
-    if(e.target!==lastTarget){
-      lastTarget=e.target;
-      var t=e.target;
-      var nowHot=!!(t&&t.closest&&t.closest("a,button,summary,.card,.qcard,article"));
-      if(nowHot!==hot){hot=nowHot;ring.classList.toggle("hot",hot);}
-    }
-    wake();
-  },{passive:true});
-
-  document.addEventListener("pointerleave",function(){
-    shown=false;dirty=false;ring.classList.remove("on");
-  });
-
-  document.addEventListener("pointerdown",function(){
-    if(reduced.matches||!shown)return;
-    ring.style.transform="translate3d("+rx+"px,"+ry+"px,0) scale(.82)";
-    dirty=true;wake();
-  },{passive:true});
-
-  return function tick(){
-    if(!shown)return false;
-    rx+=(x-rx)*0.22;
-    ry+=(y-ry)*0.22;
-    if(Math.abs(x-rx)<0.1&&Math.abs(y-ry)<0.1){rx=x;ry=y;}
-    if(!dirty&&rx===x&&ry===y)return false;
-    dirty=false;
-    ring.style.transform="translate3d("+rx+"px,"+ry+"px,0)";
-    return rx!==x||ry!==y;
-  };
 }
 
 function progress(){
@@ -133,25 +88,8 @@ function theme(){
   },true);
 }
 
-var tickers=[];
-var running=false;
-function loop(){
-  var active=false;
-  for(var i=0;i<tickers.length;i++){if(tickers[i]())active=true;}
-  if(!active){running=false;return;}
-  requestAnimationFrame(loop);
-}
-function wake(){
-  if(reduced.matches||running||!tickers.length)return;
-  running=true;
-  requestAnimationFrame(loop);
-}
-
 function boot(){
   stagger();
-  var ring=cursor();
-  if(ring)tickers.push(ring);
-  tickers=tickers.filter(Boolean);
   progress();
   header();
   theme();
@@ -161,9 +99,4 @@ function boot(){
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
 else boot();
 
-var onChange=function(){
-  if(reduced.matches){running=false;return;}
-};
-if(reduced.addEventListener)reduced.addEventListener("change",onChange);
-else if(reduced.addListener)reduced.addListener(onChange);
 })();

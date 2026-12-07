@@ -1,10 +1,9 @@
 /* ============================================================
    reader-tools.js — দীর্ঘ প্রবন্ধের পাঠ-সহায়ক
    ------------------------------------------------------------
-   • সূচিপত্র: প্রবন্ধের প্রতিটি <h2>-কে id দিয়ে ডান পাশে ভাসমান
-     একটা সংক্ষিপ্ত সূচি বানায়; স্ক্রল করলে কোন অংশে আছেন তা দেখায়
-     ও উপরে একটা সরু অগ্রগতি-রেখা ভরে। চওড়া পর্দায় (≥1240px) দেখা যায়,
-     স্পর্শ-পর্দা/ছোট পর্দায় কিছুই যোগ হয় না।
+   • সূচিপত্র: প্রবন্ধের প্রতিটি <h2>-কে id দিয়ে চওড়া পর্দায়
+     ভাসমান সূচি এবং ছোট পর্দায় খোলা-বন্ধ করা যায় এমন সূচি বানায়।
+     ভাসমান সূচিতে বর্তমান অংশ ও পড়ার অগ্রগতি দেখায়।
    • উদ্ধৃতি-কপি: লেখকের নাম, শিরোনাম ও লিংক এক ক্লিকে কপি —
      সূত্র উল্লেখ করে কেউ সহজে শেয়ার করতে পারে।
 
@@ -45,6 +44,25 @@
     h.id = id;
   });
   heads = heads.filter(function (h) { return h.id; });
+
+  /* Smaller screens get an in-flow, keyboard-friendly table of contents.
+     Native anchors keep deep links and browser navigation working. */
+  var inlineToc = doc.createElement("details");
+  inlineToc.className = "rd-inline-toc";
+  var summary = doc.createElement("summary");
+  summary.textContent = "এই প্রবন্ধের সূচিপত্র (" + bn(heads.length) + ")";
+  inlineToc.appendChild(summary);
+  var inlineList = doc.createElement("ol");
+  heads.forEach(function (h) {
+    var item = doc.createElement("li");
+    var link = doc.createElement("a");
+    link.href = "#" + h.id;
+    link.textContent = h.textContent.replace(/\s+/g, " ").trim();
+    item.appendChild(link);
+    inlineList.appendChild(item);
+  });
+  inlineToc.appendChild(inlineList);
+  body.insertBefore(inlineToc, body.firstChild);
 
   /* ------------------------------------------------------ *
    * ২) ডান পাশের সূচিপত্র
