@@ -90,7 +90,7 @@
   <input type="text" name="_honey" id="ah" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
   <label for="aq" style="margin-top:14px">আপনার যুক্তি, প্রশ্ন বা মতামত <span class="req" aria-hidden="true">*</span></label><textarea id="aq" name="body" minlength="8" maxlength="5000" required aria-required="true" placeholder="নাস্তিকতা বা তুলনামূলক ধর্মতত্ত্বের বিষয়টি সংক্ষেপে লিখুন…"></textarea>
   <p class="req-note"><span aria-hidden="true">*</span> চিহ্নিত ঘরগুলো পূরণ করা আবশ্যক।</p>
-  <p class="ask-feedback-privacy">বার্তাটি ইমেইলেও যাবে এবং অ্যাডমিন ইনবক্সে সংরক্ষিত হবে। প্রশ্নের লেখা উত্তরসহ Admin অনুমোদন করলে <a href="answers.html">“প্রশ্নোত্তর” পাতায়</a> প্রকাশিত হতে পারে; আপনার নাম, যোগাযোগ ও ধর্মীয় পরিচয় সেখানে দেখানো হবে না।</p>
+  <p class="ask-feedback-privacy">বার্তাটি অ্যাডমিন ইনবক্সে জমা দেওয়ার ও ইমেইল সেবায় পাঠানোর চেষ্টা হবে। প্রশ্নের লেখা উত্তরসহ Admin অনুমোদন করলে <a href="answers.html">“প্রশ্নোত্তর” পাতায়</a> প্রকাশিত হতে পারে; আপনার নাম, যোগাযোগ ও ধর্মীয় পরিচয় সেখানে দেখানো হবে না।</p>
   <button type="submit" class="askbtn" id="askbtn" disabled>বার্তা পাঠান</button><noscript><p>বার্তা পাঠাতে JavaScript চালু করুন, অথবা <a href="contact.html">যোগাযোগের অন্য মাধ্যম</a> ব্যবহার করুন।</p></noscript><div id="askm" role="status" aria-live="polite"></div>
   <p style="color:var(--muted);font-size:13.6px;margin-top:14px">ইমেইল পাঠানো না গেলে বার্তাটি কপি করে বা WhatsApp/Messenger-এ পাঠাতে পারবেন। চাইলে <a href="https://www.facebook.com/ebrahim.rahul" target="_blank" rel="noopener" style="color:var(--gold2)">Facebook</a>, <a href="https://www.instagram.com/ead2212/" target="_blank" rel="noopener" style="color:var(--gold2)">Instagram</a>, <a href="https://www.reddit.com/user/Zealousideal_Dig2819/" target="_blank" rel="noopener" style="color:var(--gold2)">Reddit</a> বা <a href="https://x.com/ebrahimn23o" target="_blank" rel="noopener" style="color:var(--gold2)">X</a>-এও পাঠাতে পারেন। তথ্য বা অনুবাদ সংশোধনের ক্ষেত্রে আমাদের <a href="policy.html" style="color:var(--gold2);text-decoration:underline;text-underline-offset:3px">উৎস ও সংশোধন নীতি</a> দেখে নির্দিষ্ট পাতা ও সূত্র উল্লেখ করুন।</p>
 </form>
@@ -265,25 +265,40 @@
         var old = asb.textContent;
         asb.disabled = true;
         asb.textContent = "পাঠানো হচ্ছে…";
-        m.textContent = "";
+        m.textContent = "প্রশ্নটি পাঠানো হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন…";
         var payload = {
           "নাম": (an.value || "").trim(),
           "যোগাযোগ": (ac.value || "").trim(),
           "বিষয়": at2.value,
           "ধর্মীয় পরিচয়": (ar && ar.value) ? ar.value : "",
           "প্রশ্ন": q,
+          "_url": "https://ebrahim-ead.github.io/ead/ask.html",
           "_subject": "নতুন বার্তা (ead সাইট) — " + at2.value,
           "_template": "table",
           "_captcha": "false",
           "_honey": (document.getElementById("ah") || {}).value || ""
         };
         var workerApi = "https://ead-content-admin.www-mdrazu55555.workers.dev/api/public/questions";
-        var inboxAttempt = Promise.resolve().then(function () {
+        // Bound each path independently. A timeout means the outcome is unknown, not that it definitely failed.
+        function withDeadline(work) {
+          var controller = typeof AbortController === "function" ? new AbortController() : null;
+          var timer;
+          var deadline = new Promise(function (_, reject) {
+            timer = setTimeout(function () {
+              if (controller) controller.abort();
+              reject(new Error("timeout"));
+            }, 15000);
+          });
+          return Promise.race([Promise.resolve().then(function () { return work(controller && controller.signal); }), deadline])
+            .finally(function () { clearTimeout(timer); });
+        }
+        var inboxAttempt = withDeadline(function (signal) {
           return fetch(workerApi, {
             method: "POST",
             mode: "cors",
             credentials: "omit",
             cache: "no-store",
+            signal: signal || undefined,
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
             body: JSON.stringify({
               name: payload["নাম"],
@@ -293,41 +308,45 @@
               body: payload["প্রশ্ন"],
               honeypot: payload["_honey"]
             })
-          });
-        }).then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (d) {
-            if (!r.ok || !(d && d.ok)) throw new Error("inbox rejected");
-            return true;
+          }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              return Boolean(r.ok && d && d.ok);
+            });
           });
         }).catch(function () { return false; });
-        var emailAttempt = Promise.resolve().then(function () {
+        var emailAttempt = withDeadline(function (signal) {
           return fetch(FS_FORM, {
             method: "POST",
+            signal: signal || undefined,
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
             body: JSON.stringify(payload)
+          }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              if (r.ok && d && String(d.success) === "true") return { accepted: true };
+              return { accepted: false, activation: /activat/i.test(String((d && d.message) || "")) };
+            });
           });
-        }).then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (d) {
-            /* FormSubmit সফল হলে {"success":"true", ...} দেয় */
-            if (!(d && String(d.success) === "true")) throw new Error("email rejected");
-            return true;
-          });
-        }).catch(function () { return false; });
+        }).catch(function () { return { accepted: false }; });
         Promise.all([inboxAttempt, emailAttempt]).then(function (results) {
-          var inboxSaved = results[0], emailSent = results[1];
-          if (inboxSaved && emailSent) {
+          m.textContent = "";
+          var inboxSaved = results[0], email = results[1];
+          if (inboxSaved && email.accepted) {
             m.textContent = "";
             var okP = document.createElement("p");
             okP.className = "ask-ok";
-            okP.textContent = "✓ আপনার বার্তা ইমেইলে পাঠানো হয়েছে এবং Admin inbox-এ জমা হয়েছে — ধন্যবাদ!";
+            okP.textContent = "✓ প্রশ্নটি Admin inbox-এ জমা হয়েছে। ইমেইল সেবা অনুরোধ গ্রহণ করেছে; ইমেইল পৌঁছেছে কি না এখানে নিশ্চিত করা যায় না।";
             m.appendChild(okP);
             aq.value = "";
           } else if (inboxSaved) {
-            prepare("প্রশ্নটি Admin inbox-এ জমা হয়েছে, তবে ইমেইল পাঠানো নিশ্চিত হয়নি। নিচের কপি/WhatsApp বিকল্প ব্যবহার করুন।");
-          } else if (emailSent) {
-            prepare("ইমেইল পাঠানো হয়েছে, তবে Admin inbox-এ সংরক্ষণ নিশ্চিত হয়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।");
+            prepare("প্রশ্নটি Admin inbox-এ জমা হয়েছে, তবে ইমেইল সেবায় পাঠানো নিশ্চিত নয়। " +
+              (email.activation ? "ইমেইল সেবাটি সক্রিয় করা প্রয়োজন হতে পারে। " : "") +
+              "আবার জমা না দিলেও হবে; প্রয়োজনে নিচের বিকল্প ব্যবহার করুন।");
+          } else if (email.accepted) {
+            prepare("ইমেইল সেবা অনুরোধ গ্রহণ করেছে, তবে ইমেইল পৌঁছেছে কি না বা Admin inbox-এ জমা হয়েছে কি না নিশ্চিত নয়। আবার পাঠালে একই প্রশ্ন দুবার জমা হতে পারে।");
           } else {
-            prepare("ইমেইল বা Admin inbox—কোনোটিতেই পাঠানো নিশ্চিত হয়নি। নিচের বার্তাটি কপি করে বা বিকল্প মাধ্যমে পাঠান।");
+            prepare("ইমেইল বা Admin inbox—কোনোটির ফল নিশ্চিত করা যায়নি। " +
+              (email.activation ? "ইমেইল সেবাটি সক্রিয় করা প্রয়োজন হতে পারে। " : "") +
+              "আবার পাঠালে একই প্রশ্ন দুবার জমা হতে পারে; প্রয়োজনে নিচের বিকল্প ব্যবহার করুন।");
           }
         }).finally(function () {
           asb.disabled = false;
