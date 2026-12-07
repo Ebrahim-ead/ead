@@ -196,34 +196,6 @@
     }
   }
 
-  /* ---- pointer-reactive 3D lighting and tilt (desktop pointers only) ---- */
-  function tilt() {
-    if (rm || !window.matchMedia || !window.matchMedia("(hover:hover) and (pointer:fine)").matches) return;
-    var sel = ".card,.qcard,.stat,.infobox,.book-part,.article-card,.cta,.profile-card,.book-teaser,.book-hero,.book-wrap-card,.hero-photo,.about-photo,.book-cover,.book-teaser-art,.book-wrap-image";
-    var imageSel = ".hero-photo,.about-photo,.book-cover,.book-teaser-art,.book-wrap-image";
-    var wideSel = ".cta,.profile-card,.book-teaser,.book-hero,.book-wrap-card";
-    document.addEventListener("pointermove", function (e) {
-      var el = e.target.closest ? e.target.closest(sel) : null;
-      if (!el) return;
-      var r = el.getBoundingClientRect();
-      var maxWidth = el.matches(wideSel) ? 1220 : 720;
-      if (!r.width || !r.height || r.width > maxWidth || r.height > 840) return;
-      var x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      var y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-      var maxAngle = el.matches(imageSel) ? 7.4 : (el.matches(wideSel) ? 2.7 : 5.8);
-      el.style.setProperty("--pointer-x", (x * 100).toFixed(1) + "%");
-      el.style.setProperty("--pointer-y", (y * 100).toFixed(1) + "%");
-      el.style.transform = "perspective(980px) rotateX(" + (-(y - .5) * maxAngle).toFixed(2) + "deg) rotateY(" + ((x - .5) * maxAngle).toFixed(2) + "deg) translateY(-4px)";
-    }, { passive: true });
-    document.addEventListener("pointerout", function (e) {
-      var el = e.target.closest ? e.target.closest(sel) : null;
-      if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) return;
-      el.style.transform = "";
-      el.style.removeProperty("--pointer-x");
-      el.style.removeProperty("--pointer-y");
-    }, { passive: true });
-  }
-
   /* ---- tawk.to live chat (shared by the site's standard pages) ---- */
   (function () {
     if (window.__eadTawkBootstrapRequested) return;
@@ -238,5 +210,5 @@
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 
-  document.addEventListener("DOMContentLoaded", function () { shell(); revealObs(); tilt(); });
+  document.addEventListener("DOMContentLoaded", function () { shell(); revealObs(); });
 })();

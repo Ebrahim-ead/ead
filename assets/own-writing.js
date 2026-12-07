@@ -114,8 +114,17 @@
     anchor.appendChild(element('h3', '', article.title));
     if (article.subtitle) anchor.appendChild(element('p', 'article-card-subtitle', article.subtitle));
     anchor.appendChild(element('p', 'article-card-excerpt', article.excerpt));
-    if (record.readerSubmission && article.authorName) {
-      anchor.appendChild(element('p', 'article-card-subtitle', 'লেখক: ' + article.authorName));
+    var author = record.readerSubmission ? article.authorName : 'Ebrahim Ead';
+    var published = record.publishedAt && new Date(record.publishedAt);
+    if (author || (published && Number.isFinite(published.getTime()))) {
+      var meta = element('span', 'article-card-meta');
+      if (author) meta.appendChild(element('span', '', 'লেখক: ' + author));
+      if (published && Number.isFinite(published.getTime())) {
+        var date = element('time', '', new Intl.DateTimeFormat('bn-BD', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(published));
+        date.dateTime = published.toISOString();
+        meta.appendChild(date);
+      }
+      anchor.appendChild(meta);
     }
     var more = element('span', 'article-card-more');
     more.appendChild(document.createTextNode('সম্পূর্ণ লেখা পড়ুন '));
@@ -316,6 +325,22 @@
       appendTextBlocks(sourceSection, article.sources);
       sourceSection.appendChild(element('p', 'article-refs-note', 'তথ্যসূত্রের বক্তব্য মূল উৎসের সঙ্গে মিলিয়ে দেখুন।'));
       body.appendChild(sourceSection);
+    }
+    var headings = Array.prototype.slice.call(body.querySelectorAll('h2'));
+    if (headings.length >= 3) {
+      var toc = element('details', 'rd-inline-toc rd-inline-toc-dynamic');
+      toc.appendChild(element('summary', '', 'এই লেখার সূচিপত্র'));
+      var tocList = element('ol');
+      headings.forEach(function (heading, index) {
+        heading.id = 'reading-section-' + (index + 1);
+        var item = element('li');
+        var link = element('a', '', heading.textContent);
+        link.href = '#' + heading.id;
+        item.appendChild(link);
+        tocList.appendChild(item);
+      });
+      toc.appendChild(tocList);
+      body.insertBefore(toc, body.firstChild);
     }
     contentWrap.appendChild(body);
     contentSection.appendChild(contentWrap);

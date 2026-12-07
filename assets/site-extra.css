@@ -174,3 +174,88 @@ html[data-theme="light"] .answer-card-topic{color:#765000}
 
 
 
+
+/* A quieter, consistent visual system for the shared site shell. */
+.aura { animation:none; opacity:.72; }
+.orb { opacity:.16; animation:none; }
+.grid-tex { opacity:.24; }
+.badge .dot::after, .g-kicker .dot::after { animation:none; opacity:.25; }
+.card, .qcard, .infobox, .article-card, .book-teaser, .cta { border-radius:18px; }
+.article-list-grid .article-card { max-width:none; border-color:var(--line); box-shadow:0 12px 30px rgba(0,0,0,.16); }
+.article-list-grid .article-card:hover { transform:translateY(-3px); border-color:rgba(245,184,28,.48); box-shadow:0 16px 36px rgba(0,0,0,.22); }
+.article-list-grid .article-card-link { padding:24px; }
+.article-list-grid .article-card h3 { line-height:1.45; }
+.article-card-meta { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.6; }
+.article-card-meta span + time::before { content:'·'; margin-right:14px; }
+.article-card-more { margin-top:auto; }
+.article-body { max-width:760px; font-size:18px; line-height:1.95; }
+.article-body h2 { scroll-margin-top:95px; }
+.article-body p { margin-bottom:1.1em; }
+.rd-inline-toc { margin:0 0 30px; padding:0 18px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.rd-inline-toc summary { min-height:52px; display:flex; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; font-size:15px; font-weight:700; color:var(--gold2); list-style:none; }
+.rd-inline-toc summary::-webkit-details-marker { display:none; }
+.rd-inline-toc summary::after { content:'+'; font-size:21px; font-weight:400; }
+.rd-inline-toc[open] summary::after { content:'−'; }
+.rd-inline-toc ol { margin:0 0 15px; padding-left:24px; max-height:50vh; overflow:auto; }
+.rd-inline-toc li { margin:0; padding:0; }
+.rd-inline-toc a { display:block; padding:7px 3px; color:var(--text); line-height:1.6; text-decoration:none; }
+.rd-inline-toc a:hover { color:var(--gold2); }
+.rd-inline-toc summary:focus-visible, .rd-inline-toc a:focus-visible, .home-discover-card:focus-visible { outline:2px solid var(--gold2); outline-offset:3px; }
+@media (min-width:1400px) { .rd-inline-toc:not(.rd-inline-toc-dynamic) { display:none; } }
+html[data-theme="light"] .article-list-grid .article-card { border-color:rgba(27,57,75,.16); box-shadow:0 12px 30px rgba(31,59,76,.08); }
+html[data-theme="light"] .rd-inline-toc { background:rgba(255,255,255,.78); }
+html[data-theme="light"] .rd-inline-toc summary, html[data-theme="light"] .rd-inline-toc a:hover { color:#765000; }
+
+/* Homepage pathways: the three main destinations at a glance. */
+.home-discover { padding:48px 0 50px; }
+.home-discover-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:20px; }
+.home-discover-card { min-height:132px; display:grid; grid-template-columns:auto 1fr auto; align-items:start; gap:15px; padding:22px; border:1px solid var(--line); border-radius:18px; background:rgba(13,30,42,.85); transition:border-color .2s,background .2s; }
+.home-discover-card:hover { border-color:rgba(245,184,28,.55); background:rgba(20,40,52,.95); }
+.home-discover-card b, .home-discover-card small { display:block; }
+.home-discover-card b { color:var(--text); font-size:18px; }
+.home-discover-card small { color:var(--muted); font-size:13px; line-height:1.6; margin-top:5px; }
+.home-discover-card > span:last-child, .home-discover-number { color:var(--gold2); }
+.home-discover-number { font-size:12px; font-weight:700; padding-top:4px; }
+html[data-theme="light"] .home-discover-card { background:rgba(255,255,255,.85); border-color:rgba(27,57,75,.16); }
+html[data-theme="light"] .home-discover-card:hover { background:#fff; border-color:rgba(155,101,0,.45); }
+html[data-theme="light"] .home-discover-card > span:last-child, html[data-theme="light"] .home-discover-number { color:#765000; }
+@media (max-width:760px) {
+  .home-discover { padding:36px 0; }
+  .home-discover-grid { grid-template-columns:1fr; gap:10px; }
+  .home-discover-card { min-height:88px; padding:16px 18px; align-items:center; }
+  .article-body { font-size:17px; line-height:1.9; }
+  .article-list-grid .article-card-link { padding:20px; }
+  .hero .btns .btn { min-height:48px; }
+}
+@media (prefers-reduced-motion:reduce) { .home-discover-card { transition:none; } }
+
+/* Larger, calmer touch targets without changing the existing menu behavior. */
+@media (max-width:1080px) {
+  .nav { overscroll-behavior:contain; }
+  .nav > a, .nav-item > a { min-height:50px; }
+  .nav-sub-toggle { min-width:46px; min-height:46px; }
+  .nav.open > a, .nav.open .nav-sub-item { animation:none!important; }
+}
+
+/* CSS-drawn controls stay legible even on devices without symbol fonts. */
+.theme-toggle { font-family:inherit; }
+.theme-toggle-icon { font-size:0; width:17px; height:17px; display:inline-grid; place-items:center; }
+.theme-toggle-icon::before { content:''; display:block; width:11px; height:11px; border:2px solid currentColor; border-radius:50%; }
+html[data-theme="light"] .theme-toggle-icon::before { border:0; width:13px; height:13px; box-shadow:inset -4px -2px 0 0 currentColor; transform:rotate(-30deg); }
+.burger { position:relative; font-size:0!important; }
+.burger::before, .burger::after { content:''; position:absolute; width:20px; height:2px; border-radius:2px; background:currentColor; }
+.burger::before { transform:translateY(-6px); box-shadow:0 6px 0 currentColor; }
+.burger::after { transform:translateY(6px); }
+.burger[aria-expanded="true"]::before { transform:rotate(45deg); box-shadow:none; }
+.burger[aria-expanded="true"]::after { transform:rotate(-45deg); }
+@media (max-width:600px) {
+  .bar .logo-copy small { font-size:10.5px; }
+  .header-actions .theme-toggle { width:44px; min-width:44px; padding:0; justify-content:center; }
+  .header-actions .theme-toggle-label { display:none; }
+}
+@media (max-width:350px) { .bar .logo-copy small { display:none; } }
+.rd-inline-toc ol { list-style:none; padding-left:0; }
+.article-body .rd-inline-toc a { color:var(--text); text-decoration:none; }
+.article-body .rd-inline-toc a:hover { color:var(--gold2); }
+@media (min-width:1000px) { #article-collection-list { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (min-width:620px) and (max-width:999px) { #article-collection-list { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -87,6 +87,7 @@ jobs:
           node tools/test_own_writing.mjs
           node tools/test_own_writing_browser.mjs
           node tools/test_article_labels.mjs
+          node tools/test_design_browser.mjs
           node --disable-warning=ExperimentalWarning tools/test_d1_backup.mjs
           python3 -m unittest tools/test_d1_sitemap.py
 
