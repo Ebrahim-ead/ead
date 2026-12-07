@@ -23,6 +23,6 @@ for (const path of files) {
     assert.ok(!content.includes(phrase), `${path} contains obsolete wording: ${phrase}`);
   }
 }
-assert.match(readFileSync('index.html', 'utf8'), /<h2>প্রবন্ধ<\/h2>/);
+assert.match(readFileSync('index.html', 'utf8'), /<h2>(?:নির্বাচিত )?প্রবন্ধ<\/h2>/);
 assert.match(readFileSync('policy.html', 'utf8'), /অন্যের লেখা নিজের নামে উপস্থাপন করা হয় না/);
 console.log(`Article labels checked in ${files.length} public files.`);

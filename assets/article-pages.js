@@ -15,6 +15,43 @@
   if (!grid) return;
 
   var cards = [];
+  var visibleCards = [];
+  var topics = { all: 'সব বিষয়', history: 'ইতিহাস', philosophy: 'দর্শন ও যুক্তিবিদ্যা', science: 'বিজ্ঞান', religion: 'ধর্ম ও ধর্মতত্ত্ব', other: 'অন্যান্য' };
+  var select = document.createElement('select');
+  select.id = 'article-topic';
+  Object.keys(topics).forEach(function (key) {
+    var option = document.createElement('option');
+    option.value = key; option.textContent = topics[key]; select.appendChild(option);
+  });
+  var filters = document.createElement('div');
+  filters.className = 'article-filters';
+  var label = document.createElement('label'); label.htmlFor = select.id; label.textContent = 'বিষয় অনুযায়ী দেখুন';
+  var status = document.createElement('p'); status.className = 'article-filter-status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+  filters.appendChild(label); filters.appendChild(select); filters.appendChild(status);
+  grid.parentNode.insertBefore(filters, grid);
+  function selectedTopic() {
+    var key = new URLSearchParams(location.search).get('topic') || 'all';
+    return Object.prototype.hasOwnProperty.call(topics, key) ? key : 'all';
+  }
+  function matchesTopic(card, topic) {
+    if (topic === 'all') return true;
+    var kicker = card.querySelector('.article-card-kicker');
+    var text = kicker ? kicker.textContent : '';
+    var groups = { history: /ইতিহাস|ঐতিহাসিক/, philosophy: /দর্শন|যুক্তিবিদ্যা|যুক্তি/, science: /বিজ্ঞান|কসমোলজি|মহাকাশ/, religion: /ধর্ম|তত্ত্ব|ইসলাম|বাইবেল|কুরআন|আকীদা|আক্বীদা/ };
+    if (topic === 'other') return !Object.keys(groups).some(function (key) { return groups[key].test(text); });
+    return groups[topic].test(text);
+  }
+  function pageUrl(page, topic) {
+    var url = new URL(location.href);
+    if (page > 1) url.searchParams.set('page', String(page)); else url.searchParams.delete('page');
+    if (topic !== 'all') url.searchParams.set('topic', topic); else url.searchParams.delete('topic');
+    return url.pathname + url.search + url.hash;
+  }
+  select.value = selectedTopic();
+  select.addEventListener('change', function () {
+    history.pushState({ page: 1 }, '', pageUrl(1, select.value));
+    render(1, true);
+  });
   var scheduled = [];
   var tickTimer = 0;
   var pager = document.querySelector('.pager');
@@ -49,10 +86,11 @@
   }
 
   function totalPages() {
-    return Math.max(1, Math.ceil(cards.length / PER_PAGE));
+    return Math.max(1, Math.ceil(visibleCards.length / PER_PAGE));
   }
 
   function pageFromUrl() {
+    visibleCards = cards.filter(function (card) { return matchesTopic(card, selectedTopic()); });
     var match = /[?&]page=(\d+)/.exec(location.search);
     var page = match ? parseInt(match[1], 10) : 1;
     if (!isFinite(page) || page < 1) page = 1;
@@ -107,6 +145,7 @@
     cards = Array.prototype.slice.call(grid.querySelectorAll(':scope > .article-card'));
     scheduled = [];
     cards.forEach(function (card) {
+      card.dataset.topic = ['history', 'philosophy', 'science', 'religion'].find(function (key) { return matchesTopic(card, key); }) || 'other';
       var time = pubTime(card);
       if (!time) return;
       scheduled.push({ card: card, time: time });
@@ -131,13 +170,18 @@
   }
 
   function render(page, force) {
+    var topic = selectedTopic();
+    select.value = topic;
+    visibleCards = cards.filter(function (card) { return matchesTopic(card, topic); });
     var total = totalPages();
     page = Math.min(Math.max(1, Number(page) || 1), total);
     if (!force && page === current) return;
     current = page;
 
-    if (cards.length <= PER_PAGE) {
-      cards.forEach(function (card) { card.hidden = false; });
+    cards.forEach(function (card) { card.hidden = true; });
+    visibleCards.forEach(function (card, index) { card.hidden = !(index >= (page - 1) * PER_PAGE && index < page * PER_PAGE); });
+    status.textContent = visibleCards.length ? bn(visibleCards.length) + 'টি প্রবন্ধ পাওয়া গেছে' : 'এই বিষয়ে এখন কোনো প্রবন্ধ পাওয়া যায়নি।';
+    if (visibleCards.length <= PER_PAGE) {
       if (pager) pager.hidden = true;
       return;
     }
@@ -149,10 +193,6 @@
       grid.parentNode.insertBefore(pager, grid.nextSibling);
     }
     pager.hidden = false;
-    cards.forEach(function (card, index) {
-      card.hidden = !(index >= (page - 1) * PER_PAGE && index < page * PER_PAGE);
-    });
-
     pager.replaceChildren();
     for (var n = 1; n <= total; n++) {
       if (n > 1) {
@@ -164,7 +204,7 @@
       }
       var anchor = document.createElement('a');
       anchor.className = 'pager-num';
-      anchor.href = n === 1 ? location.pathname : location.pathname + '?page=' + n;
+      anchor.href = pageUrl(n, topic);
       anchor.textContent = bn(n);
       anchor.setAttribute('aria-label', 'পৃষ্ঠা ' + bn(n));
       anchor.setAttribute('data-p', n);
@@ -187,14 +227,14 @@
       live.setAttribute('aria-live', 'polite');
       pager.parentNode.insertBefore(live, pager);
     }
-    var count = page === total ? cards.length - (total - 1) * PER_PAGE : PER_PAGE;
+    var count = page === total ? visibleCards.length - (total - 1) * PER_PAGE : PER_PAGE;
     live.textContent = 'পৃষ্ঠা ' + bn(page) + ' / ' + bn(total) + ' — ' + bn(count) + 'টি প্রবন্ধ';
   }
 
   function go(page) {
     render(page, true);
     try {
-      var url = page === 1 ? location.pathname : location.pathname + '?page=' + page;
+      var url = pageUrl(page, selectedTopic());
       history.pushState({ page: page }, '', url);
     } catch (error) {}
     if (grid.scrollIntoView) grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
