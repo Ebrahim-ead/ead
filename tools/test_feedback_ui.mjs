@@ -188,7 +188,9 @@ equal(inboxBody.religiousIdentity, 'ধর্মীয় নয়', 'Admin inb
 equal(inboxBody.body, 'এটি একটি বিস্তারিত পাঠক-প্রশ্ন।', 'Admin inbox receives the exact question text');
 const emailBody = JSON.parse(emailCall.options.body);
 equal(emailBody['প্রশ্ন'], inboxBody.body, 'The email retains the same question content as the Admin inbox');
-ok(askWindow.document.getElementById('askm').textContent.includes('ইমেইলে পাঠানো হয়েছে'), 'The reader gets a successful dual-delivery confirmation');
+ok(askWindow.document.getElementById('askm').textContent.includes('ইমেইল সেবা অনুরোধ গ্রহণ করেছে'), 'The reader is told only that the email service accepted the request');
+ok(askWindow.document.getElementById('askm').textContent.includes('পৌঁছেছে কি না এখানে নিশ্চিত করা যায় না'), 'Provider acceptance is not represented as proven inbox delivery');
+equal(emailBody._url, 'https://ebrahim-ead.github.io/ead/ask.html', 'FormSubmit receives the public form URL independent of referrer policy');
 
 // If Worker storage fails, successful FormSubmit email delivery remains intact and is reported honestly.
 const partialDom = new JSDOM(askHtml, { url: `${siteOrigin}/ead/ask.html`, runScripts: 'outside-only' });
@@ -208,7 +210,45 @@ partialWindow.document.getElementById('aq').value = 'এটি আরেকট�
 partialWindow.document.getElementById('askbtn').click();
 await tick();
 equal(partialCalls.length, 2, 'A failed Admin inbox request does not cancel the email delivery');
-ok(partialWindow.document.getElementById('askm').textContent.includes('ইমেইল পাঠানো হয়েছে'), 'Partial delivery is clearly distinguished from dual success');
+ok(partialWindow.document.getElementById('askm').textContent.includes('ইমেইল সেবা অনুরোধ গ্রহণ করেছে'), 'Partial delivery is clearly distinguished from dual success');
 ok(partialWindow.document.querySelector('#askm textarea'), 'The original copy/WhatsApp fallback remains available');
+
+// Failures, activation requests, malformed/contradictory responses and stalled providers
+// must not erase the saved Admin question or make unverifiable email delivery claims.
+async function askScenario(emailResponse, options = {}) {
+  const dom = new JSDOM(askHtml, { url: `${siteOrigin}/ead/ask.html`, runScripts: 'outside-only' });
+  const win = dom.window;
+  const realTimer = win.setTimeout.bind(win);
+  win.setTimeout = (fn, ms, ...args) => realTimer(fn, ms === 15000 ? 20 : ms, ...args);
+  const calls = [];
+  win.fetch = (url, init = {}) => {
+    calls.push(String(url));
+    if (String(url).includes('/api/public/questions')) {
+      return options.hangInbox ? new Promise(() => {}) : Promise.resolve(response({ok:true},201));
+    }
+    return options.hangEmail ? new Promise(() => {}) : Promise.resolve(emailResponse);
+  };
+  win.eval(askBehavior); await tick();
+  win.document.getElementById('an').value = 'পরীক্ষা';
+  win.document.getElementById('ac').value = 'test@example.org';
+  win.document.getElementById('ar').value = 'ধর্মীয় নয়';
+  win.document.getElementById('aq').value = 'এটি একটি পরীক্ষামূলক প্রশ্ন।';
+  win.document.getElementById('askbtn').click();
+  await new Promise(resolve => setTimeout(resolve, 60));
+  return { win, calls };
+}
+const activation = await askScenario(response({success:'false', message:'This form needs activation'}));
+ok(activation.win.document.getElementById('askm').textContent.includes('সক্রিয় করা প্রয়োজন হতে পারে'), 'An activation response is shown without claiming email delivery');
+ok(activation.win.document.getElementById('askm').textContent.includes('Admin inbox-এ জমা হয়েছে'), 'Email activation failure does not hide successful inbox saving');
+equal(activation.calls.length, 2, 'Activation failures do not trigger duplicate submissions');
+const httpError = await askScenario(response({success:'true'}, 503));
+ok(httpError.win.document.getElementById('askm').textContent.includes('ইমেইল সেবায় পাঠানো নিশ্চিত নয়'), 'HTTP failure cannot be mistaken for acceptance');
+const hungEmail = await askScenario(null, {hangEmail:true});
+ok(hungEmail.win.document.getElementById('askm').textContent.includes('Admin inbox-এ জমা হয়েছে'), 'A hanging email service does not prevent inbox confirmation');
+equal(hungEmail.win.document.getElementById('askbtn').disabled, false, 'The form recovers after timeout');
+equal(hungEmail.calls.length, 2, 'A timeout does not automatically send duplicates');
+const hungInbox = await askScenario(response({success:'true'}), {hangInbox:true});
+ok(hungInbox.win.document.getElementById('askm').textContent.includes('দুবার জমা হতে পারে'), 'An uncertain inbox outcome warns against accidental duplicate submissions');
+for (const scenario of [activation,httpError,hungEmail,hungInbox]) scenario.win.close();
 
 console.log(`Reader feedback browser UI: ${checks} checks passed.`);
