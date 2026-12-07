@@ -81,7 +81,7 @@
   </div>
 </div></header><div class="nav-backdrop" aria-hidden="true"></div>
 <main id="main-content" tabindex="-1"><section class="phead"><div class="wrap"><h1 class="rv-l">নাস্তিকতা বিষয়ে <span>প্রশ্ন করুন</span></h1>
-  <p class="rv-l" style="--d:.06s">নাস্তিকতা, তুলনামূলক ধর্মতত্ত্ব, স্রষ্টার অস্তিত্ব, বিজ্ঞান বা দর্শন-সম্পর্কিত যুক্তি/আপত্তি নিয়ে আলোচনা করতে পারেন। বার্তাটি ইমেইল ও Admin inbox-এ পাঠানোর চেষ্টা হবে; কোনো পথ ব্যর্থ হলে কপি বা সামাজিক মাধ্যমে পাঠাতে পারবেন।</p>
+  <p class="rv-l" style="--d:.06s">নাস্তিকতা, তুলনামূলক ধর্মতত্ত্ব, স্রষ্টার অস্তিত্ব, বিজ্ঞান বা দর্শন-সম্পর্কিত যুক্তি/আপত্তি নিয়ে আলোচনা করতে পারেন। বার্তাটি Admin inbox-এ জমা দেওয়া হবে এবং ইমেইলেও পাঠানোর চেষ্টা করা হবে।</p>
 </div></section>
 <section style="padding-top:12px"><div class="wrap"><form class="askbox rv" id="ask-form" method="post" novalidate>
   <div class="two"><div><label for="an">নাম <span class="req" aria-hidden="true">*</span></label><input id="an" name="name" maxlength="80" placeholder="নাম বা ছদ্মনাম" required aria-required="true" autocomplete="name"></div><div><label for="ac">ইমেইল / ফোন <span class="req" aria-hidden="true">*</span></label><input id="ac" name="contact" maxlength="200" placeholder="ইমেইল বা ফোন নম্বর" required aria-required="true" autocomplete="email"></div></div>
@@ -92,7 +92,7 @@
   <p class="req-note"><span aria-hidden="true">*</span> চিহ্নিত ঘরগুলো পূরণ করা আবশ্যক।</p>
   <p class="ask-feedback-privacy">বার্তাটি অ্যাডমিন ইনবক্সে জমা দেওয়ার ও ইমেইল সেবায় পাঠানোর চেষ্টা হবে। প্রশ্নের লেখা উত্তরসহ Admin অনুমোদন করলে <a href="answers.html">“প্রশ্নোত্তর” পাতায়</a> প্রকাশিত হতে পারে; আপনার নাম, যোগাযোগ ও ধর্মীয় পরিচয় সেখানে দেখানো হবে না।</p>
   <button type="submit" class="askbtn" id="askbtn" disabled>বার্তা পাঠান</button><noscript><p>বার্তা পাঠাতে JavaScript চালু করুন, অথবা <a href="contact.html">যোগাযোগের অন্য মাধ্যম</a> ব্যবহার করুন।</p></noscript><div id="askm" role="status" aria-live="polite"></div>
-  <p style="color:var(--muted);font-size:13.6px;margin-top:14px">ইমেইল পাঠানো না গেলে বার্তাটি কপি করে বা WhatsApp/Messenger-এ পাঠাতে পারবেন। চাইলে <a href="https://www.facebook.com/ebrahim.rahul" target="_blank" rel="noopener" style="color:var(--gold2)">Facebook</a>, <a href="https://www.instagram.com/ead2212/" target="_blank" rel="noopener" style="color:var(--gold2)">Instagram</a>, <a href="https://www.reddit.com/user/Zealousideal_Dig2819/" target="_blank" rel="noopener" style="color:var(--gold2)">Reddit</a> বা <a href="https://x.com/ebrahimn23o" target="_blank" rel="noopener" style="color:var(--gold2)">X</a>-এও পাঠাতে পারেন। তথ্য বা অনুবাদ সংশোধনের ক্ষেত্রে আমাদের <a href="policy.html" style="color:var(--gold2);text-decoration:underline;text-underline-offset:3px">উৎস ও সংশোধন নীতি</a> দেখে নির্দিষ্ট পাতা ও সূত্র উল্লেখ করুন।</p>
+  <p style="color:var(--muted);font-size:13.6px;margin-top:14px">তথ্য বা অনুবাদ সংশোধনের ক্ষেত্রে আমাদের <a href="policy.html" style="color:var(--gold2);text-decoration:underline;text-underline-offset:3px">উৎস ও সংশোধন নীতি</a> দেখে নির্দিষ্ট পাতা ও সূত্র উল্লেখ করুন।</p>
 </form>
 <div class="founder-card rv" style="margin-top:24px;margin-bottom:0">
   <div class="founder-avatar"><img src="assets/img/founder.webp" alt="Ebrahim Ead-এর পোর্ট্রেট" width="480" height="480" loading="lazy" decoding="async"></div>
@@ -160,7 +160,7 @@
     if (asb) asb.dataset.askEnhanced = "1";
 /* ---------------- বার্তা পাঠানো ----------------
        ১) FormSubmit (https://formsubmit.co) — AJAX, পেজ বদলায় না।
-       ২) ব্যর্থ হলে আগের পথ: কপি / WhatsApp / Messenger (কিছুই হারায় না)। */
+       ২) Admin inbox — প্রশ্ন আলাদাভাবে সংরক্ষণ করা হয়। */
     var FS_FORM = "https://formsubmit.co/ajax/www.mdrazu55555@gmail.com";
     /* ⚠️ FormSubmit-এর /el/nuzomu হলো «Email Link» (হোস্টেড পাতা) — ফর্ম-এন্ডপয়েন্ট
        নয়, তাই সেখানে POST করলে সাবমিশন তৈরি হয় না। আসল ফর্ম-এন্ডপয়েন্ট = ইমেইল
@@ -207,61 +207,7 @@
         }
         if (q.length < 8) { invalid(aq, "অনুগ্রহ করে প্রশ্নটি অন্তত ৮ অক্ষরে লিখুন।"); return; }
 
-        /* পুরোনো পথ — প্রস্তুত-বার্তা, কপি, WhatsApp, Messenger */
-        function prepare(note) {
-          var txt = "প্রশ্ন (" + at2.value + "): " + q +
-            (ar && ar.value ? "\nধর্মীয় পরিচয়: " + ar.value : "") +
-            (an.value ? "\nনাম: " + an.value : "") + (ac.value ? "\nযোগাযোগ: " + ac.value : "");
-          var status = document.createElement("p");
-          status.textContent = note || "বার্তাটি তৈরি হয়েছে। কপি করুন, অথবা সরাসরি WhatsApp বা Messenger-এ পাঠান।";
-          m.appendChild(status);
-          var preview = document.createElement("textarea");
-          preview.className = "ask-message-preview";
-          preview.readOnly = true;
-          preview.value = txt;
-          preview.setAttribute("aria-label", "কপি বা পাঠানোর জন্য প্রস্তুত বার্তা");
-          m.appendChild(preview);
-          var actions = document.createElement("div");
-          actions.className = "ask-output-actions";
-          var copy = document.createElement("button");
-          copy.type = "button";
-          copy.className = "askbtn";
-          copy.textContent = "বার্তা কপি করুন";
-          copy.addEventListener("click", function () {
-            function fallbackCopy() {
-              preview.focus(); preview.select();
-              var ok = false;
-              try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-              status.textContent = ok ? "বার্তাটি কপি হয়েছে।" : "স্বয়ংক্রিয় কপি সম্ভব হয়নি—নিচের লেখাটি নির্বাচন করে কপি করুন।";
-            }
-            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
-              try {
-                Promise.resolve(navigator.clipboard.writeText(txt)).then(function () {
-                  status.textContent = "বার্তাটি কপি হয়েছে। এখন পছন্দের মাধ্যমে পেস্ট করে পাঠান।";
-                }).catch(fallbackCopy);
-              } catch (e) { fallbackCopy(); }
-            } else fallbackCopy();
-          });
-          var whatsapp = document.createElement("a");
-          whatsapp.className = "btn ghost";
-          whatsapp.href = "https://wa.me/8801783543026?text=" + encodeURIComponent(txt);
-          whatsapp.target = "_blank";
-          whatsapp.rel = "noopener";
-          whatsapp.textContent = "WhatsApp-এ পাঠান ↗";
-          /* Messenger: m.me/ইউজারনেম?text= আগে-ভরা বার্তা সাপোর্ট করে; মেসেঞ্জার
-             অ্যাপ/ওয়েবে খসড়াটি খুলে যায়, ব্যবহারকারী চাপ দিলেই যায়। */
-          var messenger = document.createElement("a");
-          messenger.className = "btn ghost ask-msgr";
-          messenger.href = "https://m.me/ebrahim.rahul?text=" + encodeURIComponent(txt);
-          messenger.target = "_blank";
-          messenger.rel = "noopener";
-          messenger.textContent = "Messenger-এ পাঠান ↗";
-          actions.appendChild(copy); actions.appendChild(whatsapp); actions.appendChild(messenger);
-          m.appendChild(actions);
-        }
-
-        /* ইমেইল ও Admin inbox—দুই পথেই পাঠানোর চেষ্টা; একটির ব্যর্থতা অন্যটিকে থামায় না। */
-        if (!window.fetch) { m.textContent = ""; prepare(); return; }
+        if (!window.fetch) { m.textContent = "এই ব্রাউজারে প্রশ্ন পাঠানো সম্ভব নয়। আধুনিক ব্রাউজার ব্যবহার করুন।"; return; }
         var old = asb.textContent;
         asb.disabled = true;
         asb.textContent = "পাঠানো হচ্ছে…";
@@ -318,35 +264,30 @@
           return fetch(FS_FORM, {
             method: "POST",
             signal: signal || undefined,
-            headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify(payload)
+            // Form-encoded requests avoid a JSON CORS preflight and are supported by FormSubmit.
+            headers: { "Accept": "application/json" },
+            body: new URLSearchParams(payload)
           }).then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (d) {
               if (r.ok && d && String(d.success) === "true") return { accepted: true };
-              return { accepted: false, activation: /activat/i.test(String((d && d.message) || "")) };
+              return { accepted: false };
             });
           });
         }).catch(function () { return { accepted: false }; });
         Promise.all([inboxAttempt, emailAttempt]).then(function (results) {
-          m.textContent = "";
           var inboxSaved = results[0], email = results[1];
-          if (inboxSaved && email.accepted) {
-            m.textContent = "";
+          m.textContent = "";
+          if (inboxSaved) {
             var okP = document.createElement("p");
             okP.className = "ask-ok";
-            okP.textContent = "✓ প্রশ্নটি Admin inbox-এ জমা হয়েছে। ইমেইল সেবা অনুরোধ গ্রহণ করেছে; ইমেইল পৌঁছেছে কি না এখানে নিশ্চিত করা যায় না।";
+            okP.textContent = "✓ প্রশ্নটি Admin inbox-এ জমা হয়েছে। " +
+              (email.accepted ? "ইমেইল সেবা অনুরোধ গ্রহণ করেছে; ইমেইল পৌঁছানো নিশ্চিত নয়।" : "ইমেইল পাঠানো নিশ্চিত নয়।");
             m.appendChild(okP);
             aq.value = "";
-          } else if (inboxSaved) {
-            prepare("প্রশ্নটি Admin inbox-এ জমা হয়েছে, তবে ইমেইল সেবায় পাঠানো নিশ্চিত নয়। " +
-              (email.activation ? "ইমেইল সেবাটি সক্রিয় করা প্রয়োজন হতে পারে। " : "") +
-              "আবার জমা না দিলেও হবে; প্রয়োজনে নিচের বিকল্প ব্যবহার করুন।");
           } else if (email.accepted) {
-            prepare("ইমেইল সেবা অনুরোধ গ্রহণ করেছে, তবে ইমেইল পৌঁছেছে কি না বা Admin inbox-এ জমা হয়েছে কি না নিশ্চিত নয়। আবার পাঠালে একই প্রশ্ন দুবার জমা হতে পারে।");
+            m.textContent = "ইমেইল সেবা অনুরোধ গ্রহণ করেছে, তবে প্রশ্ন জমা হয়েছে কি না নিশ্চিত নয়। আবার পাঠালে একই প্রশ্ন দুবার জমা হতে পারে।";
           } else {
-            prepare("ইমেইল বা Admin inbox—কোনোটির ফল নিশ্চিত করা যায়নি। " +
-              (email.activation ? "ইমেইল সেবাটি সক্রিয় করা প্রয়োজন হতে পারে। " : "") +
-              "আবার পাঠালে একই প্রশ্ন দুবার জমা হতে পারে; প্রয়োজনে নিচের বিকল্প ব্যবহার করুন।");
+            m.textContent = "প্রশ্ন জমা হয়েছে কি না নিশ্চিত করা যায়নি। আপনার লেখা মুছে যায়নি; আবার পাঠালে একই প্রশ্ন দুবার জমা হতে পারে।";
           }
         }).finally(function () {
           asb.disabled = false;
