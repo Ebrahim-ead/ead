@@ -76,6 +76,9 @@ for (const file of files) {
   const footer = window.document.querySelector('footer');
   check(nav, `${page}: shared site navigation exists`);
   check(footer, `${page}: footer exists`);
+  const bookSection = [...footer.querySelectorAll('.footer-heading')].find((heading) => heading.textContent.trim() === 'বই ও ধর্মীয় গ্রন্থ');
+  const bookLinks = bookSection ? [...bookSection.parentElement.querySelectorAll('ul a')].map((anchor) => new URL(anchor.href, url).pathname) : [];
+  check(bookLinks.join('|') === ['/ead/quran.html', '/ead/hadith.html', '/ead/atheism.html', '/ead/books.html', '/ead/grantho.html'].join('|'), `${page}: Quran and Hadith lead the books footer links`);
 
   const document = window.document;
   const searchButtons = [...document.querySelectorAll('[data-search-open]')];
