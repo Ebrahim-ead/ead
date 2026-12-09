@@ -405,11 +405,3 @@ html[data-theme="light"]::-webkit-scrollbar-thumb { background:#94aab9; border-c
 html[data-theme="light"] .article-card-more,
 html[data-theme="light"] .article-card-kicker,
 html[data-theme="light"] .scrollhint { color:#704900; }
-.chat-launcher { position:fixed; right:max(16px, env(safe-area-inset-right)); bottom:max(18px, env(safe-area-inset-bottom)); z-index:90; display:flex; flex-direction:column-reverse; align-items:flex-end; gap:8px; max-width:calc(100vw - 32px); }
-.chat-launcher[hidden] { display:none; }
-.chat-launcher-button { min-height:48px; padding:10px 18px; border:1px solid #ffcf5d; border-radius:999px; background:#eeb321; color:#101820; box-shadow:0 4px 18px rgba(0,0,0,.35); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
-.chat-launcher-button:hover { background:#ffcf5d; }
-.chat-launcher-button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
-.chat-launcher-button:disabled { opacity:.85; cursor:wait; }
-.chat-launcher-status:not(:empty) { padding:8px 12px; border:1px solid var(--line2); border-radius:10px; background:var(--bg2); color:var(--text); box-shadow:0 4px 16px rgba(0,0,0,.25); font-size:13px; line-height:1.6; max-width:280px; }
-@media print { .chat-launcher { display:none; } }

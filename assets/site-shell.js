@@ -208,8 +208,8 @@
     var chatScript = document.createElement("script");
     chatScript.async = true;
     chatScript.src = shellScript && shellScript.src
-      ? new URL("tawk-chat.js?v=56", shellScript.src).href
-      : "/ead/assets/tawk-chat.js?v=56";
+      ? new URL("tawk-chat.js?v=57", shellScript.src).href
+      : "/ead/assets/tawk-chat.js?v=57";
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 

@@ -32,13 +32,12 @@ try {
   const base=`http://127.0.0.1:${server.address().port}/ead/`;
   browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args.filter(a=>a!=='--disable-web-security'),headless:true});
   const context=await browser.newContext({viewport:{width:1280,height:800},reducedMotion:'reduce',serviceWorkers:'block'});
-  let chatRequests=0, failChat=false, formRequests=[];
+  let chatRequests=0, formRequests=[];
   await context.route('https://**/*',route=>{
     const url=route.request().url();
     if(url.startsWith('https://embed.tawk.to/')) {
       chatRequests++;
-      if(failChat) return route.abort();
-      return route.fulfill({status:200,contentType:'application/javascript',body:`window.__chatEvents=[];Tawk_API.showWidget=()=>__chatEvents.push('show');Tawk_API.maximize=()=>__chatEvents.push('maximize');Tawk_API.hideWidget=()=>__chatEvents.push('hide');Tawk_API.onLoad();`});
+      return route.fulfill({status:200,contentType:'application/javascript',body:`window.__tawkMockLoaded = true;`});
     }
     if(url.includes('/api/public/questions')||url.includes('formsubmit.co/ajax/')) {
       formRequests.push(url);
@@ -60,30 +59,19 @@ try {
   const quranResult=page.locator('.ss-result a[href$="quran.html"] .ss-desc').first();
   await quranResult.waitFor(); assert.match(await quranResult.textContent(),/…$/,'truncated search description ends with ellipsis');
   await page.keyboard.press('Escape');
-  assert.equal(chatRequests,0,'third party chat is not loaded without user request');
-  const launcher = page.locator('.chat-launcher');
-  await launcher.waitFor({state:'visible'});
-  assert.equal(await launcher.evaluate(el=>getComputedStyle(el).position),'fixed','chat launcher floats in the viewport');
-  const desktopBefore = await launcher.boundingBox();
-  await page.evaluate(()=>window.scrollTo(0,800));
-  assert.equal(Math.round((await launcher.boundingBox()).y),Math.round(desktopBefore.y),'chat launcher remains visible when scrolling');
-  await page.locator('.chat-launcher-button').click(); await page.waitForFunction(()=>window.__chatEvents?.includes('maximize'));
-  assert.equal(chatRequests,1); assert.equal(await launcher.isVisible(),false,'launcher hides while the chat is open');
-  await page.evaluate(()=>window.Tawk_API.onChatMinimized()); assert.equal(await launcher.isVisible(),true,'launcher returns when chat is minimized'); assert.deepEqual(await page.evaluate(()=>window.__chatEvents),['show','maximize','hide']);
+  await page.waitForFunction(()=>window.__tawkMockLoaded === true);
+  assert.equal(chatRequests,1,'default tawk embed loads automatically once');
+  assert.equal(await page.locator('.chat-launcher, .chat-launcher-button').count(),0,'custom chat button is absent');
+  assert.equal(await page.evaluate(()=>typeof window.Tawk_API.onChatMinimized),'undefined','default minimize behavior is not overridden');
+  assert.equal(await page.evaluate(()=>typeof window.Tawk_API.onLoad),'undefined','widget is not automatically maximized or hidden');
   await page.evaluate(()=>{document.title='পরিবর্তিত শিরোনাম';}); await page.waitForTimeout(10); await page.evaluate(()=>{document.title='1 new message';}); await page.waitForFunction(()=>document.title==='পরিবর্তিত শিরোনাম');
   await page.goto(base+'ask.html'); assert.equal(await page.locator('#ask-form input,#ask-form select,#ask-form textarea').count(),6);
   await page.locator('#an').fill('পরীক্ষার পাঠক'); await page.locator('#ac').fill('reader@example.org'); await page.locator('#ar').selectOption('বলতে চাই না'); await page.locator('#aq').fill('এটি একটি পরীক্ষামূলক বিস্তারিত প্রশ্ন।');
   await page.locator('#an').press('Enter'); await page.locator('#askm .ask-ok').waitFor(); assert.equal(formRequests.length,2,'Enter attempts both delivery channels');
   await page.setViewportSize({width:375,height:812});
   await page.goto(base+'index.html');
-  await page.locator('.chat-launcher').waitFor({state:'visible'});
-  const mobileBox = await page.locator('.chat-launcher-button').boundingBox();
-  assert.ok(mobileBox.width >= 44 && mobileBox.height >= 44 && mobileBox.x >= 0 && mobileBox.x + mobileBox.width <= 375 && mobileBox.y + mobileBox.height <= 812, 'mobile launcher is tappable and within viewport');
-  await page.locator('.chat-launcher-button').click();
-  await page.waitForFunction(()=>window.__chatEvents?.includes('maximize'));
-  assert.equal(await page.locator('.chat-launcher').isVisible(),false);
-  await page.evaluate(()=>window.Tawk_API.onChatMinimized());
-  assert.equal(await page.locator('.chat-launcher').isVisible(),true);
+  await page.waitForFunction(()=>window.__tawkMockLoaded === true);
+  assert.equal(await page.locator('.chat-launcher-button').count(),0,'no custom launcher on mobile');
   await page.locator('.burger').click();
   await page.locator('#site-nav').waitFor({state:'visible'});
   assert.equal(await page.locator('#site-nav').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(8, 23, 32)');
@@ -99,15 +87,13 @@ try {
   await page.locator('.burger').click();
   await page.goto(base+'hadith.html'); assert.equal(await page.locator('#h-search').getAttribute('placeholder'),'হাদিস খুঁজুন — যেমন ১:৫');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-  failChat=true; await page.locator('.chat-launcher-button').click(); await page.locator('.chat-launcher-status').getByText('চ্যাট লোড হয়নি।', {exact:false}).waitFor();
-  assert.equal(await page.locator('.chat-launcher-button').isEnabled(),true,'chat error permits retry');
-  failChat=false; await page.locator('.chat-launcher-button').click(); await page.waitForFunction(()=>window.__chatEvents?.includes('maximize'));
-  assert.equal(await page.locator('.chat-launcher-status').textContent(),'');
+  await page.waitForFunction(()=>window.__tawkMockLoaded === true);
+  assert.equal(await page.locator('.chat-launcher-button').count(),0,'no custom launcher on directly embedded pages');
   const noJs=await browser.newContext({javaScriptEnabled:false,viewport:{width:375,height:812}});
   const plain=await noJs.newPage(); await plain.goto(base+'ask.html');
   assert.equal(await plain.locator('#askbtn').isDisabled(),true);
   await plain.locator('#an').fill('test'); await plain.locator('#an').press('Enter');
   assert.ok(plain.url().endsWith('/ask.html'),'disabled JavaScript must not submit personal fields in the URL');
   await noJs.close();
-  console.log('Reported issues: desktop submenu, optional chat, title, Enter submit, mobile drawer and themes passed.');
+  console.log('Reported issues: desktop submenu, default chat bootstrap, title, Enter submit, mobile drawer and themes passed.');
 } finally {if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
