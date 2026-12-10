@@ -476,6 +476,8 @@
       loginForm.classList.add("is-error");
       const message = error.status === 401
         ? "পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।"
+        : error.status === 429
+          ? "অনেক অনুরোধ এসেছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।"
         : error.status === 403
           ? "এই ওয়েবসাইট থেকে অ্যাডমিন সংযোগ অনুমোদিত নয়।"
           : error.status === 503

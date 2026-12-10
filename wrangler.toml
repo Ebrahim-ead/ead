@@ -23,3 +23,12 @@ binding = "CONTENT_DB"
 database_name = "eadd1"
 database_id = "d63b188d-43d4-406f-9473-b0413217b2b3"
 migrations_dir = "cloudflare-admin/migrations"
+
+# Approximate, per Cloudflare location; covers all password-protected API routes.
+# Use an account-unique namespace and monitor shared-IP false positives.
+[[ratelimits]]
+name = "ADMIN_RATE_LIMITER"
+namespace_id = "381976052913"
+[ratelimits.simple]
+limit = 120
+period = 60

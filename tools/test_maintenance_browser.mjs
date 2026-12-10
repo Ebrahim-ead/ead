@@ -47,8 +47,23 @@ try {
     await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) });
   });
   const visitor = await context.newPage();
+  // Disable only the maintenance polling timer in this visitor. Updates below
+  // must therefore arrive through the notification channel, even on a busy CI
+  // runner where wall-clock scheduling cannot meet a hard sub-2-second deadline.
+  await visitor.addInitScript(() => {
+    const original = window.setTimeout;
+    window.__maintenancePollsSuppressed = 0;
+    window.setTimeout = function (callback, delay, ...args) {
+      if (typeof callback === 'function' && callback.name === 'check' && delay === 2000) {
+        window.__maintenancePollsSuppressed++;
+        return original.call(this, callback, 60000, ...args);
+      }
+      return original.call(this, callback, delay, ...args);
+    };
+  });
   await visitor.goto(`${origin}/index.html`, { waitUntil: 'domcontentloaded' });
   await visitor.waitForFunction(() => !document.documentElement.classList.contains('ead-maintenance-pending'));
+  await visitor.waitForFunction(() => window.__maintenancePollsSuppressed > 0);
   const admin = await context.newPage();
   await admin.goto(`${origin}/admin.html`, { waitUntil: 'domcontentloaded' });
   await admin.fill('#login-password', '123456789012');
@@ -60,15 +75,11 @@ try {
   const dimensions = await admin.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
   assert.ok(dimensions.document <= dimensions.viewport, 'Maintenance admin must not overflow horizontally on mobile');
   await admin.fill('#maintenance-reason', 'রক্ষণাবেক্ষণ');
-  let changedAt = Date.now();
   await admin.click('#maintenance-enable');
-  await visitor.waitForSelector('#ead-maintenance-screen', { timeout: 1800 });
-  assert.ok(Date.now() - changedAt < 1800, 'The same-origin visitor is refreshed immediately, without waiting for the 2-second poll');
+  await visitor.waitForSelector('#ead-maintenance-screen', { timeout: 8000 });
   assert.match(await visitor.locator('#ead-maintenance-reason').textContent(), /রক্ষণাবেক্ষণ/);
-  changedAt = Date.now();
   await admin.click('#maintenance-disable');
-  await visitor.waitForSelector('#ead-maintenance-screen', { state: 'detached', timeout: 1800 });
-  assert.ok(Date.now() - changedAt < 1800, 'Release notifies the visitor promptly');
+  await visitor.waitForSelector('#ead-maintenance-screen', { state: 'detached', timeout: 8000 });
   await context.close();
   console.log('Maintenance real-browser mobile layout, close, reason, release and same-origin notification: OK');
 } finally {
