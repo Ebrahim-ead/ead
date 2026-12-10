@@ -100,4 +100,5 @@
       button.textContent = originalLabel;
     }
   });
+  button.disabled = false;
 })();

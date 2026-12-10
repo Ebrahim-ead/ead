@@ -363,7 +363,7 @@
         '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/>' +
         '<path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>' +
         '</span></div>' +
-        '<div class="q-ar">' + esc(v.ar) + '</div>' +
+        '<div class="q-ar" lang="ar" dir="rtl">' + esc(v.ar) + '</div>' +
         '<div class="q-bn">' + marks(v.bn) + '</div>' +
         '<div class="q-en">' + marks(v.en) + '</div>' +
         (v.fn ? '<details class="q-fn"><summary>সংক্ষিপ্ত তাফসীর</summary>' +

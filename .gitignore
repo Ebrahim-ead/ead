@@ -9,3 +9,6 @@ assets/grantho/data/_debug/
 
 # বাদ-দেওয়া গ্রন্থের অনাথ ডেটা — সাইটে লাগে না, Jekyll বিল্ডও ভাঙে
 _atharva_lessons.json
+
+# Do not publish local Python wheel downloads
+*.whl

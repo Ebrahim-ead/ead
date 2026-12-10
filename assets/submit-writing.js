@@ -114,4 +114,5 @@
   form.addEventListener('submit', submit);
   form.addEventListener('input', updateCounts);
   updateCounts();
+  button.disabled = false;
 })();
