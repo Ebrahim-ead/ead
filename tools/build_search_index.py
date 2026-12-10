@@ -147,6 +147,7 @@ def build_pages() -> list[dict]:
         ("grantho/islam.html", "ইসলাম ধর্মগ্রন্থ — কুরআন ও হাদিস", "ইসলামি ধর্মগ্রন্থ, আল-কুরআন ও সিহাহ সিত্তাহ হাদিস সংকলনের প্রবেশদ্বার।", "ইসলাম কুরআন হাদিস সিহাহ সিত্তাহ"),
         ("grantho/hindu.html", "হিন্দু ধর্মগ্রন্থ — গীতা, বেদ, উপনিষদ ও মহাভারত", "ভগবদ্গীতা, চার বেদ, উপনিষদ ও ১৮ পর্বের মহাভারত — মূল সংস্কৃত, বাংলা ও ইংরেজি অনুবাদ।", "হিন্দু সনাতন ধর্ম গীতা বেদ উপনিষদ মহাভারত"),
         ("grantho/hindu/veda.html", "চার বেদ — ঋগ্বেদ, সামবেদ, যজুর্বেদ, অথর্ববেদ", "ঋগ্বেদ, সামবেদ, শুক্ল যজুর্বেদ ও অথর্ববেদ — বাংলা, ইংরেজি ও সংস্কৃত পাঠ।", "বেদ চতুর্বেদ ঋক সাম যজুঃ অথর্ব"),
+        ("grantho/jewish.html", "ইহুদি ধর্মের গ্রন্থ — তোরাহ, নেভিইম ও কেতুভিম", "তানাখের সমান্তরাল বইয়ের অধ্যায়গুলো Bible.is-এ পড়ুন।", "ইহুদি ইহুদী তানাখ তানাক তোরাহ তওরাত জবুর jewish judaism tanakh torah"),
         ("grantho/christian.html", "খ্রিস্টান ধর্মগ্রন্থ — বাংলা ও English বাইবেল", "পুরাতন ও নতুন নিয়মের সম্পূর্ণ বাংলা বাইবেল এবং ৭৩ পুস্তকের English Bible (NABRE)।", "খ্রিস্টান বাইবেল bible old new testament"),
         ("grantho/christian/english-bible.html", "English Bible — The New American Bible (73 Books)", "৭৩ পুস্তক · ১,৩৩৪ অধ্যায় · ৩৫,৪৬৬ পদ · Old & New Testament, NABRE টীকাসহ।", "english bible nabre catholic old testament new testament genesis psalms matthew revelation"),
     ]
