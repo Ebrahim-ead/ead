@@ -185,6 +185,6 @@ ok(formHtml.includes('id="reader-submission-form"'), 'The public submission form
 ok(formHtml.includes('name="publicationConsent" type="checkbox" required'), 'The form requires explicit publication consent');
 ok(formHtml.includes('name="contact" type="text" maxlength="200" autocomplete="email"'), 'The contact field is optional in the form');
 ok(formHtml.includes('name="authorName" type="text" maxlength="80" required'), 'The public author name is required');
-ok(formHtml.includes('assets/submit-writing.js?v=1'), 'The page loads its safe public submission client');
+ok(formHtml.includes('assets/submit-writing.js?v=2'), 'The page loads its safe public submission client');
 
 console.log(`Reader submissions backend/Worker: ${checks} checks passed.`);

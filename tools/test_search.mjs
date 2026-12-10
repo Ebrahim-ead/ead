@@ -47,6 +47,14 @@ suggestionsPage && suggestionsPage.n.includes('পরামর্শ') ? ok('স
 const articleUiLeak = DATA.filter((r) => r.t === 'page' && /মন্তব্য জমা দিন|অনুমোদনের অপেক্ষায়/.test(r.k || ''));
 articleUiLeak.length === 0 ? ok('মন্তব্য ফর্মের UI copy প্রবন্ধ-সার্চে ঢোকেনি') : bad(`মন্তব্য UI-এর copy ${articleUiLeak.length}টি প্রবন্ধ-এন্ট্রিতে ঢুকেছে`);
 
+// Deep links should open a real search, including while the index is still loading.
+const deep = new JSDOM('<!doctype html><title>Search</title><button data-search-open>Search</button>', { runScripts: 'outside-only', url: 'https://ebrahim-ead.github.io/ead/?q=%E0%A6%95%E0%A7%81%E0%A6%B0%E0%A6%86%E0%A6%A8' });
+deep.window.SITE_SEARCH = DATA;
+deep.window.eval(fs.readFileSync(path.join(ROOT, 'assets/site-search.js'), 'utf8'));
+if (!deep.window.document.querySelector('.ss').hidden && deep.window.document.querySelector('.ss-input').value === 'কুরআন') ok('শেয়ার করা সার্চ URL খোলে');
+else bad('শেয়ার করা সার্চ URL কাজ করে না');
+deep.window.close();
+
 /* ── ২. প্রতিটি পাতায় তারের সংযোগ ── */
 console.log('\nপাতা-সংযোগ');
 const pages = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html') && f !== 'atheism-2.html' && f !== 'admin.html' && !/^google[0-9a-f]+\.html$/i.test(f));

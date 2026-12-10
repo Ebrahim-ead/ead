@@ -383,7 +383,7 @@
       '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/>' +
       '<path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>' +
       '</span></div>' +
-      (v.a ? '<div class="h-ar">' + esc(v.a) + '</div>' : "") +
+      (v.a ? '<div class="h-ar" lang="ar" dir="rtl">' + esc(v.a) + '</div>' : "") +
       '<div class="h-bn' + (noBn ? ' h-bn-missing' : '') + '">' +
         (noBn ? 'এই হাদিসের বাংলা অনুবাদ উৎসে দেওয়া নেই — উপরের আরবি পাঠটাই মূল।'
               : esc(v.b)) + '</div>' +

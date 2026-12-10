@@ -32,7 +32,8 @@ try {
   const base=`http://127.0.0.1:${server.address().port}/ead/`;
   browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args.filter(a=>a!=='--disable-web-security'),headless:true});
   const context=await browser.newContext({viewport:{width:1280,height:800},reducedMotion:'reduce',serviceWorkers:'block'});
-  let chatRequests=0, formRequests=[];
+  let chatRequests=0, formRequests=[], largeIndexRequests=[];
+  context.on('request', req => { if (/search-(ayahs|grantho)\.js/.test(req.url())) largeIndexRequests.push(req.url()); });
   await context.route('https://**/*',route=>{
     const url=route.request().url();
     if(url.startsWith('https://embed.tawk.to/')) {
@@ -55,7 +56,11 @@ try {
   await button.focus(); await page.keyboard.press('Enter'); assert.equal(await button.getAttribute('aria-expanded'),'true');
   await page.keyboard.press('Escape'); assert.equal(await button.getAttribute('aria-expanded'),'false'); assert.equal(await button.evaluate(el=>el===document.activeElement),true);
   await page.locator('[data-search-open]').click();
+  await page.waitForTimeout(400);
+  assert.equal(largeIndexRequests.length,0,'large verse indices are not downloaded just by opening search');
   await page.locator('.ss-input').fill('কুরআন');
+  await page.waitForTimeout(300);
+  assert.equal(largeIndexRequests.length,2,'verse indices load when a qualifying query is entered');
   const quranResult=page.locator('.ss-result a[href$="quran.html"] .ss-desc').first();
   await quranResult.waitFor(); assert.match(await quranResult.textContent(),/…$/,'truncated search description ends with ellipsis');
   await page.keyboard.press('Escape');
@@ -65,6 +70,11 @@ try {
   assert.equal(await page.evaluate(()=>typeof window.Tawk_API.onChatMinimized),'undefined','default minimize behavior is not overridden');
   assert.equal(await page.evaluate(()=>typeof window.Tawk_API.onLoad),'undefined','widget is not automatically maximized or hidden');
   await page.evaluate(()=>{document.title='পরিবর্তিত শিরোনাম';}); await page.waitForTimeout(10); await page.evaluate(()=>{document.title='1 new message';}); await page.waitForFunction(()=>document.title==='পরিবর্তিত শিরোনাম');
+  await page.goto(base+'index.html?q='+encodeURIComponent('কুরআন'));
+  await page.locator('.ss:not([hidden])').waitFor();
+  assert.equal(await page.locator('.ss-input').inputValue(),'কুরআন','shared search opens the requested query');
+  await page.locator('.ss-result a[href$="quran.html"]').first().waitFor();
+  await page.keyboard.press('Escape');
   await page.goto(base+'ask.html'); assert.equal(await page.locator('#ask-form input,#ask-form select,#ask-form textarea').count(),6);
   await page.locator('#an').fill('পরীক্ষার পাঠক'); await page.locator('#ac').fill('reader@example.org'); await page.locator('#ar').selectOption('বলতে চাই না'); await page.locator('#aq').fill('এটি একটি পরীক্ষামূলক বিস্তারিত প্রশ্ন।');
   await page.locator('#an').press('Enter'); await page.locator('#askm .ask-ok').waitFor(); assert.equal(formRequests.length,2,'Enter attempts both delivery channels');
@@ -94,6 +104,13 @@ try {
   assert.equal(await plain.locator('#askbtn').isDisabled(),true);
   await plain.locator('#an').fill('test'); await plain.locator('#an').press('Enter');
   assert.ok(plain.url().endsWith('/ask.html'),'disabled JavaScript must not submit personal fields in the URL');
+  for (const [pathName, form, field] of [['suggestions.html','#suggestion-submit','#suggestion-name'], ['submit-writing.html','#submission-submit','#submission-author']]) {
+    await plain.goto(base+pathName);
+    assert.equal(await plain.locator(form).isDisabled(),true, `${pathName}: submit is disabled without JS`);
+    assert.equal(await plain.locator('noscript').count() > 0,true, `${pathName}: explains JS requirement`);
+    const input = plain.locator(field);
+    if (await input.count()) { await input.fill('private test'); await input.press('Enter'); assert.ok(plain.url().endsWith('/'+pathName), 'no-JS Enter cannot send form data in URL'); }
+  }
   await noJs.close();
   console.log('Reported issues: desktop submenu, default chat bootstrap, title, Enter submit, mobile drawer and themes passed.');
 } finally {if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
