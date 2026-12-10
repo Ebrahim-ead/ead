@@ -88,6 +88,7 @@ const activityEvents = [{
   actor: 'admin', createdAt: '2026-10-31T00:00:00.000Z',
 }];
 let includeBulkSuggestion = false;
+let throttleLogin = false;
 const dom = new JSDOM(html, { url: 'https://ebrahim-ead.github.io/ead/admin.html', runScripts: 'outside-only' });
 const { window } = dom;
 if (window.HTMLDialogElement) {
@@ -105,7 +106,8 @@ window.fetch = async (url, options = {}) => {
   let status = 200;
   let result;
   if (fullUrl.pathname === '/api/auth') {
-    if (headers.get('X-Ead-Admin-Token') !== encodedPassword) {
+    if (throttleLogin) { status = 429; result = { error: 'অনেক অনুরোধ এসেছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।' }; }
+    else if (headers.get('X-Ead-Admin-Token') !== encodedPassword) {
       status = 401;
       result = { error: 'অ্যাডমিন পাসওয়ার্ড সঠিক নয়।' };
     } else result = { email: 'অ্যাডমিন' };
@@ -265,6 +267,13 @@ assert.equal(window.document.querySelector('#admin-app').hidden, true, 'An inval
 assert.equal(calls[0].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/auth');
 assert.equal(calls[0].options.credentials, 'omit');
 assert.equal(calls[0].options.mode, 'cors');
+throttleLogin = true;
+loginInput.value = adminPassword;
+loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((resolve) => setTimeout(resolve, 0));
+assert.match(window.document.querySelector('#login-status').textContent, /এক মিনিট অপেক্ষা/, 'Rate limits explain how long to wait');
+assert.equal(window.document.querySelector('#admin-app').hidden, true);
+throttleLogin = false;
 
 loginInput.value = adminPassword;
 loginForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -273,12 +282,12 @@ assert.equal(window.document.querySelector('#account-email').textContent, 'অ�
 assert.equal(window.document.querySelector('#record-count').textContent, '২');
 assert.equal(window.document.querySelector('#login-screen').hidden, true);
 assert.equal(window.document.querySelector('#admin-app').hidden, false);
-assert.equal(calls[1].headers.get('X-Ead-Admin-Token'), encodedPassword, 'The password travels only in the authentication header');
-assert.equal(calls[1].options.body, undefined, 'The authentication password is not copied into a request body');
+assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'The password travels only in the authentication header');
+assert.equal(calls[2].options.body, undefined, 'The authentication password is not copied into a request body');
 assert.equal(window.sessionStorage.length, 0, 'The password is not persisted in sessionStorage');
 assert.equal(window.localStorage.length, 0, 'The password is not persisted in localStorage');
-assert.equal(calls[2].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/records');
-assert.equal(calls[2].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
+assert.equal(calls[3].url, 'https://ead-content-admin.www-mdrazu55555.workers.dev/api/content/records');
+assert.equal(calls[3].headers.get('X-Ead-Admin-Token'), encodedPassword, 'Protected API calls keep using the in-memory session password');
 window.document.querySelector('[data-view="maintenance"]').click();
 assert.equal(window.document.querySelector('#maintenance-view').hidden, false, 'Maintenance has a dedicated section');
 await new Promise(resolve => setTimeout(resolve, 0));
@@ -841,7 +850,7 @@ const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
 assert.match(workerHtml, /admin\.css\?v=17/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
 assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
-assert.match(workerHtml, /admin\.js\?v=20/, 'Worker-hosted Admin busts the changed activity-log script cache');
+assert.match(workerHtml, /admin\.js\?v=21/, 'Worker-hosted Admin busts the changed activity-log script cache');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /data-view="activity"/, 'Worker-hosted Admin includes the activity-log navigation');
 assert.match(workerHtml, /id="activity-view"/, 'Worker-hosted Admin includes the protected activity-log panel');
@@ -1062,5 +1071,5 @@ for (const weight of ['400', '600', '700', '800']) {
 }
 assert.match(html, /admin\.css\?v=17/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
 assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
-assert.match(html, /admin\.js\?v=20/, 'Activity-log interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.js\?v=21/, 'Activity-log interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');

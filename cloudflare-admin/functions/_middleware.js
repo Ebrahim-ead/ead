@@ -92,6 +92,25 @@ export async function onRequest(context) {
   }
 
   if (request.method === "OPTIONS") return preflightResponse(request, env);
+
+  // Apply a single per-IP budget to every protected route, not just /api/auth.
+  // The Cloudflare binding is approximate and per location. An unavailable
+  // binding/IP must not lock the owner out; password verification still applies.
+  const clientIp = request.headers.get("CF-Connecting-IP");
+  if (clientIp && clientIp.length <= 128 && typeof env.ADMIN_RATE_LIMITER?.limit === "function") {
+    let limited = false;
+    try {
+      const decision = await env.ADMIN_RATE_LIMITER.limit({ key: `admin:${clientIp}` });
+      limited = decision?.success === false;
+    } catch (error) {
+      console.warn("Admin rate limiter unavailable; password verification remains active.");
+    }
+    if (limited) {
+      const response = errorResponse("অনেক অনুরোধ এসেছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।", 429);
+      response.headers.set("Retry-After", "60");
+      return withCors(response, request, env);
+    }
+  }
   try {
     context.data ||= {};
     context.data.adminIdentity = await verifyAdminPasswordRequest(request, env);

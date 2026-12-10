@@ -106,6 +106,33 @@ const rejected = await callMiddleware(request('wrong-password'));
 ok(rejected.response.status === 401, 'The middleware rejects a wrong password before the route runs');
 ok(rejected.response.headers.get('Access-Control-Allow-Origin') === siteOrigin, 'Allowed clients can read authentication errors');
 
+// One shared limiter budget protects every privileged API route, before authentication.
+const keys = [];
+let allow = true;
+const limitedEnv = { ...env, ADMIN_RATE_LIMITER: { limit: async ({ key }) => { keys.push(key); return { success: allow }; } } };
+const ip = { 'CF-Connecting-IP': '192.0.2.25' };
+let limited = await callMiddleware(request(password, siteOrigin, '/api/content/records', 'GET', ip), limitedEnv);
+ok(limited.response.status === 200, 'A normal request under the budget continues to work');
+ok(keys.at(-1) === 'admin:192.0.2.25', 'Limiter is keyed only by client IP, not password or path');
+allow = false;
+for (const path of ['/api/auth', '/api/content/records', '/api/feedback/questions']) {
+  limited = await callMiddleware(request('wrong-password', siteOrigin, path, 'GET', ip), limitedEnv);
+  ok(limited.response.status === 429, `${path} is throttled before password checks`);
+  ok(limited.response.headers.get('Retry-After') === '60', 'The client receives a retry interval');
+  ok(limited.response.headers.get('Access-Control-Allow-Origin') === siteOrigin, 'Rate-limit errors preserve the allowed CORS origin');
+}
+const beforePublic = keys.length;
+limited = await callMiddleware(request(null, siteOrigin, '/api/public/maintenance', 'GET', ip), limitedEnv);
+ok(limited.response.status === 200 && keys.length === beforePublic, 'Public maintenance polling is not throttled by the admin budget');
+limited = await callMiddleware(request(password, siteOrigin, '/api/auth', 'GET'), limitedEnv);
+ok(limited.response.status === 200, 'Missing Cloudflare IP does not lock out the owner');
+const brokenLimiter = { ...env, ADMIN_RATE_LIMITER: { limit: async () => { throw new Error('unavailable'); } } };
+limited = await callMiddleware(request(password, siteOrigin, '/api/auth', 'GET', ip), brokenLimiter);
+ok(limited.response.status === 200, 'Binding errors fail open but retain normal authentication');
+limited = await callMiddleware(request('wrong-password', siteOrigin, '/api/auth', 'GET', ip), brokenLimiter);
+ok(limited.response.status === 401, 'Limiter errors never bypass password verification');
+ok(wranglerConfig.includes('name = "ADMIN_RATE_LIMITER"') && wranglerConfig.includes('limit = 120') && wranglerConfig.includes('period = 60'), 'Production configuration declares the approximate admin limiter');
+
 const preflight = await callMiddleware(new Request(`${api}/api/content/submit`, {
   method: 'OPTIONS',
   headers: {

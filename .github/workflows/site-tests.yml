@@ -95,7 +95,7 @@ jobs:
           node tools/test_reported_issues_browser.mjs
           node tools/test_audit_followup.mjs
           node --disable-warning=ExperimentalWarning tools/test_d1_backup.mjs
-          python3 -m unittest tools/test_d1_sitemap.py
+          python3 -m unittest tools/test_d1_sitemap.py tools/test_build_hub.py
 
       # রিডার চালিয়ে দেখা: পাতার নিজের data-base থেকে ডেটা লোড করে অধ্যায়-তালিকা,
       # অধ্যায়-শিরোনাম ও প্রথম খণ্ডের পাঠ সেই গ্রন্থের চ্যাপ্টার-ফাইলের সাথে মেলে কি না।

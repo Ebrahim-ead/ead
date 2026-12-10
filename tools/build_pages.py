@@ -829,20 +829,24 @@ def card(href, kicker, title, sub, excerpt="", soon=False):
             f'<span class="cmp-go" aria-hidden="true">→</span></a></article>')
 
 
+def gita_hub_card(index):
+    return card("hindu/gita.html", "হিন্দু · গীতা", "শ্রীমদ্ভগবদ্গীতা",
+                f'{commas(index["total"])} শ্লোক · {commas(len(index["chapters"]))} অধ্যায়')
+
+
 def replace_grid(page, inner, sub="hindu"):
     p = (OUT if sub == "hindu" else OUT.parent / sub) / page
     if not p.exists():
         print("  (পাতা নেই)", page)
         return
     s = p.read_text(encoding="utf-8")
-    # গ্রিডের শেষে সব পাতায় g-note/g-back থাকে না (হিন্দু-হাবে নেই) —
-    # তাই ওগুলো থাকলে সেখানেই থামি, নাহলে বন্ধ-ট্যাগের আগেই।
-    m = re.search(r'<div class="g-grid">.*?</div>\s*(?=<div class="g-note"|<a class="g-back"|</section>|</main>)',
-                  s, re.S)
+    # কার্ডের পর প্রথম div-ই গ্রিডের শেষ; বাইরের wrap কখনও খাওয়া যাবে না।
+    # অচেনা গঠন পেলে কিছু না বদলানোই নিরাপদ।
+    m = re.search(r'<div class="g-grid">(?:\s|<article\b.*?</article>)*</div>', s, re.S)
     if not m:
         print("  (গ্রিড খুঁজে পাইনি)", page)
         return
-    s = s[:m.start()] + '<div class="g-grid">' + inner + '</div>\n  ' + s[m.end():]
+    s = s[:m.start()] + '<div class="g-grid">' + inner + '</div>' + s[m.end():]
     p.write_text(s, encoding="utf-8")
     print("  গ্রিড আপডেট:", page)
 
@@ -966,8 +970,7 @@ def main():
         hp_cards = ""
         g = load("gita")
         if g:
-            hp_cards += card("hindu/gita.html", "হিন্দু · গীতা", "শ্রীমদ্ভগবদ্গীতা",
-                             f'{commas(g["withBn"])} শ্লোক · {commas(len(g["chapters"]))} অধ্যায়')
+            hp_cards += gita_hub_card(g)
         rv = next((r for sl, r, _ in vedas if sl == "rigveda"), None)
         if rv:
             hp_cards += card("hindu/rigveda.html", "হিন্দু · বেদ", "ঋগ্বেদ সংহিতা",
