@@ -32,3 +32,14 @@ namespace_id = "381976052913"
 [ratelimits.simple]
 limit = 120
 period = 60
+
+[triggers]
+crons = ["17 3 * * *"] # Daily privacy retention cleanup.
+
+# Separate budget caps untrusted traffic's security-log write amplification.
+[[ratelimits]]
+name = "SECURITY_LOG_RATE_LIMITER"
+namespace_id = "381976052914"
+[ratelimits.simple]
+limit = 10
+period = 60

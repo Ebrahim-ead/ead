@@ -1,4 +1,5 @@
 import { verifyAdminPasswordRequest, isAllowedAdminOrigin } from "./_shared/admin-auth.mjs";
+import { recordSecurityEvent } from "./_shared/security-log.mjs";
 import { errorResponse } from "./_shared/http.mjs";
 
 const API_PREFIX = "/api/";
@@ -75,6 +76,22 @@ function statusFor(error) {
   return 401;
 }
 
+function queueSecurityEvent(context, type) {
+  // A separate budget protects D1 against unauthenticated write amplification.
+  // If this binding fails, skip logging rather than losing auth availability.
+  if (type === "rate_limited" && Math.random() >= 1 / 32) return;
+  const work = (async () => {
+    const limiter = context.env.SECURITY_LOG_RATE_LIMITER;
+    if (typeof limiter?.limit !== "function") return;
+    const ip = context.request.headers.get("CF-Connecting-IP");
+    const key = ip && ip.length <= 128 ? `security:${ip}` : "security:unknown";
+    if (!(await limiter.limit({ key }))?.success) return;
+    await recordSecurityEvent(context.env, context.request, type);
+  })().catch(() => {});
+  if (typeof context.waitUntil === "function") { context.waitUntil(work); return; }
+  return work;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const pathname = new URL(request.url).pathname;
@@ -106,6 +123,7 @@ export async function onRequest(context) {
       console.warn("Admin rate limiter unavailable; password verification remains active.");
     }
     if (limited) {
+      if (pathname.replace(/\/+$/, "") === "/api/auth") await queueSecurityEvent(context, "rate_limited");
       const response = errorResponse("অনেক অনুরোধ এসেছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।", 429);
       response.headers.set("Retry-After", "60");
       return withCors(response, request, env);
@@ -114,12 +132,15 @@ export async function onRequest(context) {
   try {
     context.data ||= {};
     context.data.adminIdentity = await verifyAdminPasswordRequest(request, env);
+  } catch (error) {
+    if (statusFor(error) === 401 && request.headers.has("X-Ead-Admin-Token")) {
+      await queueSecurityEvent(context, "invalid_password");
+    }
+    return withCors(errorResponse(error.message || "অ্যাডমিন পরিচয় যাচাই করা যায়নি।", statusFor(error)), request, env);
+  }
+  try {
     return withCors(await context.next(), request, env);
   } catch (error) {
-    return withCors(
-      errorResponse(error.message || "অ্যাডমিন পরিচয় যাচাই করা যায়নি।", statusFor(error)),
-      request,
-      env,
-    );
+    return withCors(errorResponse(error.message || "অ্যাডমিন অনুরোধ সম্পন্ন করা যায়নি।", statusFor(error)), request, env);
   }
 }

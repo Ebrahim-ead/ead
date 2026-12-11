@@ -9,7 +9,7 @@
   <title>কনটেন্ট অ্যাডমিন · Ebrahim Ead</title>
   <link rel="stylesheet" href="admin.css?v=17">
   <link rel="stylesheet" href="login.css?v=3">
-  <script src="admin.js?v=21" defer></script>
+  <script src="admin.js?v=22" defer></script>
 </head>
 <body>
   <main class="admin-login" id="login-screen" aria-labelledby="login-title">
@@ -64,6 +64,7 @@
         <button class="nav-link" type="button" data-view="submissions"><span class="nav-icon" aria-hidden="true">✎</span><span>পাঠকের লেখা</span><span class="nav-count" id="submission-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="suggestions"><span class="nav-icon" aria-hidden="true">✧</span><span>পরামর্শ ইনবক্স</span><span class="nav-count" id="suggestion-pending-count">০</span></button>
         <button class="nav-link" type="button" data-view="maintenance"><span class="nav-icon" aria-hidden="true">◷</span><span>বন্ধকরণ</span></button>
+        <button class="nav-link" type="button" data-view="security"><span class="nav-icon" aria-hidden="true">◈</span><span>নিরাপত্তা লগ</span></button>
         <button class="nav-link" type="button" data-view="activity"><span class="nav-icon" aria-hidden="true">◷</span><span>কার্যকলাপের লগ</span></button>
       </nav>
       <div class="sidebar-spacer"></div>
@@ -468,6 +469,14 @@
           <p class="feedback-status" id="suggestions-status" role="status" aria-live="polite"></p>
           <div class="feedback-list" id="suggestions-list" aria-live="polite"></div>
           <div class="empty-state" id="suggestions-empty" hidden><span class="empty-icon" aria-hidden="true">✧</span><h2>এই তালিকায় কোনো পরামর্শ নেই</h2><p>অন্য অবস্থা বেছে নিন বা নতুন বার্তা এলে তালিকা হালনাগাদ করুন।</p></div>
+        </section>
+
+        <section class="view-panel activity-view" id="security-view" aria-labelledby="security-title" hidden>
+          <div class="page-heading"><div><p class="eyebrow"><span class="eyebrow-dot"></span> লগইন নিরাপত্তা</p><h1 id="security-title">নিরাপত্তা <span>লগ</span></h1><p class="page-lede">ভুল পাসওয়ার্ড ও সীমায় আটকে যাওয়া অনুরোধ দেখুন।</p></div><button class="button button-outline" id="security-refresh" type="button">তালিকা হালনাগাদ</button></div>
+          <p class="activity-privacy-note" role="note">পাসওয়ার্ড বা পূর্ণ ব্রাউজার তথ্য রাখা হয় না। একই ধরনের চেষ্টা ঘণ্টা অনুযায়ী গণনা করা হয়; কেবল সর্বশেষ ২০০টি দল দেখানো হয়। প্রতি IP-তে লগের সীমা আছে এবং সীমায় আটকানো লগইন অনুরোধ নমুনা আকারে রাখা হয়; তাই সংখ্যা পূর্ণ নয় এবং আটকানো অনুরোধের পাসওয়ার্ড যাচাই হয়েছে বোঝায় না। ব্রাউজার বা Cloudflare-এ আগেই আটকানো অনুরোধ এবং লগিং ত্রুটিও এখানে নাও আসতে পারে। দৈনিক পরিচ্ছন্নতায় ৩০ দিনের পুরোনো বা সাম্প্রতিক ৫,০০০ দলের বাইরের তথ্য মুছে ফেলা হয়। IP ও অবস্থান কোনো ব্যক্তির নিশ্চিত পরিচয় নয়।</p>
+          <p class="feedback-status" id="security-status" role="status" aria-live="polite">নিরাপত্তা লগ লোড হচ্ছে…</p>
+          <ol class="activity-list" id="security-list" aria-live="polite"></ol>
+          <div class="empty-state" id="security-empty" hidden><span class="empty-icon" aria-hidden="true">◈</span><h2>কোনো রেকর্ড নেই</h2><p>রেকর্ড করা নিরাপত্তা ঘটনা এখানে দেখা যাবে।</p></div>
         </section>
 
         <section class="view-panel activity-view" id="activity-view" aria-labelledby="activity-title" hidden>
