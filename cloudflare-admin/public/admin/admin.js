@@ -9,6 +9,7 @@
     submit: `${API_ORIGIN}/api/content/submit`,
     health: `${API_ORIGIN}/api/content/health`,
     activity: `${API_ORIGIN}/api/content/activity`,
+    security: `${API_ORIGIN}/api/content/security-log`,
     versions: `${API_ORIGIN}/api/content/versions`,
     comments: `${API_ORIGIN}/api/feedback/comments`,
     moderateComment: `${API_ORIGIN}/api/feedback/comments/moderate`,
@@ -540,6 +541,8 @@
     document.querySelector("#questions-list").replaceChildren();
     document.querySelector("#submissions-list").replaceChildren();
     document.querySelector("#suggestions-list").replaceChildren();
+    document.querySelector("#security-list").replaceChildren();
+    document.querySelector("#security-status").textContent = "লগইন করলে নিরাপত্তা লগ দেখা যাবে।";
     document.querySelector("#activity-list").replaceChildren();
     document.querySelector("#activity-status").textContent = "লগইন করলে কার্যকলাপের তালিকা দেখা যাবে।";
     document.querySelector("#activity-status").dataset.tone = "info";
@@ -1171,7 +1174,7 @@
   }
 
   function setView(view, filter = "all") {
-    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions", "activity", "maintenance"].includes(view) ? view : "editor";
+    const nextView = ["overview", "editor", "records", "comments", "questions", "submissions", "suggestions", "activity", "security", "maintenance"].includes(view) ? view : "editor";
     if (nextView !== activeView && activeView === "editor" && busy) {
       setMessage("সংরক্ষণ চলমান—শেষ না হওয়া পর্যন্ত editor ছেড়ে যাবেন না।", "warning");
       return false;
@@ -1187,6 +1190,7 @@
     document.querySelector("#submissions-view").hidden = activeView !== "submissions";
     document.querySelector("#suggestions-view").hidden = activeView !== "suggestions";
     document.querySelector("#activity-view").hidden = activeView !== "activity";
+    document.querySelector("#security-view").hidden = activeView !== "security";
     document.querySelector("#maintenance-view").hidden = activeView !== "maintenance";
     document.querySelectorAll(".nav-link").forEach((button) => {
       const selected = button.dataset.view === activeView;
@@ -1218,6 +1222,7 @@
       if (suggestionsLoaded) renderSuggestions();
       else loadSuggestions().catch((error) => setSuggestionStatus(friendlyBackendError(error), "error"));
     }
+    if (activeView === "security") loadSecurity().catch(() => {});
     if (activeView === "activity") loadActivity({ force: true }).catch(() => {});
     if (activeView === "maintenance" && adminPassword) { if (!maintenanceUntil.value) setDuration(30); loadMaintenance(); loadMaintenanceHistory(); }
     if (activeView === "overview") renderOverview();
@@ -1926,6 +1931,60 @@
     document.querySelector("#suggestion-pending-count").textContent = bn.format(pending);
   }
 
+  async function loadSecurity() {
+    const status = document.querySelector("#security-status");
+    const list = document.querySelector("#security-list");
+    const empty = document.querySelector("#security-empty");
+    const session = authSession;
+    status.textContent = "নিরাপত্তা লগ লোড হচ্ছে…";
+    status.dataset.tone = "info";
+    try {
+      const result = await requestJson(API.security);
+      if (session !== authSession) return;
+      const events = Array.isArray(result.events) ? result.events : [];
+      const fragment = document.createDocumentFragment();
+      events.forEach((event) => {
+        const item = document.createElement("li");
+        item.className = "activity-item";
+        const main = document.createElement("div");
+        main.className = "activity-item-main";
+        const title = document.createElement("strong");
+        title.className = "activity-item-title";
+        title.textContent = event.type === "rate_limited" ? "সীমায় আটকানো (নমুনা)" : "ভুল পাসওয়ার্ড";
+        const address = document.createElement("code");
+        address.className = "activity-item-entity";
+        address.textContent = `IP: ${event.ip || "অজানা"}`;
+        const detail = document.createElement("span");
+        detail.className = "activity-item-actor";
+        const location = [event.country, event.region].filter(Boolean).join(", ") || "অবস্থান অজানা";
+        detail.textContent = `${location} · ${event.browser || "অজানা"} / ${event.os || "অজানা"}${event.asn ? ` · ASN ${event.asn}` : ""} · ${bn.format(Number(event.attempts) || 0)} বার`;
+        const time = document.createElement("time");
+        const parsed = new Date(event.lastSeen || "");
+        time.dateTime = Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
+        time.textContent = Number.isNaN(parsed.getTime()) ? "সময় অজানা" : `সর্বশেষ: ${feedbackDate(event.lastSeen)}`;
+        const first = document.createElement("span");
+        first.className = "activity-item-actor";
+        const firstDate = new Date(event.firstSeen || "");
+        first.textContent = Number.isNaN(firstDate.getTime()) ? "প্রথম সময় অজানা" : `প্রথম: ${feedbackDate(event.firstSeen)}`;
+        main.append(title, address, detail, first);
+        item.append(main, time);
+        fragment.append(item);
+      });
+      list.replaceChildren(fragment);
+      list.hidden = events.length === 0;
+      empty.hidden = events.length !== 0;
+      status.textContent = events.length ? `সর্বশেষ ${bn.format(events.length)}টি দল দেখানো হচ্ছে।` : "গত ৩০ দিনে কোনো রেকর্ড নেই।";
+      status.dataset.tone = events.length ? "success" : "info";
+    } catch (error) {
+      if (session !== authSession) return;
+      list.replaceChildren();
+      empty.hidden = true;
+      status.textContent = error?.message || "নিরাপত্তা লগ লোড করা যায়নি।";
+      status.dataset.tone = "error";
+      throw error;
+    }
+  }
+
   function activityActionLabel(action) {
     const labels = {
       "content.created": "খসড়া তৈরি",
@@ -2560,6 +2619,7 @@
   document.querySelector("#questions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#submissions-refresh").addEventListener("click", (event) => refreshFeedback(event.currentTarget));
   document.querySelector("#suggestions-refresh").addEventListener("click", (event) => refreshSuggestions(event.currentTarget));
+  document.querySelector("#security-refresh").addEventListener("click", () => loadSecurity().catch(() => {}));
   document.querySelector("#activity-refresh").addEventListener("click", (event) => refreshActivity(event.currentTarget));
   form.addEventListener("input", handleEditorChange);
   form.addEventListener("change", handleEditorChange);

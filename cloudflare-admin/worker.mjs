@@ -25,6 +25,8 @@ import { onRequestGet as maintenanceGet, onRequestPost as maintenancePost, onReq
 import { onRequestGet as publicMaintenanceGet, onRequest as publicMaintenanceFallback } from "./functions/api/public/maintenance.js";
 import { onRequestGet as maintenanceHistoryGet, onRequest as maintenanceHistoryFallback } from "./functions/api/content/maintenance-history.js";
 import { errorResponse } from "./functions/_shared/http.mjs";
+import { pruneSecurityEvents } from "./functions/_shared/security-log.mjs";
+import { onRequestGet as securityGet, onRequest as securityFallback } from "./functions/api/content/security-log.js";
 
 const ROUTES = new Map([
   ["/api/auth", { GET: authGet, fallback: authFallback }],
@@ -34,6 +36,7 @@ const ROUTES = new Map([
   ["/api/content/delete", { POST: deleteContentPost, fallback: deleteContentFallback }],
   ["/api/content/submit", { POST: submitPost, fallback: submitFallback }],
   ["/api/content/health", { GET: contentHealthGet, fallback: contentHealthFallback }],
+  ["/api/content/security-log", { GET: securityGet, fallback: securityFallback }],
   ["/api/content/activity", { GET: contentActivityGet, fallback: contentActivityFallback }],
   ["/api/content/versions", { GET: contentVersionsGet, fallback: contentVersionsFallback }],
   ["/api/feedback/comments", { GET: feedbackCommentsGet, fallback: feedbackCommentsFallback }],
@@ -111,7 +114,10 @@ function publicPreflight(request, env, methods) {
 }
 
 export default {
-  async fetch(request, env) {
+  async scheduled(_event, env, context) {
+    context.waitUntil(pruneSecurityEvents(env).catch(() => {}));
+  },
+  async fetch(request, env, executionContext) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) {
       if (url.pathname === "/") return Response.redirect(new URL("/admin/", url), 302);
@@ -135,6 +141,7 @@ export default {
     const context = {
       request,
       env,
+      waitUntil: executionContext?.waitUntil?.bind(executionContext),
       data: {},
       next() {
         return dispatch(context);

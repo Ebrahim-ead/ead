@@ -124,6 +124,8 @@ window.fetch = async (url, options = {}) => {
       missingTables: [], missingTriggers: [], backup: { status: 'not_monitored' },
       database: { expectedName: 'eadd1', expectedId: 'd63b188d-43d4-406f-9473-b0413217b2b3', configuredName: 'eadd1', configuredId: 'd63b188d-43d4-406f-9473-b0413217b2b3', identityStatus: 'configured' },
     };
+  } else if (fullUrl.pathname === '/api/content/security-log') {
+    result = { events: [{ type: 'invalid_password', ip: '<img src=x>', country: 'BD', browser: 'Chrome', os: 'Android', attempts: 2, lastSeen: '2026-10-30T12:00:00.000Z' }] };
   } else if (fullUrl.pathname === '/api/content/activity') {
     result = { events: activityEvents.map((event) => ({ ...event })) };
   } else if (fullUrl.pathname === '/api/content/versions') {
@@ -405,6 +407,14 @@ const activityCallsBeforeRefresh = calls.filter((call) => new URL(call.url).path
 window.document.querySelector('#activity-refresh').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
 assert.equal(calls.filter((call) => new URL(call.url).pathname === '/api/content/activity').length, activityCallsBeforeRefresh + 1, 'The activity refresh button reloads the protected list');
+window.document.querySelector('[data-view="security"]').click();
+await new Promise((resolve) => setTimeout(resolve, 10));
+assert.equal(window.document.querySelector('#security-view').hidden, false);
+assert.match(window.document.querySelector('#security-list').textContent, /ভুল পাসওয়ার্ড/);
+assert.match(window.document.querySelector('#security-list').textContent, /<img src=x>/);
+assert.equal(window.document.querySelector('#security-list img'), null, 'Security metadata renders as text');
+const securityCall = calls.filter((call) => new URL(call.url).pathname === '/api/content/security-log').at(-1);
+assert.equal(securityCall.headers.get('X-Ead-Admin-Token'), encodedPassword);
 window.document.querySelector('[data-review-view="comments"]').click();
 await new Promise((resolve) => setTimeout(resolve, 10));
 assert.equal(window.document.querySelector('#comments-view').hidden, false, 'Admin can open comment moderation');
@@ -807,6 +817,7 @@ assert.equal(window.document.querySelectorAll('#overview-drafts .overview-draft-
 assert.equal(window.document.querySelectorAll('#submissions-list .submission-review-card').length, 0, 'Logout clears private reader-submission details from memory');
 assert.equal(window.document.querySelectorAll('#suggestions-list .suggestion-review-card').length, 0, 'Logout clears private site suggestions from memory');
 assert.equal(window.document.querySelectorAll('#activity-list .activity-item').length, 0, 'Logout clears private activity events from memory');
+assert.equal(window.document.querySelectorAll('#security-list .activity-item').length, 0, 'Logout clears private security events');
 assert.equal(window.document.querySelector('#submission-pending-count').textContent, '০', 'Logout clears the private submission badge');
 assert.equal(window.document.querySelector('#suggestion-pending-count').textContent, '০', 'Logout clears the private suggestion badge');
 loginInput.value = 'wrong-after-logout';
@@ -850,7 +861,7 @@ const workerHtml = readFileSync(new URL('../cloudflare-admin/public/admin/index.
 assert.match(workerHtml, /প্রবন্ধ সংকলনের নিয়মিত তালিকায় যুক্ত হবে/, 'The Worker-hosted Admin uses the same article-collection copy');
 assert.match(workerHtml, /admin\.css\?v=17/, 'Worker-hosted Admin busts the changed activity-log stylesheet cache');
 assert.match(workerHtml, /login\.css\?v=3/, 'Worker-hosted Admin uses the current login styles');
-assert.match(workerHtml, /admin\.js\?v=21/, 'Worker-hosted Admin busts the changed activity-log script cache');
+assert.match(workerHtml, /admin\.js\?v=22/, 'Worker-hosted Admin busts the changed activity-log script cache');
 assert.match(workerHtml, /data-view="suggestions"/, 'Worker-hosted Admin includes the private suggestion inbox');
 assert.match(workerHtml, /data-view="activity"/, 'Worker-hosted Admin includes the activity-log navigation');
 assert.match(workerHtml, /id="activity-view"/, 'Worker-hosted Admin includes the protected activity-log panel');
@@ -1071,5 +1082,5 @@ for (const weight of ['400', '600', '700', '800']) {
 }
 assert.match(html, /admin\.css\?v=17/, 'Responsive Admin styles bust the cache after adding the activity-log UI');
 assert.match(html, /login\.css\?v=3/, 'The login stylesheet uses a cache-busted, valid root asset path');
-assert.match(html, /admin\.js\?v=21/, 'Activity-log interactions use a fresh admin-script cache version');
+assert.match(html, /admin\.js\?v=22/, 'Activity-log interactions use a fresh admin-script cache version');
 console.log('Admin UI smoke checks passed.');
