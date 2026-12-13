@@ -213,7 +213,7 @@
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 
-  // Shared analytics controller, with public-page exclusions and opt-out.
+  // Shared Microsoft Clarity bootstrap.
   (function () {
     var current = document.currentScript || document.querySelector('script[src*="site-shell.js"]');
     var controller = document.createElement("script");

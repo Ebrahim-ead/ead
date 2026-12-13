@@ -3,44 +3,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 const code = readFileSync('assets/clarity-consent.js', 'utf8');
-const key = 'ead.clarity.consent.v1';
 const tag = 'https://www.clarity.ms/tag/zsi0uqi5s6';
-function boot(url = 'https://ebrahim-ead.github.io/ead/index.html', choice = '', blocked = false) {
-  const dom = new JSDOM('<!doctype html><html><head></head><body><main>পাঠ</main><footer><div class="fgrid"><ul></ul></div></footer></body></html>', { url, runScripts: 'outside-only', virtualConsole: new VirtualConsole() });
+assert.equal(readFileSync('cloudflare-admin/public/admin/clarity.js', 'utf8'), code, 'Admin bootstrap stays in sync');
+for (const pathname of ['index.html', 'ask.html', 'answers.html', 'suggestions.html', 'submit-writing.html', 'contact.html', 'own-writing.html', 'admin.html', 'admin/', 'index.html?q=private', 'quran.html#verse']) {
+  const dom = new JSDOM('<!doctype html><html><head></head><body><main>পাঠ</main><footer></footer></body></html>', { url: 'https://ebrahim-ead.github.io/ead/' + pathname, runScripts: 'outside-only', virtualConsole: new VirtualConsole() });
   const w = dom.window;
-  if (choice) w.localStorage.setItem(key, choice);
-  if (blocked) Object.defineProperty(w, 'localStorage', { get() { throw new Error('blocked'); } });
-  w.eval(code); w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
-  return dom;
-}
-function scripts(w) { return [...w.document.querySelectorAll('script[src]')].map(s => s.src); }
-for (const choice of ['', 'allow']) {
-  const dom = boot(undefined, choice), w = dom.window;
-  assert.ok(scripts(w).includes(tag), 'Public page loads automatically');
-  assert.equal(w.document.body.hasAttribute('data-clarity-mask'), false, 'Public content not explicitly masked');
+  w.localStorage.setItem('ead.clarity.consent.v1', 'deny');
+  w.eval(code); w.eval(code);
+  const scripts = [...w.document.querySelectorAll('script[src]')].map(s => s.src);
+  assert.equal(scripts.filter(s => s === tag).length, 1, `${pathname} starts tracking exactly once`);
   assert.equal(w.clarity.q, undefined, 'No fabricated consent signal');
-  assert.equal(w.document.querySelector('.ead-analytics'), null, 'No consent banner');
-  assert.ok(w.document.querySelector('.ead-analytics-settings'));
-  w.eval(code); assert.equal(scripts(w).filter(s => s === tag).length, 1);
-  w.document.cookie = '_clck=private; Path=/';
-  w.document.querySelector('.ead-analytics-settings').click();
-  assert.equal(w.localStorage.getItem(key), 'deny');
-  assert.ok(!w.document.cookie.includes('_clck='));
-  assert.equal(w.clarity.q.at(-1)[1].analytics_Storage, 'denied');
-  dom.window.close();
-}
-for (const [choice, blocked] of [['deny', false], ['', true]]) {
-  const dom = boot(undefined, choice, blocked), w = dom.window;
-  assert.ok(!scripts(w).includes(tag), 'Existing refusal or inaccessible storage is respected');
-  if (!blocked) {
-    w.document.querySelector('.ead-analytics-settings').click();
-    assert.equal(w.localStorage.getItem(key), 'allow');
-  }
-  dom.window.close();
-}
-for (const pathname of ['admin.html', 'admin/', 'ask.html', 'suggestions.html', 'submit-writing.html', 'answers.html', 'contact.html', 'own-writing.html', 'index.html?q=private', 'quran.html#private']) {
-  const dom = boot('https://ebrahim-ead.github.io/ead/' + pathname), w = dom.window;
-  assert.ok(!scripts(w).includes(tag), `${pathname} must not load analytics`);
+  assert.equal(w.document.body.hasAttribute('data-clarity-mask'), false);
+  assert.equal(w.document.querySelector('.ead-analytics, .ead-analytics-settings'), null);
   dom.window.close();
 }
 function pages(dir = '.') {
@@ -55,9 +29,13 @@ for (const file of pages()) {
   const html = readFileSync(file, 'utf8');
   assert.ok(html.includes('site-shell.js?v=59') || html.includes('clarity-consent.js?v=2'), `${file} has a controller`);
 }
-for (const file of ['admin.html', 'cloudflare-admin/public/admin/index.html']) assert.doesNotMatch(readFileSync(file, 'utf8'), /clarity-consent|clarity\.ms/);
-assert.match(readFileSync('assets/article-feedback.js', 'utf8'), /section\.setAttribute\('data-clarity-mask', 'true'\)/);
-assert.match(readFileSync('assets/site-search.js', 'utf8'), /root\.setAttribute\('data-clarity-mask','true'\)/);
+assert.match(readFileSync('admin.html', 'utf8'), /cloudflare-admin\/public\/admin\/clarity\.js\?v=1/);
+assert.match(readFileSync('cloudflare-admin/public/admin/index.html', 'utf8'), /src="clarity\.js\?v=1"/);
+assert.doesNotMatch(readFileSync('assets/article-feedback.js', 'utf8'), /data-clarity-mask/);
+assert.doesNotMatch(readFileSync('assets/site-search.js', 'utf8'), /data-clarity-mask/);
 assert.match(readFileSync('sw.js', 'utf8'), /clarity-consent\.js\?v=2/);
 assert.match(readFileSync('policy.html', 'utf8'), /Microsoft Clarity/);
-console.log('Clarity automatic loading, opt-out, privacy exclusions, targeted masks and wiring: OK');
+const headers = readFileSync('cloudflare-admin/public/_headers', 'utf8');
+assert.match(headers, /script-src 'self' https:\/\/www\.clarity\.ms/);
+assert.match(headers, /connect-src 'self' https:\/\/\*\.clarity\.ms https:\/\/c\.bing\.com/);
+console.log('Clarity automatic loading, admin coverage, CSP and policy: OK');

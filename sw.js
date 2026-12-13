@@ -88,11 +88,11 @@ var SHELL = [
   '/ead/assets/maintenance.js?v=3',
   '/ead/assets/site-motion.js',
   '/ead/assets/skeleton-charts.js',
-  '/ead/assets/site-search.js?v=60',
+  '/ead/assets/site-search.js?v=59',
   '/ead/assets/own-writing.js?v=5',
   '/ead/assets/submit-writing.js?v=2',
   '/ead/assets/suggestions.js?v=2',
-  '/ead/assets/article-feedback.js?v=2',
+  '/ead/assets/article-feedback.js?v=1',
   '/ead/assets/answers.js?v=1',
   '/ead/assets/pwa.js',
 
