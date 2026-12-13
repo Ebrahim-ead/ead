@@ -213,13 +213,12 @@
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 
-  // Shared, same-origin analytics consent controller; it loads no third-party
-  // analytics until the visitor explicitly accepts.
+  // Shared Microsoft Clarity bootstrap.
   (function () {
     var current = document.currentScript || document.querySelector('script[src*="site-shell.js"]');
     var controller = document.createElement("script");
     controller.async = true;
-    controller.src = current && current.src ? new URL("clarity-consent.js?v=1", current.src).href : "/ead/assets/clarity-consent.js?v=1";
+    controller.src = current && current.src ? new URL("clarity-consent.js?v=2", current.src).href : "/ead/assets/clarity-consent.js?v=2";
     (document.head || document.documentElement).appendChild(controller);
   })();
 

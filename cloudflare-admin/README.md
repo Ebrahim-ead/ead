@@ -146,3 +146,7 @@ Database identity, backup, schema ও migration history যাচাই কর�
 গত ৩০ দিনের সর্বশেষ ২০০টি hourly group UI-তে দেখায়; Worker-এর দৈনিক cron মূল D1 থেকে ৩০ দিনের পুরোনো event এবং অতিরিক্ত হলে সর্বশেষ ৫,০০০ দলের বাইরের event মুছে দেয়। Cron বন্ধ বা ব্যর্থ থাকলে মুছে যাওয়া বিলম্বিত হতে পারে, তবে endpoint পুরোনো event ফিরিয়ে দেয় না। Backup-এ আলাদা retention প্রযোজ্য। D1/limiter unavailable হলে প্যানেল ত্রুটি জানায়; logging outcome পৃথকভাবে নিশ্চিত করা যায় না।
 
 **Production readiness:** প্রথমে database identity, current schema, migration tracker, এবং verified local-only backup/restore rehearsal পরীক্ষা করুন; আগের migration console থেকে চালানো থাকলে tracker অপরিচিত থাকতে পারে। শুধু অনুমান করে pending সব migration চালাবেন না। `0011` এবং নতুন Worker দুইটি limiter binding ও দৈনিক cron ছাড়া এই সুবিধা কাজ করবে না। Owner approval ও account access নিয়ে নিরাপদ পরিকল্পনা অনুযায়ী migration apply, তারপর Worker + Pages deploy ও কার্যকারিতা পরীক্ষা করতে হবে। এই branch-এর tests/dry-run বাস্তব D1, পুরোনো লগ বা production deployment যাচাই করে না।
+
+## Microsoft Clarity ও অ্যাডমিন তথ্য
+
+মালিকের নির্দেশে public site ও উভয় admin পৃষ্ঠায় Clarity চালু থাকে। Admin CSP-তে Microsoft Clarity-এর script ও সংগ্রহ endpoints অনুমোদিত: এতে Microsoft-এর script admin পৃষ্ঠায় কার্যত পূর্ণ browser access পায় এবং দৃশ্যমান ইনবক্স, অপ্রকাশিত লেখা, নিরাপত্তা লগ বা URL-এর ব্যক্তিগত তথ্য তৃতীয় পক্ষের কাছে পৌঁছাতে পারে। Provider-এর input masking, privacy ও আঞ্চলিক consent settings স্বাধীনভাবে যাচাই করতে হবে; password নিরাপদ রাখার জন্য analytics-এর উপর নির্ভর করবেন না।
