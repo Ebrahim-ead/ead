@@ -67,7 +67,7 @@ shell.includes('/ead/assets/suggestions.js?v=2') ? ok('পরামর্শ জ
 shell.includes('/ead/assets/submit-writing.js?v=2') ? ok('পাঠকের লেখা জমার renderer pre-cache তালিকায় আছে') : bad('submit-writing.js pre-cache করা হয়নি');
 shell.includes('/ead/assets/own-writing.js?v=5') ? ok('পাঠক-লেখাসহ রিডার renderer নতুন সংস্করণসহ pre-cache করা হয়েছে') : bad('own-writing.js নতুন সংস্করণ pre-cache করা হয়নি');
 shell.includes('/ead/assets/answers.js?v=1') ? ok('প্রশ্নোত্তর renderer pre-cache তালিকায় আছে') : bad('answers.js pre-cache করা হয়নি');
-shell.includes('/ead/assets/article-feedback.js?v=1') ? ok('article feedback script pre-cache তালিকায় আছে') : bad('article-feedback.js pre-cache করা হয়নি');
+shell.includes('/ead/assets/article-feedback.js?v=2') ? ok('article feedback script pre-cache তালিকায় আছে') : bad('article-feedback.js pre-cache করা হয়নি');
 
 /* ── ২. offline.html ── */
 console.log('\noffline.html');

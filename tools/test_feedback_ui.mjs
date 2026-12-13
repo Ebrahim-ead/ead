@@ -39,7 +39,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 15));
 for (const slug of staticArticleSlugs) {
   const html = readFileSync(new URL(`../${slug}.html`, import.meta.url), 'utf8');
   ok(html.includes(`data-article-feedback data-article-slug="${slug}"`), `${slug}.html contains its own comment mount`);
-  ok(html.includes('assets/article-feedback.js?v=1'), `${slug}.html loads the comment client`);
+  ok(html.includes('assets/article-feedback.js?v=2'), `${slug}.html loads the comment client`);
 }
 const staticHtml = readFileSync(new URL('../bible-alcohol.html', import.meta.url), 'utf8');
 const staticDom = new JSDOM(staticHtml, { url: `${siteOrigin}/ead/bible-alcohol.html`, runScripts: 'outside-only' });

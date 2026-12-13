@@ -20,6 +20,7 @@
 
   function makeSection(slug) {
     var section = element('section', 'article-feedback-section');
+    section.setAttribute('data-clarity-mask', 'true');
     section.dataset.articleFeedback = '1';
     section.dataset.articleSlug = slug;
     var wrap = element('div', 'wrap');
@@ -125,6 +126,7 @@
     var content = makeSection(slug);
     var parts = content._feedbackParts;
     section.replaceChildren.apply(section, Array.from(content.childNodes));
+    section.setAttribute('data-clarity-mask', 'true');
     section.dataset.articleFeedback = '1';
     section.dataset.articleSlug = slug;
     fetchComments(slug, parts);
