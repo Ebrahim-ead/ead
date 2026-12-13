@@ -213,5 +213,15 @@
     (document.head || document.documentElement).appendChild(chatScript);
   })();
 
+  // Shared, same-origin analytics consent controller; it loads no third-party
+  // analytics until the visitor explicitly accepts.
+  (function () {
+    var current = document.currentScript || document.querySelector('script[src*="site-shell.js"]');
+    var controller = document.createElement("script");
+    controller.async = true;
+    controller.src = current && current.src ? new URL("clarity-consent.js?v=1", current.src).href : "/ead/assets/clarity-consent.js?v=1";
+    (document.head || document.documentElement).appendChild(controller);
+  })();
+
   document.addEventListener("DOMContentLoaded", function () { shell(); revealObs(); });
 })();
