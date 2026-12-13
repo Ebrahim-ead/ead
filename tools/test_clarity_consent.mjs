@@ -36,6 +36,10 @@ assert.doesNotMatch(readFileSync('assets/site-search.js', 'utf8'), /data-clarity
 assert.match(readFileSync('sw.js', 'utf8'), /clarity-consent\.js\?v=2/);
 assert.match(readFileSync('policy.html', 'utf8'), /Microsoft Clarity/);
 const headers = readFileSync('cloudflare-admin/public/_headers', 'utf8');
-assert.match(headers, /script-src 'self' https:\/\/www\.clarity\.ms/);
-assert.match(headers, /connect-src 'self' https:\/\/\*\.clarity\.ms https:\/\/c\.bing\.com/);
+const policies = [...headers.matchAll(/Content-Security-Policy: ([^\n]+)/g)].map(match => match[1]);
+assert.equal(policies.length, 2, 'Both /admin and /admin/* have a policy');
+for (const policy of policies) {
+  assert.match(policy, /script-src 'self' https:\/\/www\.clarity\.ms https:\/\/scripts\.clarity\.ms/);
+  assert.match(policy, /connect-src 'self' https:\/\/\*\.clarity\.ms https:\/\/c\.bing\.com/);
+}
 console.log('Clarity automatic loading, admin coverage, CSP and policy: OK');

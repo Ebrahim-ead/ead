@@ -27,28 +27,48 @@ try {
   browser = await playwright.launch({ executablePath: await chromium.executablePath(), headless: true, args: chromium.args.filter(arg => arg !== '--disable-web-security') });
   for (const width of [320, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
-    let tags = 0;
+    let tags = 0, runtimes = 0, uploads = 0;
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (url.hostname === 'www.clarity.ms') { tags++; return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* mocked provider */' }); }
+      // Model the actual two-stage Microsoft loader and upload path. A stub
+      // that stops at the first tag cannot detect a CSP-blocked runtime.
+      if (url.hostname === 'www.clarity.ms' && url.pathname.startsWith('/tag/')) {
+        tags++;
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: "const runtime=document.createElement('script');runtime.src='https://scripts.clarity.ms/test/clarity.js';document.head.appendChild(runtime);" });
+      }
+      if (url.hostname === 'scripts.clarity.ms') {
+        runtimes++;
+        return route.fulfill({ status: 200, contentType: 'application/javascript', body: "window.__clarityRuntimeLoaded=true;fetch('https://i.clarity.ms/collect',{method:'POST',body:'test'}).then(()=>window.__clarityUploadComplete=true);" });
+      }
+      if (url.hostname === 'i.clarity.ms' && url.pathname === '/collect') {
+        uploads++;
+        return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: 'ok' });
+      }
       if (url.origin === origin) return route.continue();
       if (url.pathname.includes('/api/public/maintenance')) return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"active":false}' });
       if (url.hostname.includes('tawk.to')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* mock tawk */' });
       return route.abort();
     });
     await context.addInitScript(() => localStorage.setItem('ead.clarity.consent.v1', 'deny'));
-    const page = await context.newPage();
     const paths = ['/ead/index.html', '/ead/ask.html', '/ead/index.html?q=personal', '/ead/universe-infinite.html', '/ead/admin.html', '/admin/'];
     for (let i = 0; i < paths.length; i++) {
+      const page = await context.newPage();
       await page.goto(origin + paths[i], { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('script[src="https://www.clarity.ms/tag/zsi0uqi5s6"]', { state: 'attached' });
-      await page.waitForTimeout(200);
-      assert.equal(tags, i + 1, `${paths[i]} requests the provider (including admin CSP)`);
+      try {
+        await page.waitForFunction(() => window.__clarityRuntimeLoaded && window.__clarityUploadComplete, null, { timeout: 10000 });
+      } catch (error) {
+        throw new Error(`${paths[i]} tag=${tags} runtime=${runtimes} upload=${uploads}: ${error}`);
+      }
+      assert.equal(tags, i + 1, `${paths[i]} requests the provider tag`);
+      assert.equal(runtimes, i + 1, `${paths[i]} loads the provider runtime`);
+      assert.equal(uploads, i + 1, `${paths[i]} sends an upload`);
       assert.equal(await page.locator('.ead-analytics, .ead-analytics-settings').count(), 0);
       assert.equal(await page.getAttribute('body', 'data-clarity-mask'), null);
       assert.equal(await page.evaluate(() => window.clarity.q), undefined);
+      await page.close();
     }
     await context.close();
   }
-  console.log('Clarity browser: mobile/desktop, public/private pages, prior refusal and admin CSP OK (provider mocked).');
+  console.log('Clarity browser: mobile/desktop, public/private pages, prior refusal and admin CSP and two-stage upload OK (provider mocked).');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
